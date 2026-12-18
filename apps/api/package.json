@@ -1,0 +1,14 @@
+{
+  "name": "@emmaus/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shortcuts so root pnpm commands run the Python API. Deps: pyproject.toml.",
+  "scripts": {
+    "setup": "uv sync",
+    "dev": "uv run uvicorn app.main:app --reload --port 4000",
+    "start": "uv run uvicorn app.main:app --host 0.0.0.0 --port 4000",
+    "lint": "uv run ruff check . && uv run ruff format --check .",
+    "format": "uv run ruff format . && uv run ruff check --fix .",
+    "test": "uv run pytest"
+  }
+}

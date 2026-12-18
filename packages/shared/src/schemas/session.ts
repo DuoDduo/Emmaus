@@ -1,0 +1,53 @@
+import { z } from "zod";
+import { SESSION_KINDS, SESSION_STATUSES } from "../constants";
+import { DateTimeSchema, IdSchema } from "./common";
+
+/** A session as the API returns it. */
+export const SessionSchema = z.object({
+  id: IdSchema,
+  groupId: IdSchema.nullable(),
+  hostId: IdSchema,
+  title: z.string(),
+  kind: z.enum(SESSION_KINDS),
+  status: z.enum(SESSION_STATUSES),
+  startsAt: DateTimeSchema,
+  endsAt: DateTimeSchema.nullable(),
+  passage: z.string().nullable(),
+  waitingRoom: z.boolean(),
+});
+
+export type Session = z.infer<typeof SessionSchema>;
+
+/** Body of POST /sessions (leaders only). */
+export const CreateSessionSchema = z
+  .object({
+    title: z.string().trim().min(3).max(120),
+    kind: z.enum(SESSION_KINDS).default("study"),
+    groupId: IdSchema.nullable().default(null),
+    startsAt: DateTimeSchema,
+    endsAt: DateTimeSchema.optional(),
+    passage: z.string().trim().max(60).optional(),
+    waitingRoom: z.boolean().default(true),
+  })
+  .refine((s) => !s.endsAt || new Date(s.endsAt) > new Date(s.startsAt), {
+    message: "The end time must be after the start time",
+    path: ["endsAt"],
+  });
+
+export type CreateSessionInput = z.infer<typeof CreateSessionSchema>;
+
+/** Query of GET /sessions. Both ends are optional; the default is "from now". */
+export const SessionRangeQuerySchema = z.object({
+  from: DateTimeSchema.optional(),
+  to: DateTimeSchema.optional(),
+});
+
+export type SessionRangeQuery = z.infer<typeof SessionRangeQuerySchema>;
+
+/** Response of POST /sessions/:id/join: what the browser needs to enter the room. */
+export const JoinTokenSchema = z.object({
+  token: z.string(),
+  url: z.string().url(),
+});
+
+export type JoinToken = z.infer<typeof JoinTokenSchema>;

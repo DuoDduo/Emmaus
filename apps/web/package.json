@@ -1,0 +1,35 @@
+{
+  "name": "@emmaus/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Emmaus web app: the screens members and leaders use in the browser.",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@emmaus/shared": "workspace:*",
+    "@livekit/components-react": "^2.6.9",
+    "@livekit/components-styles": "^1.1.4",
+    "@supabase/supabase-js": "^2.46.1",
+    "@tanstack/react-query": "^5.62.0",
+    "clsx": "^2.1.1",
+    "livekit-client": "^2.7.0",
+    "lucide-react": "^0.460.0",
+    "next": "^15.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.0.0",
+    "@types/node": "^22.9.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.6.3"
+  }
+}

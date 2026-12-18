@@ -1,0 +1,17 @@
+# Supabase CLI settings for local development (`pnpm db:start`).
+# Anything not listed here uses the CLI's defaults.
+project_id = "emmaus"
+
+[db]
+major_version = 15
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[auth]
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/auth/callback"]
+
+[auth.email]
+enable_signup = true

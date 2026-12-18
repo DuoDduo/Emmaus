@@ -1,0 +1,165 @@
+/*
+  Emmaus theme (Tailwind CSS v4).
+
+  Two layers:
+  1. Palette: the brand colours exactly as delivered in the brand handoff
+     (source/tokens.css). Never edit these to fix a screen.
+  2. Roles: what each colour is used for. Components use roles only
+     (bg-action, text-text-2, border-line...), never palette names.
+
+  Contrast (WCAG 2.1 AA, checked with the WCAG formula):
+  - White on Ember is 3.44:1, too low for button text, so the action role
+    uses Ember Deep (5.99:1). Ember stays for the logo light and graphics.
+  - The brand danger red is 3.66:1 on Linen, so the error role uses #B42318
+    (6.16:1 on Linen, 6.57:1 with white text).
+  - Every role pair below is at least 4.5:1. See docs/brand.md for the table.
+*/
+@import "tailwindcss";
+
+/* Dark mode follows data-theme="dark" on <html>, as in the brand handoff. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  /* ---- 1. Palette (brand handoff, unchanged) ---- */
+  --em-indigo: #2b2a4c;
+  --em-ember: #e0662f;
+  --em-ember-deep: #a8441a;
+  --em-dusk: #5e5a6e;
+  --em-sand: #e9dcc6;
+  --em-linen: #fbf7f0;
+  --em-panel: #f3ece0;
+  --em-line: #e2d8c8;
+  --em-white: #ffffff;
+  --em-danger: #e5484d;
+  --em-success: #2e7d4f;
+  --em-night: #16152a;
+  --em-night-surface: #24233f;
+  --em-moon: #f4eee4;
+  --em-glow: #f08a5b;
+
+  /* ---- 2. Roles, light theme ---- */
+  --role-bg: var(--em-linen);
+  --role-surface: var(--em-white);
+  --role-panel: var(--em-panel);
+  --role-chip: var(--em-sand);
+  --role-line: var(--em-line);
+  --role-text: var(--em-indigo);
+  --role-text-2: var(--em-dusk);
+  --role-link: var(--em-ember-deep);
+  --role-action: var(--em-ember-deep);
+  --role-action-hover: #8f3914;
+  --role-on-action: #ffffff;
+  --role-error: #b42318;
+  --role-on-error: #ffffff;
+  --role-success: var(--em-success);
+  --role-warning: #8a5a00;
+  --role-accent: var(--em-ember); /* graphics only: logo light, live dot */
+  --role-logo-ink: var(--em-indigo);
+  --role-focus: var(--em-indigo);
+
+  /* Type and shape (brand handoff) */
+  --em-font-display: var(--font-fraunces), "Fraunces", Georgia, serif;
+  --em-font-ui: var(--font-figtree), "Figtree", system-ui, sans-serif;
+}
+
+[data-theme="dark"] {
+  --role-bg: var(--em-night);
+  --role-surface: var(--em-night-surface);
+  --role-panel: #2f2d4d;
+  --role-chip: #2f2d4d;
+  --role-line: #33325a;
+  --role-text: var(--em-moon);
+  --role-text-2: #b8b3c8;
+  --role-link: var(--em-glow);
+  --role-action: var(--em-glow);
+  --role-action-hover: #f4a27c;
+  --role-on-action: var(--em-night);
+  --role-error: #ff8a8f;
+  --role-on-error: var(--em-night);
+  --role-success: #5cc58a;
+  --role-warning: #f5c26b;
+  --role-accent: var(--em-glow);
+  --role-logo-ink: var(--em-linen);
+  --role-focus: var(--em-moon);
+}
+
+/* Tailwind utilities generated from the roles: bg-surface, text-text-2, rounded-card... */
+@theme inline {
+  --color-bg: var(--role-bg);
+  --color-surface: var(--role-surface);
+  --color-panel: var(--role-panel);
+  --color-chip: var(--role-chip);
+  --color-line: var(--role-line);
+  --color-text: var(--role-text);
+  --color-text-2: var(--role-text-2);
+  --color-link: var(--role-link);
+  --color-action: var(--role-action);
+  --color-action-hover: var(--role-action-hover);
+  --color-on-action: var(--role-on-action);
+  --color-error: var(--role-error);
+  --color-on-error: var(--role-on-error);
+  --color-success: var(--role-success);
+  --color-warning: var(--role-warning);
+  --color-accent: var(--role-accent);
+  --color-logo-ink: var(--role-logo-ink);
+
+  --font-display: var(--em-font-display);
+  --font-sans: var(--em-font-ui);
+
+  --radius-card: 18px;
+  --radius-input: 14px;
+  --radius-pill: 999px;
+
+  /* Type scale (brand handoff: size / line height in px) */
+  --text-display: 64px;
+  --text-display--line-height: 68px;
+  --text-h1: 40px;
+  --text-h1--line-height: 44px;
+  --text-h2: 28px;
+  --text-h2--line-height: 34px;
+  --text-scripture: 20px;
+  --text-scripture--line-height: 32px;
+  --text-title: 18px;
+  --text-title--line-height: 24px;
+  --text-body: 16px;
+  --text-body--line-height: 24px;
+  --text-small: 13px;
+  --text-small--line-height: 18px;
+  --text-label: 12px;
+  --text-label--line-height: 16px;
+  --text-label--letter-spacing: 0.12em;
+}
+
+@layer base {
+  html {
+    background: var(--role-bg);
+    color: var(--role-text);
+    font-family: var(--em-font-ui);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--em-font-display);
+    font-weight: 600;
+  }
+
+  a {
+    color: var(--role-link);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--role-focus);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

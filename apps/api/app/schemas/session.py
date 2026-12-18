@@ -1,0 +1,51 @@
+from datetime import datetime
+from typing import Annotated, Self
+from uuid import UUID
+
+from pydantic import AwareDatetime, StringConstraints, model_validator
+
+from app.core.constants import SessionKind, SessionStatus
+from app.schemas.common import ApiModel
+
+Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)]
+Passage = Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)]
+
+
+class Session(ApiModel):
+    """A session as the API returns it. The private room name is never included."""
+
+    id: UUID
+    group_id: UUID | None
+    host_id: UUID
+    title: str
+    kind: SessionKind
+    status: SessionStatus
+    starts_at: datetime
+    ends_at: datetime | None
+    passage: str | None
+    waiting_room: bool
+
+
+class SessionCreate(ApiModel):
+    """Body of POST /sessions (leaders only)."""
+
+    title: Title
+    kind: SessionKind = "study"
+    group_id: UUID | None = None
+    starts_at: AwareDatetime
+    ends_at: AwareDatetime | None = None
+    passage: Passage | None = None
+    waiting_room: bool = True
+
+    @model_validator(mode="after")
+    def end_after_start(self) -> Self:
+        if self.ends_at and self.ends_at <= self.starts_at:
+            raise ValueError("The end time must be after the start time")
+        return self
+
+
+class JoinToken(ApiModel):
+    """Response of POST /sessions/{id}/join: what the browser needs to enter the room."""
+
+    token: str
+    url: str

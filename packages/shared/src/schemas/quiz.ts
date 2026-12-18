@@ -1,0 +1,78 @@
+import { z } from "zod";
+import { QUIZ_STATUSES } from "../constants";
+import { DateTimeSchema, IdSchema } from "./common";
+
+/** One question as a leader writes it. */
+export const QuizQuestionInputSchema = z
+  .object({
+    prompt: z.string().trim().min(3).max(280),
+    options: z.array(z.string().trim().min(1).max(120)).min(2).max(6),
+    correctIndex: z.number().int().min(0),
+    timeLimitSeconds: z.number().int().min(5).max(120).default(20),
+  })
+  .refine((q) => q.correctIndex < q.options.length, {
+    message: "The correct answer must be one of the options",
+    path: ["correctIndex"],
+  });
+
+/** Body of POST /quizzes (leaders only). */
+export const CreateQuizSchema = z.object({
+  sessionId: IdSchema,
+  title: z.string().trim().min(3).max(120),
+  questions: z.array(QuizQuestionInputSchema).min(1).max(30),
+});
+
+export type CreateQuizInput = z.infer<typeof CreateQuizSchema>;
+
+/** A question as members see it: no correct answer included. */
+export const PublicQuestionSchema = z.object({
+  id: IdSchema,
+  position: z.number().int(),
+  prompt: z.string(),
+  options: z.array(z.string()),
+  timeLimitSeconds: z.number().int(),
+  openedAt: DateTimeSchema.nullable(),
+});
+
+export type PublicQuestion = z.infer<typeof PublicQuestionSchema>;
+
+/** Body of POST /quizzes/questions/:questionId/answers. */
+export const SubmitAnswerSchema = z.object({
+  choiceIndex: z.number().int().min(0).max(5),
+});
+
+export type SubmitAnswerInput = z.infer<typeof SubmitAnswerSchema>;
+
+/** One row of the results board. */
+export const LeaderboardEntrySchema = z.object({
+  profileId: IdSchema,
+  displayName: z.string(),
+  points: z.number().int(),
+  correct: z.number().int(),
+});
+
+export type LeaderboardEntry = z.infer<typeof LeaderboardEntrySchema>;
+
+
+/** Response of POST /quizzes. */
+export const QuizSummarySchema = z.object({
+  id: IdSchema,
+  title: z.string(),
+  status: z.enum(QUIZ_STATUSES),
+});
+
+export type QuizSummary = z.infer<typeof QuizSummarySchema>;
+
+/** A question as the leader running the quiz sees it, answer included. */
+export const LeaderQuestionSchema = PublicQuestionSchema.extend({
+  correctIndex: z.number().int(),
+});
+
+export type LeaderQuestion = z.infer<typeof LeaderQuestionSchema>;
+
+/** A quiz with its questions, for the leader's controls (GET /quizzes?sessionId=). */
+export const QuizDetailSchema = QuizSummarySchema.extend({
+  questions: z.array(LeaderQuestionSchema),
+});
+
+export type QuizDetail = z.infer<typeof QuizDetailSchema>;

@@ -1,0 +1,174 @@
+# Database
+
+Postgres on Supabase. The schema is in
+[`supabase/migrations`](../supabase/migrations): one file for tables, one for
+security rules. Never edit a migration that has run in production; add a new one.
+
+## Conventions
+
+- Table and column names are `snake_case`; tables are plural.
+- Every key is a `uuid`. Times are `timestamptz`, stored in UTC.
+- Rules that must always hold are written as constraints in the database,
+  not only in code (for example, a recording cannot have a negative length).
+- The API turns rows into camelCase JSON (`starts_at` becomes `startsAt`).
+
+## Entity relationship diagram
+
+```mermaid
+erDiagram
+    profiles ||--o{ groups : "leads"
+    profiles ||--o{ group_members : "belongs to"
+    groups ||--o{ group_members : "has"
+    groups ||--o{ sessions : "holds"
+    profiles ||--o{ sessions : "hosts"
+    sessions ||--o{ attendance : "records"
+    profiles ||--o{ attendance : "attends"
+    sessions ||--o{ recordings : "is saved as"
+    recordings ||--o{ recording_chapters : "has"
+    sessions ||--o{ quizzes : "runs"
+    quizzes ||--|{ quiz_questions : "contains"
+    quiz_questions ||--o{ quiz_answers : "receives"
+    profiles ||--o{ quiz_answers : "gives"
+    sessions ||--o{ reminders : "has"
+    profiles ||--o{ reminders : "asks for"
+
+    profiles {
+        uuid id PK "same id as auth.users"
+        text display_name
+        member_role role "member | leader | admin"
+        text avatar_url
+        timestamptz created_at
+    }
+    groups {
+        uuid id PK
+        text name
+        text description
+        uuid leader_id FK
+        timestamptz created_at
+    }
+    group_members {
+        uuid group_id PK, FK
+        uuid profile_id PK, FK
+        timestamptz joined_at
+    }
+    sessions {
+        uuid id PK
+        uuid group_id FK "null = whole church"
+        uuid host_id FK
+        text title
+        session_kind kind "study | voice | livestream"
+        session_status status "scheduled | live | ended | cancelled"
+        timestamptz starts_at
+        timestamptz ends_at
+        text passage
+        text room_name UK "private LiveKit room"
+        boolean waiting_room
+    }
+    attendance {
+        uuid session_id PK, FK
+        uuid profile_id PK, FK
+        timestamptz joined_at
+        timestamptz left_at
+    }
+    recordings {
+        uuid id PK
+        uuid session_id FK
+        text egress_id UK
+        recording_status status "recording | processing | ready | failed"
+        text storage_key "R2 object key"
+        int duration_seconds
+        bigint size_bytes
+        uuid started_by FK
+        timestamptz started_at
+        timestamptz ended_at
+    }
+    recording_chapters {
+        uuid id PK
+        uuid recording_id FK
+        text title
+        int start_seconds
+    }
+    quizzes {
+        uuid id PK
+        uuid session_id FK
+        text title
+        quiz_status status "draft | open | closed"
+        uuid created_by FK
+    }
+    quiz_questions {
+        uuid id PK
+        uuid quiz_id FK
+        smallint position
+        text prompt
+        jsonb options "2 to 6 strings"
+        smallint correct_index "hidden from members"
+        smallint time_limit_seconds "5 to 120"
+        timestamptz opened_at
+    }
+    quiz_answers {
+        uuid id PK
+        uuid question_id FK
+        uuid profile_id FK
+        smallint choice_index
+        boolean is_correct
+        int points "0 to 1000"
+        timestamptz answered_at
+    }
+    reminders {
+        uuid id PK
+        uuid session_id FK
+        uuid profile_id FK
+        reminder_channel channel "email | push"
+        timestamptz remind_at
+        timestamptz sent_at
+    }
+```
+
+## Tables
+
+| Table | Purpose | Notable rules |
+| --- | --- | --- |
+| `profiles` | One row per member, created automatically on first sign-in | Members can change their name and photo, never their role |
+| `groups` | Bible study groups | |
+| `group_members` | Who is in which group | One row per member per group |
+| `sessions` | Studies, voice rooms and livestreams | End must be after start; `room_name` is unique and private |
+| `attendance` | Who joined a session | One row per member per session |
+| `recordings` | Saved meetings | Only one active recording per session (partial unique index) |
+| `recording_chapters` | Chapter markers in a recording | One chapter per start time |
+| `quizzes` | A quiz run in a session | |
+| `quiz_questions` | Questions and the correct answer | `correct_index` must point at a real option |
+| `quiz_answers` | Members' answers, scored by the API | One answer per member per question |
+| `reminders` | "Remind me" requests | One per member, session and channel |
+
+## Indexes
+
+| Index | Why |
+| --- | --- |
+| `sessions (starts_at)` | The schedule is always sorted by start time |
+| `sessions (group_id)` | Showing a group's sessions |
+| `recordings (session_id)` | Recordings of a session |
+| `recordings (session_id) where status = 'recording'` | Unique: stops two recordings running at once |
+| `quizzes (session_id)` | Quizzes of a session |
+| `reminders (remind_at) where sent_at is null` | The reminder job's only query |
+
+## Security (row-level security)
+
+The API uses the service role and checks permissions in code. These rules
+protect the data if someone uses the public key directly.
+
+| Table | Members can read | Members can write |
+| --- | --- | --- |
+| `profiles` | Everyone's name and photo | Their own name and photo |
+| `groups`, `group_members`, `sessions` | All | Nothing (API only) |
+| `recordings` | Only `ready` ones (leaders: all) | Nothing |
+| `recording_chapters` | All | Nothing |
+| `attendance` | Their own (leaders: all) | Nothing |
+| `quizzes` | Not drafts (leaders: all) | Nothing |
+| `quiz_questions` | All columns **except** `correct_index` | Nothing |
+| `quiz_answers` | Their own (leaders: all) | Nothing (API scores and saves) |
+| `reminders` | Their own | Their own |
+
+## Local data
+
+`pnpm db:reset` rebuilds the database and loads [`supabase/seed.sql`](../supabase/seed.sql):
+one leader (`leader@emmaus.test`), one group and three upcoming sessions.

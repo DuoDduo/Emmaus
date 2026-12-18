@@ -1,0 +1,102 @@
+"use client";
+
+import { SESSION_KINDS, type SessionKind } from "@emmaus/shared";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { Button, Card, Input, Select } from "@/components/ui";
+import { useCreateSession } from "../api";
+import { KIND_LABELS } from "../kind-labels";
+
+/** "2026-12-20T19:00", the value a datetime-local field expects, for now. */
+function nowForInput(): string {
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  return now.toISOString().slice(0, 16);
+}
+
+/** Checks the form in plain words before anything is sent. */
+function findProblem(title: string, startsAt: string): string | undefined {
+  if (title.trim().length < 3) return "Give the session a title (at least 3 letters).";
+  if (!startsAt) return "Choose the day and time it starts.";
+  return undefined;
+}
+
+/** Leaders plan a session: title, kind, start time and the passage to study. */
+export function SessionForm() {
+  const router = useRouter();
+  const create = useCreateSession();
+  const [title, setTitle] = useState("");
+  const [kind, setKind] = useState<SessionKind>("study");
+  const [startsAt, setStartsAt] = useState("");
+  const [passage, setPassage] = useState("");
+  const [problem, setProblem] = useState<string>();
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    const found = findProblem(title, startsAt);
+    setProblem(found);
+    if (found) return;
+
+    create.mutate(
+      {
+        title: title.trim(),
+        kind,
+        groupId: null,
+        startsAt: new Date(startsAt).toISOString(),
+        passage: passage.trim() || undefined,
+        waitingRoom: true,
+      },
+      { onSuccess: (session) => router.push(`/schedule/${session.id}`) },
+    );
+  }
+
+  const error = problem ?? (create.isError ? create.error.message : undefined);
+
+  return (
+    <Card className="max-w-lg">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <Input
+          label="Title"
+          placeholder="Friday Bible study"
+          maxLength={120}
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+        />
+        <Select
+          label="Kind of session"
+          value={kind}
+          onChange={(event) => setKind(event.target.value as SessionKind)}
+        >
+          {SESSION_KINDS.map((option) => (
+            <option key={option} value={option}>
+              {KIND_LABELS[option]}
+            </option>
+          ))}
+        </Select>
+        <Input
+          label="Starts"
+          type="datetime-local"
+          min={nowForInput()}
+          value={startsAt}
+          onChange={(event) => setStartsAt(event.target.value)}
+        />
+        <Input
+          label="Passage (optional)"
+          placeholder="Luke 24:13-35"
+          maxLength={60}
+          value={passage}
+          onChange={(event) => setPassage(event.target.value)}
+        />
+
+        {error && (
+          <p role="alert" className="text-small text-error">
+            {error}
+          </p>
+        )}
+        <Button type="submit" disabled={create.isPending}>
+          {create.isPending ? "Saving…" : "Add to the schedule"}
+        </Button>
+      </form>
+    </Card>
+  );
+}
