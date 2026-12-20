@@ -2,17 +2,17 @@
   Emmaus theme (Tailwind CSS v4).
 
   Two layers:
-  1. Palette: the brand colours exactly as delivered in the brand handoff
-     (source/tokens.css). Never edit these to fix a screen.
+  1. Palette: the raw colours (forest green and lime, after the design direction
+     chosen in December 2026). Never edit these to fix one screen.
   2. Roles: what each colour is used for. Components use roles only
      (bg-action, text-text-2, border-line...), never palette names.
 
-  Contrast (WCAG 2.1 AA, checked with the WCAG formula):
-  - White on Ember is 3.44:1, too low for button text, so the action role
-    uses Ember Deep (5.99:1). Ember stays for the logo light and graphics.
-  - The brand danger red is 3.66:1 on Linen, so the error role uses #B42318
-    (6.16:1 on Linen, 6.57:1 with white text).
-  - Every role pair below is at least 4.5:1. See docs/brand.md for the table.
+  Contrast (WCAG 2.1, checked with the WCAG formula; table in docs/brand.md):
+  - White on Forest 11.5:1 (buttons). Forest on Paper 10.5:1 (links).
+  - Ink on Paper 15.0:1, Muted on Paper 6.5:1.
+  - Lime is a fill only: Forest on Lime 8.7:1, Night on Lime 12.5:1.
+    Lime on Paper is 1.2:1, so lime is never used for text on light backgrounds.
+  - Dark theme: Moss text on Night 15.7:1, Lime on Night 13.6:1.
 */
 @import "tailwindcss";
 
@@ -20,42 +20,43 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
-  /* ---- 1. Palette (brand handoff, unchanged) ---- */
-  --em-indigo: #2b2a4c;
-  --em-ember: #e0662f;
-  --em-ember-deep: #a8441a;
-  --em-dusk: #5e5a6e;
-  --em-sand: #e9dcc6;
-  --em-linen: #fbf7f0;
-  --em-panel: #f3ece0;
-  --em-line: #e2d8c8;
+  /* ---- 1. Palette ---- */
+  --em-forest: #1f4030; /* primary: buttons, dark bands, links */
+  --em-forest-hover: #173226;
+  --em-night: #10231a; /* deepest green: dark theme background, text on lime */
+  --em-night-surface: #162820;
+  --em-lime: #c8f04a; /* accent fill: highlights, badges, featured card */
+  --em-lime-hover: #b6de34;
+  --em-ink: #14231a; /* body text */
+  --em-muted: #4f5b53; /* secondary text */
+  --em-paper: #f4f6f1; /* page background */
+  --em-panel: #eaeee5;
+  --em-line: #d9dfd3;
   --em-white: #ffffff;
-  --em-danger: #e5484d;
-  --em-success: #2e7d4f;
-  --em-night: #16152a;
-  --em-night-surface: #24233f;
-  --em-moon: #f4eee4;
-  --em-glow: #f08a5b;
+  --em-moss: #edf2e8; /* text on dark green */
+  --em-success: #1f7a45;
 
   /* ---- 2. Roles, light theme ---- */
-  --role-bg: var(--em-linen);
+  --role-bg: var(--em-paper);
   --role-surface: var(--em-white);
   --role-panel: var(--em-panel);
-  --role-chip: var(--em-sand);
+  --role-chip: #e1e8d8;
   --role-line: var(--em-line);
-  --role-text: var(--em-indigo);
-  --role-text-2: var(--em-dusk);
-  --role-link: var(--em-ember-deep);
-  --role-action: var(--em-ember-deep);
-  --role-action-hover: #8f3914;
+  --role-text: var(--em-ink);
+  --role-text-2: var(--em-muted);
+  --role-link: var(--em-forest);
+  --role-action: var(--em-forest);
+  --role-action-hover: var(--em-forest-hover);
   --role-on-action: #ffffff;
   --role-error: #b42318;
   --role-on-error: #ffffff;
   --role-success: var(--em-success);
   --role-warning: #8a5a00;
-  --role-accent: var(--em-ember); /* graphics only: logo light, live dot */
-  --role-logo-ink: var(--em-indigo);
-  --role-focus: var(--em-indigo);
+  --role-accent: var(--em-lime); /* fills only: logo light, live dot, highlights */
+  --role-on-accent: var(--em-night);
+  --role-highlight: var(--em-lime); /* marker stroke behind italic headings */
+  --role-logo-ink: var(--em-forest);
+  --role-focus: var(--em-forest);
 
   /* Type and shape (brand handoff) */
   --em-font-display: var(--font-fraunces), "Fraunces", Georgia, serif;
@@ -63,24 +64,26 @@
 }
 
 [data-theme="dark"] {
-  --role-bg: var(--em-night);
+  --role-bg: #0e1a14;
   --role-surface: var(--em-night-surface);
-  --role-panel: #2f2d4d;
-  --role-chip: #2f2d4d;
-  --role-line: #33325a;
-  --role-text: var(--em-moon);
-  --role-text-2: #b8b3c8;
-  --role-link: var(--em-glow);
-  --role-action: var(--em-glow);
-  --role-action-hover: #f4a27c;
+  --role-panel: #203429;
+  --role-chip: #203429;
+  --role-line: #2c4236;
+  --role-text: var(--em-moss);
+  --role-text-2: #b3bdb5;
+  --role-link: var(--em-lime);
+  --role-action: var(--em-lime);
+  --role-action-hover: var(--em-lime-hover);
   --role-on-action: var(--em-night);
   --role-error: #ff8a8f;
   --role-on-error: var(--em-night);
-  --role-success: #5cc58a;
+  --role-success: #6fd39a;
   --role-warning: #f5c26b;
-  --role-accent: var(--em-glow);
-  --role-logo-ink: var(--em-linen);
-  --role-focus: var(--em-moon);
+  --role-accent: var(--em-lime);
+  --role-on-accent: var(--em-night);
+  --role-highlight: rgb(200 240 74 / 0.28); /* light text stays readable */
+  --role-logo-ink: var(--em-moss);
+  --role-focus: var(--em-lime);
 }
 
 /* Tailwind utilities generated from the roles: bg-surface, text-text-2, rounded-card... */
@@ -102,6 +105,22 @@
   --color-warning: var(--role-warning);
   --color-accent: var(--role-accent);
   --color-logo-ink: var(--role-logo-ink);
+
+  --color-on-accent: var(--role-on-accent);
+
+  /* Brand colours that do not change with the theme, for always-dark marketing
+     bands. Text pairs: Paper on Forest 10.5:1, Lime on Forest 8.7:1,
+     Night on Lime 12.5:1. */
+  --color-brand-forest: var(--em-forest);
+  --color-brand-night: var(--em-night);
+  --color-brand-paper: var(--em-paper);
+  --color-brand-lime: var(--em-lime);
+
+  --animate-marquee: marquee 45s linear infinite;
+  --animate-spin-slow: spin 20s linear infinite;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-voice: voice 1.1s ease-in-out infinite;
+  --animate-float-slow: float 8s ease-in-out -2s infinite;
 
   --font-display: var(--em-font-display);
   --font-sans: var(--em-font-ui);
@@ -149,6 +168,12 @@
     color: var(--role-link);
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
   :focus-visible {
     outline: 3px solid var(--role-focus);
     outline-offset: 2px;
@@ -161,5 +186,34 @@
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-12px);
+  }
+}
+
+@keyframes voice {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
   }
 }

@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { useAuth } from "../use-auth";
 
 /** Right side of every header. Signed out: Sign in and Join. Signed in: churches and account. */
-export function AccountNav() {
+export function AccountNav({ compact = false }: { compact?: boolean }) {
   const { session, loading } = useAuth();
 
   if (loading) return null;
@@ -19,9 +19,11 @@ export function AccountNav() {
         <Link href="/sign-in" className={NAV_LINK_CLASSES}>
           Sign in
         </Link>
-        <Link href="/sign-up" className={cn(buttonStyles("primary", "sm"), "shrink-0")}>
-          Join
-        </Link>
+        {!compact && (
+          <Link href="/sign-up" className={cn(buttonStyles("primary", "sm"), "shrink-0")}>
+            Join
+          </Link>
+        )}
       </>
     );
   }

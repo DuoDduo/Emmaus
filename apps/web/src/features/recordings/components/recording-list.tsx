@@ -26,7 +26,7 @@ export function RecordingList({ limit }: { limit?: number }) {
   }
 
   return (
-    <ul className="flex flex-col gap-3">
+    <ul className="grid gap-3 xl:grid-cols-2">
       {recordings.slice(0, limit).map((recording) => (
         <li key={recording.id}>
           <RecordingCard recording={recording} />

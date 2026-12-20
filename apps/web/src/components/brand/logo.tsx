@@ -1,6 +1,6 @@
 /**
- * "The Burning Road": two paths meeting in a flame, with an ember light
- * between them (Luke 24:32). Geometry is from the brand handoff.
+ * "The Burning Road": two paths meeting in a flame, with a light between
+ * them (Luke 24:32). Geometry is from the brand handoff; the light is lime.
  *
  * The strokes use the logo-ink role, so the logo turns light in dark mode.
  * The final logo pick is still open: to change it, replace SYMBOL_PATHS
@@ -48,7 +48,16 @@ export function EmmausSymbol({ size = 32, title }: SymbolProps) {
           strokeLinecap="round"
         />
       ))}
-      <circle cx="32" cy="41" r={radius} fill="var(--em-ember)" />
+      {/* Lime alone is too faint on light pages, so the light keeps a thin ring
+          in the logo's own colour (forest in light mode, moss in dark). */}
+      <circle
+        cx="32"
+        cy="41"
+        r={radius}
+        fill="var(--role-accent)"
+        stroke="currentColor"
+        strokeWidth={stroke * 0.35}
+      />
     </svg>
   );
 }

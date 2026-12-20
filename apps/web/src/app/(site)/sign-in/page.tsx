@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PageShell } from "@/components/layout/page-shell";
+import { SplitPage } from "@/components/layout/split-page";
 import { Suspense } from "react";
 import { SignInForm } from "@/features/auth/components/sign-in-form";
 
@@ -7,10 +7,16 @@ export const metadata: Metadata = { title: "Sign in" };
 
 export default function Page() {
   return (
-    <PageShell title="Welcome back" intro="Sign in with your email. No password needed.">
+    <SplitPage
+      eyebrow="Welcome back"
+      title="Sign in to Emmaus"
+      intro="Use your email. No password needed."
+      photo="outdoorReading"
+      caption="Open the Word with your church, wherever you are today."
+    >
       <Suspense>
         <SignInForm />
       </Suspense>
-    </PageShell>
+    </SplitPage>
   );
 }

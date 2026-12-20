@@ -24,7 +24,7 @@ export function ChurchMark({ name, logoUrl, brandColor, size = 32, className }: 
       />
     );
   }
-  const background = brandColor ?? "#2B2A5C";
+  const background = brandColor ?? "#1F4030";
   return (
     <span
       aria-hidden

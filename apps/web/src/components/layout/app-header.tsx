@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { GUTTER } from "./gutter";
 import { ThemeToggle } from "./theme-toggle";
 
 export interface NavLink {
@@ -27,6 +28,8 @@ interface AppHeaderProps {
   account?: ReactNode;
   /** Optional thin stripe in the church's own colour. */
   accentColor?: string | null;
+  /** A main call to action shown after the account links (public site). */
+  cta?: ReactNode;
 }
 
 /** Top bar: identity, main navigation, account links and the theme switch. */
@@ -37,16 +40,12 @@ export function AppHeader({
   links = [],
   account,
   accentColor,
+  cta,
 }: AppHeaderProps) {
   return (
-    <header className="border-b border-line bg-surface">
+    <header className="sticky top-0 z-40 border-b border-line bg-surface/85 backdrop-blur-md">
       {accentColor && <div aria-hidden className="h-1" style={{ background: accentColor }} />}
-      <div
-        className={cn(
-          "mx-auto flex h-16 max-w-5xl items-center justify-between",
-          "gap-2 px-4 sm:gap-4 sm:px-5",
-        )}
-      >
+      <div className={cn("flex h-16 w-full items-center justify-between gap-2 sm:gap-4", GUTTER)}>
         <Link href={homeHref} aria-label={identityLabel} className="min-w-0 shrink-0 no-underline">
           {identity}
         </Link>
@@ -65,6 +64,7 @@ export function AppHeader({
             </Link>
           ))}
           {account}
+          {cta}
           <ThemeToggle />
         </nav>
       </div>

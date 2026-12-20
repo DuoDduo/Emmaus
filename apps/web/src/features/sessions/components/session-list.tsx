@@ -38,7 +38,7 @@ export function SessionList({ limit }: { limit?: number }) {
   return (
     <div className="flex flex-col gap-4">
       {!limit && planButton && <div className="self-start">{planButton}</div>}
-      <ul className="flex flex-col gap-3">
+      <ul className="grid gap-3 xl:grid-cols-2">
         {sessions.slice(0, limit).map((session) => (
           <li key={session.id}>
             <SessionCard session={session} />

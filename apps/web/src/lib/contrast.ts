@@ -11,8 +11,8 @@ export function readableTextOn(hex: string): string {
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
   const luminance = 0.2126 * linear[0]! + 0.7152 * linear[1]! + 0.0722 * linear[2]!;
-  // Night (#16152A) has a luminance of about 0.009.
+  // Night (#10231A) has a luminance of about 0.015.
   const onWhite = 1.05 / (luminance + 0.05);
-  const onNight = (luminance + 0.05) / 0.059;
-  return onWhite >= onNight ? "#FFFFFF" : "#16152A";
+  const onNight = (luminance + 0.05) / 0.065;
+  return onWhite >= onNight ? "#FFFFFF" : "#10231A";
 }

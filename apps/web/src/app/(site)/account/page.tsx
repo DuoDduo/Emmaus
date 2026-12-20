@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Account" };
 
 export default function Page() {
   return (
-    <PageShell title="Your account">
+    <PageShell eyebrow="Account" title="Your account">
       <RequireSignIn>
         <AccountScreen />
       </RequireSignIn>

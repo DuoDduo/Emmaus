@@ -16,7 +16,7 @@ export function BrandingForm() {
   const [tagline, setTagline] = useState(church.tagline ?? "");
   const [welcome, setWelcome] = useState(church.welcomeMessage ?? "");
   const [logoUrl, setLogoUrl] = useState(church.logoUrl ?? "");
-  const [color, setColor] = useState(church.brandColor ?? "#2B2A5C");
+  const [color, setColor] = useState(church.brandColor ?? "#1F4030");
 
   const logoProblem =
     logoUrl && !logoUrl.startsWith("https://") ? "Use a link that starts with https://" : undefined;
@@ -63,7 +63,7 @@ export function BrandingForm() {
             <input
               type="color"
               aria-label="Pick your church colour"
-              value={HEX.test(color) ? color : "#2B2A5C"}
+              value={HEX.test(color) ? color : "#1F4030"}
               onChange={(event) => setColor(event.target.value)}
               className="h-12 w-14 cursor-pointer rounded-input border border-line bg-surface"
             />

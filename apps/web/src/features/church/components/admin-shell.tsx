@@ -1,6 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { GUTTER } from "@/components/layout/gutter";
+import { cn } from "@/lib/cn";
 import { useChurch } from "../church-context";
 import { AdminNav } from "./admin-nav";
 import { RequireChurchRole } from "./require-church-role";
@@ -9,7 +11,7 @@ import { RequireChurchRole } from "./require-church-role";
 export function AdminShell({ children }: { children: ReactNode }) {
   const { church } = useChurch();
   return (
-    <main className="mx-auto flex max-w-5xl flex-col gap-6 px-5 py-8 sm:px-6">
+    <main className={cn("flex w-full flex-col gap-6 py-8 sm:py-10", GUTTER)}>
       <div className="flex flex-col gap-3">
         <p className="text-label font-semibold uppercase text-text-2">Manage {church.name}</p>
         <AdminNav />
