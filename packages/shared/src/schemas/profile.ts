@@ -1,18 +1,28 @@
 import { z } from "zod";
-import { MEMBER_ROLES } from "../constants";
+import { MEMBERSHIP_STATUSES, ORG_ROLES } from "../constants";
 import { DateTimeSchema, IdSchema } from "./common";
+import { MyChurchSchema } from "./organization";
 
-/** The signed-in member, as GET /me returns them. */
+/** GET /me: who is signed in, and the churches they belong to. */
 export const MeSchema = z.object({
   id: IdSchema,
-  role: z.enum(MEMBER_ROLES),
   displayName: z.string(),
+  email: z.string().nullable(),
+  isPlatformAdmin: z.boolean(),
+  churches: z.array(MyChurchSchema),
 });
 
 export type Me = z.infer<typeof MeSchema>;
 
-/** A member on the admin's members screen (GET /members). */
-export const MemberSchema = MeSchema.extend({ createdAt: DateTimeSchema });
+/** A person in a church's directory. `email` is only filled in for pastors and above. */
+export const MemberSchema = z.object({
+  id: IdSchema,
+  displayName: z.string(),
+  role: z.enum(ORG_ROLES),
+  status: z.enum(MEMBERSHIP_STATUSES),
+  joinedAt: DateTimeSchema,
+  email: z.string().nullable(),
+});
 
 export type Member = z.infer<typeof MemberSchema>;
 
@@ -23,7 +33,7 @@ export const UpdateProfileSchema = z.object({
 
 export type UpdateProfileInput = z.infer<typeof UpdateProfileSchema>;
 
-/** Body of PATCH /members/:id (admins only). */
-export const UpdateRoleSchema = z.object({ role: z.enum(MEMBER_ROLES) });
+/** Body of PATCH /orgs/:slug/members/:id (admins). */
+export const UpdateRoleSchema = z.object({ role: z.enum(ORG_ROLES) });
 
 export type UpdateRoleInput = z.infer<typeof UpdateRoleSchema>;

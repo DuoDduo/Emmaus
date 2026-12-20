@@ -1,20 +1,25 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
+import { LoadingText } from "@/components/ui/spinner-text";
 import { useAuth } from "../use-auth";
 
-/** Shows its children only to signed-in members; everyone else goes to /sign-in. */
+/**
+ * Shows its children only to signed-in people. Everyone else goes to /sign-in,
+ * and comes back to this page afterwards.
+ */
 export function RequireSignIn({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
-    if (!loading && !session) router.replace("/sign-in");
-  }, [loading, session, router]);
+    if (!loading && !session) {
+      router.replace(`/sign-in?next=${encodeURIComponent(pathname)}`);
+    }
+  }, [loading, session, router, pathname]);
 
-  if (loading || !session) {
-    return <p className="text-body text-text-2">Loading…</p>;
-  }
+  if (loading || !session) return <LoadingText />;
   return <>{children}</>;
 }

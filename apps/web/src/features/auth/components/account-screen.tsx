@@ -1,0 +1,96 @@
+"use client";
+
+import { LogOut } from "lucide-react";
+import Link from "next/link";
+import { CHURCH_ROW } from "@/features/church/components/church-row";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { Badge, Button, Card, CardEyebrow, Input } from "@/components/ui";
+import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
+import { ChurchMark } from "@/features/church/components/church-mark";
+import { churchHref } from "@/lib/church-path";
+import { useMe, useUpdateMe } from "../api";
+import { ROLE_LABELS } from "../role-labels";
+import { useAuth } from "../use-auth";
+
+/** The person's own page: name, churches and signing out. */
+export function AccountScreen() {
+  const router = useRouter();
+  const { signOut } = useAuth();
+  const { data: me, isPending, isError, error } = useMe();
+  const update = useUpdateMe();
+  // Undefined until the person starts typing, so the saved name shows first.
+  const [name, setName] = useState<string>();
+
+  if (isPending) return <LoadingText />;
+  if (isError) return <ErrorText>{error.message}</ErrorText>;
+
+  const value = name ?? me.displayName;
+
+  function handleSave(event: FormEvent) {
+    event.preventDefault();
+    update.mutate({ displayName: value.trim() }, { onSuccess: () => setName(undefined) });
+  }
+
+  async function handleSignOut() {
+    await signOut();
+    router.replace("/sign-in");
+  }
+
+  return (
+    <div className="flex flex-col gap-8">
+      <Card className="flex max-w-md flex-col gap-4">
+        <CardEyebrow>Your details</CardEyebrow>
+        <p className="text-small text-text-2">Signed in as {me.email}</p>
+        <form onSubmit={handleSave} className="flex flex-col gap-3">
+          <Input
+            label="Your name"
+            required
+            maxLength={60}
+            value={value}
+            onChange={(event) => setName(event.target.value)}
+            error={update.isError ? update.error.message : undefined}
+          />
+          <Button
+            type="submit"
+            variant="secondary"
+            disabled={update.isPending || value.trim() === me.displayName}
+          >
+            Save name
+          </Button>
+        </form>
+        {update.isSuccess && name === undefined && (
+          <p role="status" className="text-small text-success">
+            Saved.
+          </p>
+        )}
+      </Card>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-title">Your churches</h2>
+        {me.churches.length === 0 && (
+          <p className="text-body text-text-2">You have not joined a church yet.</p>
+        )}
+        <ul className="flex flex-col gap-2">
+          {me.churches.map((church) => (
+            <li key={church.id}>
+              <Link href={churchHref(church.slug)} className={CHURCH_ROW}>
+                <ChurchMark
+                  name={church.name}
+                  logoUrl={church.logoUrl}
+                  brandColor={church.brandColor}
+                />
+                <span className="flex-1 font-semibold">{church.name}</span>
+                <Badge>{church.status === "pending" ? "Waiting" : ROLE_LABELS[church.role]}</Badge>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <Button variant="secondary" className="self-start" onClick={handleSignOut}>
+        <LogOut size={16} aria-hidden /> Sign out
+      </Button>
+    </div>
+  );
+}

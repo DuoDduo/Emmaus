@@ -1,19 +1,27 @@
-"""Shared FastAPI dependencies: clients, settings and the signed-in member.
+"""Shared FastAPI dependencies: clients, settings, the signed-in person and church context.
 
-Routes ask for what they need with the Annotated aliases at the bottom,
-e.g. `async def handler(db: Db, user: CurrentUser)`.
+Routes ask for what they need with the Annotated aliases at the bottom, e.g.
+
+    async def handler(ctx: OrgLeader, db: Db): ...
+
+Every church route lives under /orgs/{org_slug}/ and takes one of the Org* aliases.
+That is the single place where church membership and roles are checked, so no
+route can forget to check them or trust a church id sent by the browser.
 """
 
+from dataclasses import dataclass
 from typing import Annotated, Any
 
-from fastapi import Depends, Header, Request
+from fastapi import Depends, Header, Path, Request
 from livekit import api
 from supabase import AsyncClient
 
 from app.core.config import Settings, get_settings
-from app.core.constants import MemberRole
-from app.core.errors import AppError
+from app.core.constants import OrgRole
+from app.core.errors import AppError, not_found
+from app.core.permissions import has_role
 from app.schemas.common import AuthUser
+from app.services import organizations
 
 # Clients are created once at start-up (see app/main.py) and kept on app.state.
 
@@ -34,7 +42,7 @@ async def get_current_user(
     request: Request, authorization: Annotated[str | None, Header()] = None
 ) -> AuthUser:
     """Checks the Supabase access token in `Authorization: Bearer <token>`
-    and loads the member's profile."""
+    and loads the person's profile."""
     token = (authorization or "").removeprefix("Bearer ").strip()
     if not token:
         raise AppError(401, "Please sign in to continue")
@@ -48,31 +56,91 @@ async def get_current_user(
         raise AppError(401, "Your sign-in has expired")
 
     result = await (
-        db.table("profiles").select("id, role, display_name").eq("id", auth.user.id).execute()
+        db.table("profiles").select("id, display_name, email").eq("id", auth.user.id).execute()
     )
     if not result.data:
-        raise AppError(403, "No member profile found for this account")
+        raise AppError(403, "No profile found for this account")
     return AuthUser.model_validate(result.data[0])
 
 
-ROLE_RANK: dict[MemberRole, int] = {"member": 0, "leader": 1, "admin": 2}
+CurrentUser = Annotated[AuthUser, Depends(get_current_user)]
+Db = Annotated[AsyncClient, Depends(get_db)]
 
 
-def require_role(minimum: MemberRole):
-    """A dependency that lets the request through only for `minimum` role or above."""
+@dataclass(frozen=True)
+class OrgContext:
+    """The church named in the URL, the signed-in person, and their role there."""
 
-    async def check(user: Annotated[AuthUser, Depends(get_current_user)]) -> AuthUser:
-        if ROLE_RANK[user.role] < ROLE_RANK[minimum]:
-            raise AppError(403, f"Only a {minimum} can do this")
-        return user
+    org: dict[str, Any]
+    user: AuthUser
+    role: OrgRole
+
+    @property
+    def org_id(self) -> Any:
+        return self.org["id"]
+
+    def at_least(self, minimum: OrgRole) -> bool:
+        return has_role(self.role, minimum)
+
+
+async def get_org_context(
+    user: CurrentUser,
+    db: Db,
+    org_slug: Annotated[str, Path(max_length=40)],
+) -> OrgContext:
+    """Loads the church and checks the caller is an active member of it."""
+    org = await organizations.find_by_slug(db, org_slug)
+    if not org:
+        raise not_found("Church")
+
+    result = await (
+        db.table("organization_members")
+        .select("role, status")
+        .eq("org_id", org["id"])
+        .eq("profile_id", str(user.id))
+        .limit(1)
+        .execute()
+    )
+    membership = result.data[0] if result.data else None
+    if not membership:
+        raise AppError(403, "You are not a member of this church")
+    if membership["status"] == "pending":
+        raise AppError(403, "Your request to join is waiting for approval")
+    if membership["status"] != "active":
+        raise AppError(403, "Your membership of this church is suspended")
+    if org["status"] != "active":
+        raise AppError(403, "This church is not active right now")
+    return OrgContext(org=org, user=user, role=membership["role"])
+
+
+def require_org_role(minimum: OrgRole):
+    """A dependency that lets the request through for `minimum` role or above."""
+
+    async def check(ctx: Annotated[OrgContext, Depends(get_org_context)]) -> OrgContext:
+        if not ctx.at_least(minimum):
+            raise AppError(403, f"Only a church {minimum} or above can do this")
+        return ctx
 
     return check
 
 
-Db = Annotated[AsyncClient, Depends(get_db)]
+async def require_platform_admin(user: CurrentUser, db: Db) -> AuthUser:
+    """Emmaus staff only. The list is kept in platform_admins, edited only by SQL."""
+    result = await (
+        db.table("platform_admins").select("profile_id").eq("profile_id", str(user.id)).execute()
+    )
+    if not result.data:
+        raise AppError(403, "This area is for Emmaus platform staff")
+    return user
+
+
 LiveKit = Annotated[api.LiveKitAPI, Depends(get_livekit)]
 R2 = Annotated[Any, Depends(get_r2)]
 AppSettings = Annotated[Settings, Depends(get_settings)]
-CurrentUser = Annotated[AuthUser, Depends(get_current_user)]
-Leader = Annotated[AuthUser, Depends(require_role("leader"))]
-Admin = Annotated[AuthUser, Depends(require_role("admin"))]
+
+OrgMember = Annotated[OrgContext, Depends(get_org_context)]
+OrgLeader = Annotated[OrgContext, Depends(require_org_role("leader"))]
+OrgPastor = Annotated[OrgContext, Depends(require_org_role("pastor"))]
+OrgAdmin = Annotated[OrgContext, Depends(require_org_role("admin"))]
+OrgOwner = Annotated[OrgContext, Depends(require_org_role("owner"))]
+PlatformAdmin = Annotated[AuthUser, Depends(require_platform_admin)]

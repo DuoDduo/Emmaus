@@ -1,7 +1,14 @@
-"""One router per area. Routes stay thin: read the request, call a service, return."""
+"""One router per area. Routes stay thin: read the request, call a service, return.
+
+Church routes live under /orgs/{org_slug}/ and check membership through the Org*
+dependencies in app/api/deps.py.
+"""
 
 from app.api.routes import (
     health,
+    invitations,
+    members,
+    organizations,
     profiles,
     quizzes,
     recordings,
@@ -12,8 +19,12 @@ from app.api.routes import (
 
 ROUTERS = [
     health.router,
-    profiles.me_router,
-    profiles.members_router,
+    organizations.public_router,
+    invitations.link_router,
+    profiles.router,
+    organizations.router,
+    members.router,
+    invitations.church_router,
     sessions.router,
     quizzes.router,
     recordings.router,

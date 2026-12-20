@@ -1,0 +1,62 @@
+"""Churches: register one, read its public page, manage its profile and setup."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
+
+from app.api.deps import CurrentUser, Db, OrgAdmin, OrgMember, get_current_user
+from app.schemas.audit import AuditEntry
+from app.schemas.organization import (
+    Onboarding,
+    Organization,
+    OrganizationView,
+    OrgCreate,
+    OrgUpdate,
+    PublicOrganization,
+    SlugCheck,
+)
+from app.services import audit, organizations
+
+public_router = APIRouter(tags=["Public"])
+router = APIRouter(prefix="/orgs", tags=["Churches"], dependencies=[Depends(get_current_user)])
+
+
+@public_router.get("/public/orgs/{slug}", response_model=PublicOrganization)
+async def get_public_church(slug: str, db: Db):
+    """A church's public page. No sign-in needed. Private churches are not found."""
+    return await organizations.get_public(db, slug)
+
+
+@router.get("/check-slug", response_model=SlugCheck)
+async def check_slug(_user: CurrentUser, db: Db, slug: Annotated[str, Query(max_length=60)]):
+    """Is this church address free? Used while registering."""
+    return await organizations.check_slug(db, slug.lower())
+
+
+@router.post("", response_model=Organization, status_code=201)
+async def register_church(body: OrgCreate, user: CurrentUser, db: Db):
+    """Register a church. The caller becomes its owner, on the free plan."""
+    return await organizations.create(db, user, body)
+
+
+@router.get("/{org_slug}", response_model=OrganizationView)
+async def get_church(ctx: OrgMember):
+    return OrganizationView.model_validate({**ctx.org, "my_role": ctx.role})
+
+
+@router.patch("/{org_slug}", response_model=Organization)
+async def update_church(body: OrgUpdate, ctx: OrgAdmin, db: Db):
+    """Change the church's profile, branding or settings (admins)."""
+    return await organizations.update(db, ctx.org, ctx.user.id, body)
+
+
+@router.get("/{org_slug}/onboarding", response_model=Onboarding)
+async def get_onboarding(ctx: OrgAdmin, db: Db):
+    """The setup checklist, worked out from real data (admins)."""
+    return await organizations.onboarding(db, ctx.org)
+
+
+@router.get("/{org_slug}/audit", response_model=list[AuditEntry])
+async def get_audit_log(ctx: OrgAdmin, db: Db):
+    """The latest 100 actions in this church (admins)."""
+    return await audit.list_entries(db, ctx.org_id)

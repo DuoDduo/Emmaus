@@ -1,6 +1,9 @@
+"use client";
+
 import type { Session } from "@emmaus/shared";
 import Link from "next/link";
 import { Badge, buttonStyles, Card, CardEyebrow, CardTitle } from "@/components/ui";
+import { useChurch } from "@/features/church/church-context";
 import { formatSessionTime } from "@/lib/format";
 import { KIND_LABELS } from "../kind-labels";
 import { ReminderButton } from "./reminder-button";
@@ -13,14 +16,10 @@ function canJoinNow(session: Session): boolean {
   return new Date(session.startsAt).getTime() - Date.now() <= OPENS_EARLY_MS;
 }
 
-interface SessionCardProps {
-  session: Session;
-  /** Leaders can open the room at any time and manage the session. */
-  isLeader?: boolean;
-}
-
 /** One session in the schedule: when, what, and either Join or Remind me. */
-export function SessionCard({ session, isLeader = false }: SessionCardProps) {
+export function SessionCard({ session }: { session: Session }) {
+  const { href, can } = useChurch();
+  const isLeader = can("leader");
   const joinable = isLeader || canJoinNow(session);
 
   return (
@@ -39,12 +38,15 @@ export function SessionCard({ session, isLeader = false }: SessionCardProps) {
 
       <div className="flex flex-wrap items-center gap-2">
         {isLeader && (
-          <Link href={`/schedule/${session.id}`} className={buttonStyles("secondary", "sm")}>
+          <Link
+            href={href(`admin/sessions/${session.id}`)}
+            className={buttonStyles("secondary", "sm")}
+          >
             Manage
           </Link>
         )}
         {joinable ? (
-          <Link href={`/sessions/${session.id}`} className={buttonStyles("primary")}>
+          <Link href={href(`sessions/${session.id}`)} className={buttonStyles("primary")}>
             Join
           </Link>
         ) : (

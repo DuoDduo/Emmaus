@@ -1,6 +1,9 @@
 """HTTP-level checks that need no database: health, sign-in guard, error shape,
 and the rules inside the request models."""
 
+import base64
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -15,6 +18,13 @@ from app.services.room import create_room_token
 # No `with` block, so the lifespan (real clients) does not run.
 client = TestClient(app)
 
+ADA = AuthUser(id="00000000-0000-0000-0000-000000000002", display_name="Ada")
+
+
+def jwt_claims(token: str) -> dict:
+    payload = token.split(".")[1]
+    return json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+
 
 def test_health_needs_no_sign_in() -> None:
     response = client.get("/health")
@@ -22,8 +32,22 @@ def test_health_needs_no_sign_in() -> None:
     assert response.json()["status"] == "ok"
 
 
-def test_protected_routes_ask_for_sign_in() -> None:
-    response = client.get("/sessions")
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("get", "/me"),
+        ("post", "/orgs"),
+        ("get", "/orgs/grace"),
+        ("get", "/orgs/grace/members"),
+        ("get", "/orgs/grace/sessions"),
+        ("get", "/orgs/grace/quizzes?sessionId=00000000-0000-0000-0000-000000000001"),
+        ("post", "/orgs/grace/sessions/00000000-0000-0000-0000-000000000001/cancel"),
+        ("get", "/orgs/grace/invitations"),
+        ("get", "/orgs/grace/audit"),
+    ],
+)
+def test_church_routes_ask_for_sign_in(method: str, path: str) -> None:
+    response = getattr(client, method)(path)
     assert response.status_code == 401
     assert response.json() == {"error": {"message": "Please sign in to continue"}}
 
@@ -58,22 +82,18 @@ def test_correct_answer_must_be_one_of_the_options() -> None:
         )
 
 
-def test_livestream_viewers_cannot_publish() -> None:
-    member = AuthUser(id="00000000-0000-0000-0000-000000000002", role="member", display_name="Ada")
-    join = create_room_token(get_settings(), member, "room_test", "livestream")
-    assert join.token.count(".") == 2  # a signed JWT
+def test_livestream_members_watch_but_cannot_publish() -> None:
+    join = create_room_token(get_settings(), ADA, "member", "room_test", "livestream")
+    video = jwt_claims(join.token)["video"]
     assert join.url == "wss://test.livekit.cloud"
+    assert video["room"] == "room_test"
+    assert video.get("canPublish") is False
+    assert not video.get("roomAdmin")
 
 
-@pytest.mark.parametrize(
-    ("method", "path"),
-    [
-        ("get", "/me"),
-        ("get", "/members"),
-        ("get", "/quizzes?sessionId=00000000-0000-0000-0000-000000000001"),
-        ("post", "/sessions/00000000-0000-0000-0000-000000000001/cancel"),
-    ],
-)
-def test_new_screens_endpoints_need_sign_in(method: str, path: str) -> None:
-    response = getattr(client, method)(path)
-    assert response.status_code == 401
+def test_church_leaders_can_publish_and_manage_the_room() -> None:
+    join = create_room_token(get_settings(), ADA, "pastor", "room_test", "livestream")
+    claims = jwt_claims(join.token)
+    assert claims["video"]["canPublish"] is True
+    assert claims["video"]["roomAdmin"] is True
+    assert json.loads(claims["metadata"]) == {"role": "pastor"}

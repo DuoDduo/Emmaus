@@ -8,29 +8,32 @@ import type {
   Session,
 } from "@emmaus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useChurch } from "@/features/church/church-context";
 import { api, del, post } from "@/lib/api-client";
 
-/** Query keys in one place, so caches are easy to find and refresh. */
+/** Query keys in one place, so caches are easy to find and refresh. Scoped by church. */
 export const sessionKeys = {
-  all: ["sessions"] as const,
-  detail: (id: string) => ["sessions", id] as const,
-  join: (id: string) => ["room-token", id] as const,
+  all: (slug: string) => ["sessions", slug] as const,
+  detail: (slug: string, id: string) => ["sessions", slug, id] as const,
+  join: (slug: string, id: string) => ["room-token", slug, id] as const,
 };
 
-export const reminderKeys = { mine: ["reminders"] as const };
+export const reminderKeys = { mine: (slug: string) => ["reminders", slug] as const };
 
-/** Upcoming and live sessions, soonest first. */
+/** This church's upcoming and live sessions, soonest first. */
 export function useSessions() {
+  const church = useChurch();
   return useQuery({
-    queryKey: sessionKeys.all,
-    queryFn: () => api<Session[]>("/sessions"),
+    queryKey: sessionKeys.all(church.slug),
+    queryFn: () => api<Session[]>(church.api("/sessions")),
   });
 }
 
 export function useSession(id: string) {
+  const church = useChurch();
   return useQuery({
-    queryKey: sessionKeys.detail(id),
-    queryFn: () => api<Session>(`/sessions/${id}`),
+    queryKey: sessionKeys.detail(church.slug, id),
+    queryFn: () => api<Session>(church.api(`/sessions/${id}`)),
   });
 }
 
@@ -39,9 +42,10 @@ export function useSession(id: string) {
  * retried automatically, so an error (e.g. "session ended") is shown at once.
  */
 export function useJoinToken(id: string) {
+  const church = useChurch();
   return useQuery({
-    queryKey: sessionKeys.join(id),
-    queryFn: () => post<JoinToken>(`/sessions/${id}/join`),
+    queryKey: sessionKeys.join(church.slug, id),
+    queryFn: () => post<JoinToken>(church.api(`/sessions/${id}/join`)),
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
@@ -50,42 +54,57 @@ export function useJoinToken(id: string) {
 
 /** Leaders: put a new session on the schedule. */
 export function useCreateSession() {
+  const church = useChurch();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateSessionInput) => post<Session>("/sessions", input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: sessionKeys.all }),
+    mutationFn: (input: CreateSessionInput) => post<Session>(church.api("/sessions"), input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: sessionKeys.all(church.slug) }),
   });
 }
 
 /** Leaders: take a session that has not started off the schedule. */
 export function useCancelSession(id: string) {
+  const church = useChurch();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => post<void>(`/sessions/${id}/cancel`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: sessionKeys.all }),
+    mutationFn: () => post<void>(church.api(`/sessions/${id}/cancel`)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: sessionKeys.all(church.slug) }),
   });
 }
 
-/** The member's own reminders that have not been sent yet. */
+/** Leaders: end a live session. */
+export function useEndSession(id: string) {
+  const church = useChurch();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => post<void>(church.api(`/sessions/${id}/end`)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: sessionKeys.all(church.slug) }),
+  });
+}
+
+/** The member's own reminders in this church that have not been sent yet. */
 export function useMyReminders() {
+  const church = useChurch();
   return useQuery({
-    queryKey: reminderKeys.mine,
-    queryFn: () => api<Reminder[]>("/reminders"),
+    queryKey: reminderKeys.mine(church.slug),
+    queryFn: () => api<Reminder[]>(church.api("/reminders")),
   });
 }
 
 export function useCreateReminder() {
+  const church = useChurch();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateReminderInput) => post<Reminder>("/reminders", input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: reminderKeys.mine }),
+    mutationFn: (input: CreateReminderInput) => post<Reminder>(church.api("/reminders"), input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: reminderKeys.mine(church.slug) }),
   });
 }
 
 export function useDeleteReminder() {
+  const church = useChurch();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (reminderId: string) => del(`/reminders/${reminderId}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: reminderKeys.mine }),
+    mutationFn: (reminderId: string) => del(church.api(`/reminders/${reminderId}`)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: reminderKeys.mine(church.slug) }),
   });
 }

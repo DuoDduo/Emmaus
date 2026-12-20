@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button, Card, Input } from "@/components/ui";
+import { safeNext } from "@/lib/church-path";
 import { supabase } from "@/lib/supabase";
 import { CheckEmailCard } from "./check-email-card";
 
@@ -11,8 +13,11 @@ type Status = "idle" | "sending" | "sent";
 /**
  * Joining Emmaus: a name and an email, no password. Supabase emails a link that
  * creates the account, and the database copies the name into the new profile.
+ * Joining Emmaus does not join a church: that needs an invitation, a request, or
+ * registering your own church.
  */
 export function SignUpForm() {
+  const next = safeNext(useSearchParams().get("next"));
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<Status>("idle");
@@ -26,7 +31,7 @@ export function SignUpForm() {
     const { error: signUpError } = await supabase.auth.signInWithOtp({
       email,
       options: {
-        emailRedirectTo: window.location.origin,
+        emailRedirectTo: `${window.location.origin}${next}`,
         shouldCreateUser: true,
         // Read by the handle_new_user trigger in supabase/migrations.
         data: { full_name: name.trim() },
@@ -67,8 +72,8 @@ export function SignUpForm() {
           {status === "sending" ? "Sending…" : "Join Emmaus"}
         </Button>
         <p className="text-small text-text-2">
-          Already a member?{" "}
-          <Link href="/sign-in" className="font-semibold">
+          Already joined?{" "}
+          <Link href={`/sign-in?next=${encodeURIComponent(next)}`} className="font-semibold">
             Sign in
           </Link>
         </p>

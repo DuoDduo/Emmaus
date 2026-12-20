@@ -6,7 +6,15 @@ TypeScript constants in packages/shared/src/constants.ts.
 
 from typing import Literal
 
-MemberRole = Literal["member", "leader", "admin"]
+# Roles inside one church, lowest to highest. A person can hold different roles
+# in different churches.
+OrgRole = Literal["member", "leader", "pastor", "admin", "owner"]
+ORG_ROLE_RANK: dict[str, int] = {"member": 0, "leader": 1, "pastor": 2, "admin": 3, "owner": 4}
+
+OrgStatus = Literal["active", "suspended", "deactivated"]
+MembershipStatus = Literal["active", "pending", "suspended"]
+GroupKind = Literal["ministry", "department", "small_group"]
+
 SessionKind = Literal["study", "voice", "livestream"]
 SessionStatus = Literal["scheduled", "live", "ended", "cancelled"]
 RecordingStatus = Literal["recording", "processing", "ready", "failed"]
@@ -20,6 +28,10 @@ ROOM_TOKEN_TTL_SECONDS = 2 * 60 * 60  # a LiveKit join token lasts 2 hours
 PLAYBACK_URL_TTL_SECONDS = 60 * 60  # a recording link lasts 1 hour
 QUIZ_ANSWER_GRACE_MS = 2_000  # extra time for network delay on quiz answers
 QUIZ_MAX_POINTS = 1_000  # points for a correct, instant answer
+
+INVITATION_TTL_DAYS = 14
+# Stops one account from registering churches in bulk.
+MAX_CHURCHES_PER_OWNER = 5
 
 # Postgres error code for a unique constraint violation.
 UNIQUE_VIOLATION = "23505"

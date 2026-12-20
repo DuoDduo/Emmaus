@@ -4,10 +4,12 @@ import type { SessionStatus } from "@emmaus/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Badge, Button, buttonStyles, Card, CardEyebrow } from "@/components/ui";
+import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
+import { useChurch } from "@/features/church/church-context";
 import { SessionQuizzes } from "@/features/quiz/components/session-quizzes";
 import { SessionRecordings } from "@/features/recordings/components/session-recordings";
 import { formatSessionTime } from "@/lib/format";
-import { useCancelSession, useSession } from "../api";
+import { useCancelSession, useEndSession, useSession } from "../api";
 import { KIND_LABELS } from "../kind-labels";
 
 const STATUS_BADGES: Record<SessionStatus, { label: string; tone: "neutral" | "live" }> = {
@@ -20,23 +22,25 @@ const STATUS_BADGES: Record<SessionStatus, { label: string; tone: "neutral" | "l
 /** A leader's page for one session: open the room, prepare quizzes, see recordings. */
 export function SessionManage({ sessionId }: { sessionId: string }) {
   const router = useRouter();
+  const { href } = useChurch();
   const { data: session, isPending, isError, error } = useSession(sessionId);
   const cancel = useCancelSession(sessionId);
+  const end = useEndSession(sessionId);
 
-  if (isPending) return <p className="text-body text-text-2">Loading…</p>;
-  if (isError) {
-    return (
-      <p role="alert" className="text-body text-error">
-        {error.message}
-      </p>
-    );
-  }
+  if (isPending) return <LoadingText />;
+  if (isError) return <ErrorText>{error.message}</ErrorText>;
 
   const badge = STATUS_BADGES[session.status];
+  const actionError = cancel.error ?? end.error;
 
   function handleCancel() {
     if (!window.confirm("Cancel this session? Members will no longer see it.")) return;
-    cancel.mutate(undefined, { onSuccess: () => router.push("/schedule") });
+    cancel.mutate(undefined, { onSuccess: () => router.push(href("admin/sessions")) });
+  }
+
+  function handleEnd() {
+    if (!window.confirm("End this session for everyone?")) return;
+    end.mutate();
   }
 
   return (
@@ -51,12 +55,18 @@ export function SessionManage({ sessionId }: { sessionId: string }) {
           {formatSessionTime(session.startsAt)}
           {session.passage && ` · ${session.passage}`}
         </p>
+        {session.description && <p className="text-body">{session.description}</p>}
 
         <div className="flex flex-wrap gap-2">
           {session.status !== "cancelled" && session.status !== "ended" && (
-            <Link href={`/sessions/${session.id}`} className={buttonStyles("primary")}>
+            <Link href={href(`sessions/${session.id}`)} className={buttonStyles("primary")}>
               Open the room
             </Link>
+          )}
+          {session.status === "live" && (
+            <Button variant="secondary" onClick={handleEnd} disabled={end.isPending}>
+              End session
+            </Button>
           )}
           {session.status === "scheduled" && (
             <Button variant="danger" onClick={handleCancel} disabled={cancel.isPending}>
@@ -64,11 +74,7 @@ export function SessionManage({ sessionId }: { sessionId: string }) {
             </Button>
           )}
         </div>
-        {cancel.isError && (
-          <p role="alert" className="text-small text-error">
-            {cancel.error.message}
-          </p>
-        )}
+        {actionError && <ErrorText>{actionError.message}</ErrorText>}
       </Card>
 
       <SessionQuizzes sessionId={session.id} />

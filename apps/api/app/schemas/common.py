@@ -3,8 +3,6 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
-from app.core.constants import MemberRole
-
 
 class ApiModel(BaseModel):
     """Base for every request and response model.
@@ -16,12 +14,11 @@ class ApiModel(BaseModel):
 
 
 class AuthUser(ApiModel):
-    """The signed-in member, attached to each request by `get_current_user`."""
+    """The signed-in person, attached to each request by `get_current_user`.
+
+    Roles are not here: they belong to a church (see OrgContext in app/api/deps.py).
+    """
 
     id: UUID
-    role: MemberRole
     display_name: str
-
-    @property
-    def is_leader(self) -> bool:
-        return self.role in ("leader", "admin")
+    email: str | None = None

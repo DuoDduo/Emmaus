@@ -1,36 +1,37 @@
-"""Your own profile (/me) and, for admins, everyone's roles (/members)."""
-
-from uuid import UUID
+"""Your own account: who you are and which churches you belong to."""
 
 from fastapi import APIRouter, Depends
 
-from app.api.deps import Admin, CurrentUser, Db, get_current_user
+from app.api.deps import CurrentUser, Db, get_current_user
 from app.schemas.common import AuthUser
-from app.schemas.profile import Member, ProfileUpdate, RoleUpdate
-from app.services import profiles as service
+from app.schemas.profile import Me, ProfileUpdate
+from app.services import organizations
 
-me_router = APIRouter(prefix="/me", tags=["Profile"], dependencies=[Depends(get_current_user)])
-members_router = APIRouter(
-    prefix="/members", tags=["Members"], dependencies=[Depends(get_current_user)]
-)
+router = APIRouter(prefix="/me", tags=["Account"], dependencies=[Depends(get_current_user)])
 
 
-@me_router.get("", response_model=AuthUser)
-async def get_me(user: CurrentUser):
-    """Who is signed in, and their role. The web app uses it to show leader screens."""
-    return user
+@router.get("", response_model=Me)
+async def get_me(user: CurrentUser, db: Db):
+    """The signed-in person, their churches and roles. Drives the church switcher."""
+    churches = await organizations.my_churches(db, user.id)
+    staff = await (
+        db.table("platform_admins").select("profile_id").eq("profile_id", str(user.id)).execute()
+    )
+    return Me(
+        id=user.id,
+        display_name=user.display_name,
+        email=user.email,
+        is_platform_admin=bool(staff.data),
+        churches=churches,
+    )
 
 
-@me_router.patch("", response_model=AuthUser)
-async def update_me(body: ProfileUpdate, db: Db, user: CurrentUser):
-    return await service.update_display_name(db, user.id, body.display_name)
-
-
-@members_router.get("", response_model=list[Member])
-async def list_members(db: Db, _admin: Admin):
-    return await service.list_members(db)
-
-
-@members_router.patch("/{profile_id}", response_model=Member)
-async def set_role(profile_id: UUID, body: RoleUpdate, db: Db, admin: Admin):
-    return await service.set_role(db, admin.id, profile_id, body.role)
+@router.patch("", response_model=AuthUser)
+async def update_me(body: ProfileUpdate, user: CurrentUser, db: Db):
+    result = await (
+        db.table("profiles")
+        .update({"display_name": body.display_name})
+        .eq("id", str(user.id))
+        .execute()
+    )
+    return AuthUser.model_validate(result.data[0])

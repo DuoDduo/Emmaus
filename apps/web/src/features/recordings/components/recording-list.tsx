@@ -5,7 +5,7 @@ import { useRecordings } from "../api";
 import { RecordingCard } from "./recording-card";
 
 /** The library of saved meetings. */
-export function RecordingList() {
+export function RecordingList({ limit }: { limit?: number }) {
   const { data: recordings, isPending, isError, error } = useRecordings();
 
   if (isPending) return <p className="text-body text-text-2">Loading recordings…</p>;
@@ -27,7 +27,7 @@ export function RecordingList() {
 
   return (
     <ul className="flex flex-col gap-3">
-      {recordings.map((recording) => (
+      {recordings.slice(0, limit).map((recording) => (
         <li key={recording.id}>
           <RecordingCard recording={recording} />
         </li>

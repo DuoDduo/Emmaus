@@ -3,11 +3,13 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { Badge, buttonStyles, Card, CardTitle, EmptyState } from "@/components/ui";
+import { useChurch } from "@/features/church/church-context";
 import { useSessionQuizzes } from "../api";
 import { QUIZ_STATUS_LABELS } from "../quiz-status";
 
 /** The quizzes prepared for one session, on the leader's session page. */
 export function SessionQuizzes({ sessionId }: { sessionId: string }) {
+  const { href } = useChurch();
   const { data: quizzes, isPending, isError, error } = useSessionQuizzes(sessionId);
 
   return (
@@ -15,7 +17,7 @@ export function SessionQuizzes({ sessionId }: { sessionId: string }) {
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-title">Quizzes</h2>
         <Link
-          href={`/schedule/${sessionId}/quiz/new`}
+          href={href(`admin/sessions/${sessionId}/quiz/new`)}
           className={buttonStyles("secondary", "sm")}
         >
           <Plus size={16} aria-hidden /> Add a quiz

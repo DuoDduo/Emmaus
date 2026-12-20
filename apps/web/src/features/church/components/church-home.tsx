@@ -1,0 +1,45 @@
+"use client";
+
+import Link from "next/link";
+import { PageShell } from "@/components/layout/page-shell";
+import { RecordingList } from "@/features/recordings/components/recording-list";
+import { MyReminders } from "@/features/sessions/components/my-reminders";
+import { SessionList } from "@/features/sessions/components/session-list";
+import { useChurch } from "../church-context";
+import { SetupChecklist } from "./setup-checklist";
+
+/** A church's home: welcome, setup (admins), what is coming up, recent recordings. */
+export function ChurchHome() {
+  const { church, href, can } = useChurch();
+
+  return (
+    <PageShell
+      title={church.name}
+      intro={church.welcomeMessage ?? church.tagline ?? "Walk the Word together."}
+    >
+      {can("admin") && <SetupChecklist hideWhenDone />}
+
+      <section className="flex flex-col gap-3">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="text-title">Coming up</h2>
+          <Link href={href("schedule")} className="text-small font-semibold">
+            Full schedule
+          </Link>
+        </div>
+        <SessionList limit={3} />
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="text-title">Recently recorded</h2>
+          <Link href={href("library")} className="text-small font-semibold">
+            Library
+          </Link>
+        </div>
+        <RecordingList limit={3} />
+      </section>
+
+      <MyReminders />
+    </PageShell>
+  );
+}

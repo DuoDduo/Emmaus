@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button, Card, Input } from "@/components/ui";
+import { useChurch } from "@/features/church/church-context";
 import { useCreateQuiz } from "../api";
 import { newQuestion, QuestionEditor, type DraftQuestion } from "./question-editor";
 
@@ -25,6 +26,7 @@ function findProblem(title: string, questions: DraftQuestion[]): string | undefi
 /** Leaders write a quiz for a session. It is run live from the room. */
 export function QuizBuilder({ sessionId }: { sessionId: string }) {
   const router = useRouter();
+  const { href } = useChurch();
   const create = useCreateQuiz();
   const [title, setTitle] = useState("");
   const [questions, setQuestions] = useState<DraftQuestion[]>([newQuestion()]);
@@ -54,7 +56,7 @@ export function QuizBuilder({ sessionId }: { sessionId: string }) {
           options: q.options.map((option) => option.trim()),
         })),
       },
-      { onSuccess: () => router.push(`/schedule/${sessionId}`) },
+      { onSuccess: () => router.push(href(`admin/sessions/${sessionId}`)) },
     );
   }
 

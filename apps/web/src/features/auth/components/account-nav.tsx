@@ -5,16 +5,11 @@ import Link from "next/link";
 import { NAV_LINK_CLASSES } from "@/components/layout/app-header";
 import { buttonStyles } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { useRole } from "../api";
 import { useAuth } from "../use-auth";
 
-/**
- * The right side of the header. Signed out: Sign in and Join.
- * Signed in: leader and admin links, then the member's profile.
- */
+/** Right side of every header. Signed out: Sign in and Join. Signed in: churches and account. */
 export function AccountNav() {
   const { session, loading } = useAuth();
-  const { isLeader, isAdmin } = useRole();
 
   if (loading) return null;
 
@@ -24,7 +19,7 @@ export function AccountNav() {
         <Link href="/sign-in" className={NAV_LINK_CLASSES}>
           Sign in
         </Link>
-        <Link href="/sign-up" className={buttonStyles("primary", "sm")}>
+        <Link href="/sign-up" className={cn(buttonStyles("primary", "sm"), "shrink-0")}>
           Join
         </Link>
       </>
@@ -33,19 +28,12 @@ export function AccountNav() {
 
   return (
     <>
-      {isLeader && (
-        <Link href="/schedule/new" className={NAV_LINK_CLASSES}>
-          Plan
-        </Link>
-      )}
-      {isAdmin && (
-        <Link href="/members" className={NAV_LINK_CLASSES}>
-          Members
-        </Link>
-      )}
+      <Link href="/churches" className={NAV_LINK_CLASSES}>
+        Churches
+      </Link>
       <Link
-        href="/profile"
-        aria-label="Your profile"
+        href="/account"
+        aria-label="Your account"
         className={cn(NAV_LINK_CLASSES, "inline-flex size-9 items-center justify-center p-0")}
       >
         <UserRound size={18} aria-hidden />

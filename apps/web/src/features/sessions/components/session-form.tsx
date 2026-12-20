@@ -3,7 +3,8 @@
 import { SESSION_KINDS, type SessionKind } from "@emmaus/shared";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Button, Card, Input, Select } from "@/components/ui";
+import { Button, Card, Input, Select, Textarea } from "@/components/ui";
+import { useChurch } from "@/features/church/church-context";
 import { useCreateSession } from "../api";
 import { KIND_LABELS } from "../kind-labels";
 
@@ -21,14 +22,16 @@ function findProblem(title: string, startsAt: string): string | undefined {
   return undefined;
 }
 
-/** Leaders plan a session: title, kind, start time and the passage to study. */
+/** Leaders plan a session: title, kind, start time, passage and a short description. */
 export function SessionForm() {
   const router = useRouter();
+  const { href } = useChurch();
   const create = useCreateSession();
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<SessionKind>("study");
   const [startsAt, setStartsAt] = useState("");
   const [passage, setPassage] = useState("");
+  const [description, setDescription] = useState("");
   const [problem, setProblem] = useState<string>();
 
   function handleSubmit(event: FormEvent) {
@@ -45,8 +48,9 @@ export function SessionForm() {
         startsAt: new Date(startsAt).toISOString(),
         passage: passage.trim() || undefined,
         waitingRoom: true,
+        ...(description.trim() ? { description: description.trim() } : {}),
       },
-      { onSuccess: (session) => router.push(`/schedule/${session.id}`) },
+      { onSuccess: (session) => router.push(href(`admin/sessions/${session.id}`)) },
     );
   }
 
@@ -86,6 +90,13 @@ export function SessionForm() {
           maxLength={60}
           value={passage}
           onChange={(event) => setPassage(event.target.value)}
+        />
+        <Textarea
+          label="Description (optional)"
+          hint="What people should know or prepare."
+          maxLength={2000}
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
         />
 
         {error && (

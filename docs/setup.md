@@ -10,7 +10,7 @@ flowchart LR
     s1[1. Supabase<br/>accounts + database] --> s4
     s2[2. LiveKit<br/>video and voice] --> s4
     s3[3. Cloudflare R2<br/>recordings, optional] -.-> s4
-    s4[4. Fill in the .env files] --> s5[5. pnpm dev] --> s6[6. Sign up and<br/>make yourself admin]
+    s4[4. Fill in the .env files] --> s5[5. pnpm dev] --> s6[6. Sign up and<br/>register your church]
 ```
 
 ## What you sign up for
@@ -28,6 +28,10 @@ flowchart LR
 2. Create the tables. Open **SQL Editor > New query**, paste the whole of
    `supabase/migrations/20261217000000_initial_schema.sql`, and press **Run**.
    Do the same with `supabase/migrations/20261217000100_row_level_security.sql`.
+   Then run `supabase/migrations/20261218000000_multi_church.sql`, which lets many
+   churches share Emmaus. **If your tables already have data, back up first**
+   (Database > Backups): it moves existing sessions into a church called
+   "My Church" at `/c/my-church` and makes its most senior person the owner.
 3. Open **Authentication > URL Configuration**:
    - **Site URL:** `http://localhost:3000`
    - **Redirect URLs:** add `http://localhost:3000/**`
@@ -96,39 +100,44 @@ pnpm dev
 - Web app: <http://localhost:3000>
 - API: <http://localhost:4000/health> (should say `"status": "ok"`)
 
-## 6. Sign up, then make yourself admin
+## 6. Sign up and register your church
 
 1. Open <http://localhost:3000/sign-up>, enter your name and email, and open the
    link in the email on the same computer.
-2. Everyone starts as a member. Make yourself admin once, in Supabase
-   **SQL Editor** (put your own email in):
+2. Go to <http://localhost:3000/register>, choose your church's name and address
+   (for example `/c/grace-chapel`). You become its **owner**.
+3. In your church, open **Manage**. The setup checklist walks you through branding,
+   inviting people and planning your first session. Invitations give you a link to
+   send by email or WhatsApp; only that email address can use it.
 
-   ```sql
-   update profiles set role = 'admin'
-   where id = (select id from auth.users where email = 'you@example.com');
-   ```
+Emmaus staff accounts (for the whole platform) are added only in the SQL Editor:
 
-3. Refresh Emmaus. The header now shows **Plan** and **Members**. From
-   **Members** you can make other people leaders or admins, with no more SQL.
+```sql
+insert into platform_admins (profile_id)
+select id from auth.users where email = 'you@example.com';
+```
 
 ## Screens
 
 | Address | Who | What it is for |
 | --- | --- | --- |
-| `/sign-up` | Anyone | Join with a name and email |
-| `/sign-in` | Members | Get a sign-in link |
-| `/` | Members | The next few sessions |
-| `/schedule` | Members | Every upcoming session; Join or Remind me |
-| `/sessions/:id` | Members | The live room: video or voice, shared Bible, quiz |
-| `/library` | Members | Watch recorded sessions |
-| `/profile` | Members | Your name, your reminders, sign out |
-| `/schedule/new` | Leaders | Plan a session |
-| `/schedule/:id` | Leaders | Open the room, cancel, see quizzes and recordings |
-| `/schedule/:id/quiz/new` | Leaders | Write a quiz |
-| `/members` | Admins | Give people the leader or admin role |
-
-Inside the room, leaders also see **Record**, and **Run a quiz**, which shows
-each question to everyone and then the results board.
+| `/` | Anyone | What Emmaus is; register a church |
+| `/sign-up`, `/sign-in` | Anyone | Join Emmaus, or get a sign-in link |
+| `/register` | Signed in | Register a church (you become its owner) |
+| `/invite/{token}` | Invited people | Accept an invitation |
+| `/churches` | Signed in | Your churches |
+| `/account` | Signed in | Your name, your churches, sign out |
+| `/c/{church}` | Members | Church home: welcome, coming up, recordings, reminders |
+| `/c/{church}/schedule` | Members | Every upcoming session; Join or Remind me |
+| `/c/{church}/library` | Members | Watch recorded sessions |
+| `/c/{church}/directory` | Members | People in the church (emails for pastors and up) |
+| `/c/{church}/sessions/{id}` | Members | The live room: video or voice, shared Bible, quiz |
+| `/c/{church}/admin` | Leaders | Overview and setup checklist |
+| `/c/{church}/admin/sessions` | Leaders | Plan sessions, quizzes, recordings, end or cancel |
+| `/c/{church}/admin/members` | Admins | Invite, approve requests, roles, remove |
+| `/c/{church}/admin/branding` | Admins | Logo, colour, tagline, welcome message |
+| `/c/{church}/admin/settings` | Admins | Name, details, time zone, public page, join requests |
+| `/c/{church}/admin/audit` | Admins | Who changed what |
 
 ## Letting the church in from their phones
 

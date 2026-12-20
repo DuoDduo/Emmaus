@@ -2,36 +2,32 @@
 
 import Link from "next/link";
 import { buttonStyles, EmptyState } from "@/components/ui";
-import { useRole } from "@/features/auth/api";
+import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
+import { useChurch } from "@/features/church/church-context";
 import { useSessions } from "../api";
 import { SessionCard } from "./session-card";
 
-/** The schedule. Pass `limit` to show only the next few (as on the home page). */
+/** The schedule. Pass `limit` to show only the next few (as on the church home page). */
 export function SessionList({ limit }: { limit?: number }) {
   const { data: sessions, isPending, isError, error } = useSessions();
-  const { isLeader } = useRole();
+  const { href, can } = useChurch();
+  const isLeader = can("leader");
 
   const planButton = isLeader && (
-    <Link href="/schedule/new" className={buttonStyles("primary")}>
+    <Link href={href("admin/sessions/new")} className={buttonStyles("primary")}>
       Plan a session
     </Link>
   );
 
-  if (isPending) return <p className="text-body text-text-2">Loading the schedule…</p>;
-  if (isError) {
-    return (
-      <p role="alert" className="text-body text-error">
-        {error.message}
-      </p>
-    );
-  }
+  if (isPending) return <LoadingText>Loading the schedule…</LoadingText>;
+  if (isError) return <ErrorText>{error.message}</ErrorText>;
   if (sessions.length === 0) {
     return (
       <EmptyState
         title="Nothing scheduled yet"
         description={
           isLeader
-            ? "Plan the first study, prayer room or service."
+            ? "Plan the first study, prayer meeting or service."
             : "When a leader plans a study or service, it will appear here."
         }
         action={planButton}
@@ -45,7 +41,7 @@ export function SessionList({ limit }: { limit?: number }) {
       <ul className="flex flex-col gap-3">
         {sessions.slice(0, limit).map((session) => (
           <li key={session.id}>
-            <SessionCard session={session} isLeader={isLeader} />
+            <SessionCard session={session} />
           </li>
         ))}
       </ul>

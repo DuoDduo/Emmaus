@@ -9,6 +9,7 @@ from app.schemas.common import ApiModel
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)]
 Passage = Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)]
+Description = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
 
 
 class Session(ApiModel):
@@ -18,6 +19,7 @@ class Session(ApiModel):
     group_id: UUID | None
     host_id: UUID
     title: str
+    description: str | None = None
     kind: SessionKind
     status: SessionStatus
     starts_at: datetime
@@ -30,6 +32,7 @@ class SessionCreate(ApiModel):
     """Body of POST /sessions (leaders only)."""
 
     title: Title
+    description: Description | None = None
     kind: SessionKind = "study"
     group_id: UUID | None = None
     starts_at: AwareDatetime

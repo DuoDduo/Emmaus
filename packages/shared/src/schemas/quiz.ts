@@ -53,7 +53,6 @@ export const LeaderboardEntrySchema = z.object({
 
 export type LeaderboardEntry = z.infer<typeof LeaderboardEntrySchema>;
 
-
 /** Response of POST /quizzes. */
 export const QuizSummarySchema = z.object({
   id: IdSchema,

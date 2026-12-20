@@ -48,7 +48,7 @@ export function QuizHostPanel({ sessionId }: { sessionId: string }) {
         <CardEyebrow>Run a quiz</CardEyebrow>
         {ready.length === 0 && (
           <p className="text-small text-text-2">
-            No quizzes ready. Add one from this session&apos;s page in the schedule.
+            No quizzes ready. Add one under Manage, on this session&apos;s page.
           </p>
         )}
         {ready.map((q) => (
@@ -107,9 +107,7 @@ export function QuizHostPanel({ sessionId }: { sessionId: string }) {
             Question {current.position + 1} of {quiz.questions.length}
           </p>
           <p className="font-display text-title">{current.prompt}</p>
-          <p className="text-small text-success">
-            Answer: {current.options[current.correctIndex]}
-          </p>
+          <p className="text-small text-success">Answer: {current.options[current.correctIndex]}</p>
         </div>
       )}
 

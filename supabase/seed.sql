@@ -2,7 +2,7 @@
 -- Local development data. Runs after migrations on `pnpm db:reset`.
 -- Never run against production.
 --
--- Creates one leader account (leader@emmaus.test) so sessions have a host.
+-- Creates one church, "Grace Chapel" (/c/grace), owned by leader@emmaus.test.
 -- Sign in locally with a magic link; the email appears in Inbucket at
 -- http://localhost:54324.
 -- =============================================================================
@@ -16,26 +16,34 @@ values (
   '{"full_name": "Study Leader"}', now(), now()
 );
 
--- The sign-up trigger created the profile; promote it to leader.
-update profiles set role = 'leader'
-where id = '00000000-0000-0000-0000-000000000001';
-
-insert into groups (id, name, description, leader_id)
+-- The sign-up trigger created the profile. Now the church and its owner.
+insert into organizations (id, slug, name, tagline, timezone, created_by)
 values (
-  '10000000-0000-0000-0000-000000000001',
-  'Tuesday Evening Study',
-  'Walking through the Gospel of Luke, one chapter a week.',
+  'c0000000-0000-0000-0000-000000000001', 'grace', 'Grace Chapel',
+  'A family walking the Word together', 'UTC', '00000000-0000-0000-0000-000000000001'
+);
+
+insert into organization_members (org_id, profile_id, role)
+values ('c0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 'owner');
+
+insert into subscriptions (org_id, plan_id)
+values ('c0000000-0000-0000-0000-000000000001', 'free');
+
+insert into groups (id, org_id, name, description, leader_id)
+values (
+  '10000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001',
+  'Tuesday Evening Study', 'Walking through the Gospel of Luke, one chapter a week.',
   '00000000-0000-0000-0000-000000000001'
 );
 
-insert into sessions (group_id, host_id, title, kind, starts_at, ends_at, passage)
+insert into sessions (org_id, group_id, host_id, title, kind, starts_at, ends_at, passage)
 values
-  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001',
-   'The Road to Emmaus', 'study',
+  ('c0000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001',
+   '00000000-0000-0000-0000-000000000001', 'The Road to Emmaus', 'study',
    now() + interval '1 day', now() + interval '1 day 1 hour', 'Luke 24:13-35'),
-  (null, '00000000-0000-0000-0000-000000000001',
-   'Sunday Service', 'livestream',
+  ('c0000000-0000-0000-0000-000000000001', null,
+   '00000000-0000-0000-0000-000000000001', 'Sunday Service', 'livestream',
    now() + interval '4 days', now() + interval '4 days 2 hours', null),
-  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001',
-   'Midweek Prayer', 'voice',
+  ('c0000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001',
+   '00000000-0000-0000-0000-000000000001', 'Midweek Prayer', 'voice',
    now() + interval '2 days', now() + interval '2 days 45 minutes', 'Psalm 23');

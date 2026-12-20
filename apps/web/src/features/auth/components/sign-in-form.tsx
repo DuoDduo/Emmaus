@@ -1,18 +1,21 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button, Card, Input } from "@/components/ui";
+import { safeNext } from "@/lib/church-path";
 import { supabase } from "@/lib/supabase";
 import { CheckEmailCard } from "./check-email-card";
 
 type Status = "idle" | "sending" | "sent";
 
 /**
- * Passwordless sign-in for existing members: they type their email and get a
- * link. New people are sent to /sign-up instead, so every account has a name.
+ * Passwordless sign-in for people who already joined. The email link brings them
+ * back to `?next=` (or their churches). New people are sent to /sign-up.
  */
 export function SignInForm() {
+  const next = safeNext(useSearchParams().get("next"));
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string>();
@@ -24,14 +27,14 @@ export function SignInForm() {
 
     const { error: signInError } = await supabase.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: window.location.origin, shouldCreateUser: false },
+      options: { emailRedirectTo: `${window.location.origin}${next}`, shouldCreateUser: false },
     });
 
     if (signInError) {
       const notMember = /signups not allowed|not found/i.test(signInError.message);
       setError(
         notMember
-          ? "We could not find a member with that email. Join Emmaus first."
+          ? "We could not find an account with that email. Join Emmaus first."
           : "We could not send the link. Check the address and try again.",
       );
       setStatus("idle");
@@ -59,7 +62,7 @@ export function SignInForm() {
         </Button>
         <p className="text-small text-text-2">
           New here?{" "}
-          <Link href="/sign-up" className="font-semibold">
+          <Link href={`/sign-up?next=${encodeURIComponent(next)}`} className="font-semibold">
             Join Emmaus
           </Link>
         </p>

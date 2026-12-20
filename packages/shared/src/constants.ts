@@ -3,8 +3,23 @@
  * The enum lists mirror the Postgres enums in supabase/migrations.
  */
 
-export const MEMBER_ROLES = ["member", "leader", "admin"] as const;
-export type MemberRole = (typeof MEMBER_ROLES)[number];
+/** Roles inside one church, lowest to highest. Roles are per church, not global. */
+export const ORG_ROLES = ["member", "leader", "pastor", "admin", "owner"] as const;
+export type OrgRole = (typeof ORG_ROLES)[number];
+
+/** True if `role` is `minimum` or higher. Mirrors apps/api/app/core/permissions.py. */
+export function hasRole(role: OrgRole, minimum: OrgRole): boolean {
+  return ORG_ROLES.indexOf(role) >= ORG_ROLES.indexOf(minimum);
+}
+
+export const MEMBERSHIP_STATUSES = ["active", "pending", "suspended"] as const;
+export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
+
+export const ORG_STATUSES = ["active", "suspended", "deactivated"] as const;
+export type OrgStatus = (typeof ORG_STATUSES)[number];
+
+/** A church address: /c/{slug}. Must match the database check. */
+export const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 
 export const SESSION_KINDS = ["study", "voice", "livestream"] as const;
 export type SessionKind = (typeof SESSION_KINDS)[number];

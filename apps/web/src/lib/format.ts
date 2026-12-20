@@ -21,7 +21,6 @@ export function formatDuration(totalSeconds: number | null): string {
   return hours > 0 ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
 }
 
-
 const calendarDate = new Intl.DateTimeFormat(undefined, {
   day: "numeric",
   month: "short",

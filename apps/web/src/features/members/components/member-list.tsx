@@ -1,76 +1,107 @@
 "use client";
 
-import { MEMBER_ROLES, type MemberRole } from "@emmaus/shared";
-import { Card, EmptyState, Select } from "@/components/ui";
+import { hasRole, ORG_ROLES, type Member, type OrgRole } from "@emmaus/shared";
+import { UserMinus } from "lucide-react";
+import { Button, Card, EmptyState, Select } from "@/components/ui";
+import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
 import { useMe } from "@/features/auth/api";
 import { ROLE_LABELS } from "@/features/auth/role-labels";
+import { useChurch } from "@/features/church/church-context";
 import { formatDate } from "@/lib/format";
-import { useMembers, useSetRole } from "../api";
+import { useMembers, useRemoveMember, useSetRole } from "../api";
 
-/** Admins see everyone and choose who can lead sessions. */
+/** Roles this person may give: admins up to pastor, owners up to admin. Never owner. */
+function assignableRoles(actor: OrgRole): OrgRole[] {
+  const top: OrgRole = actor === "owner" ? "admin" : "pastor";
+  return ORG_ROLES.filter((role) => role !== "owner" && hasRole(top, role));
+}
+
+/** Whether this person may change or remove `member` at all. Mirrors the API's rules. */
+function canManage(actor: OrgRole, member: Member, isMe: boolean): boolean {
+  if (isMe || member.role === "owner") return false;
+  if (member.role === "admin") return actor === "owner";
+  return hasRole(actor, "admin");
+}
+
+/** Admins see everyone, change roles and remove people. */
 export function MemberList() {
+  const { role: myRole } = useChurch();
   const { data: me } = useMe();
-  const { data: members, isPending, isError, error } = useMembers();
+  const { data: members, isPending, isError, error } = useMembers("active");
   const setRole = useSetRole();
+  const remove = useRemoveMember();
 
-  if (isPending) return <p className="text-body text-text-2">Loading members…</p>;
-  if (isError) {
-    return (
-      <p role="alert" className="text-body text-error">
-        {error.message}
-      </p>
-    );
-  }
-  if (members.length === 0) {
-    return <EmptyState title="No members yet" description="Share the Join link with church." />;
+  if (isPending) return <LoadingText>Loading members…</LoadingText>;
+  if (isError) return <ErrorText>{error.message}</ErrorText>;
+  if (members.length === 0) return <EmptyState title="No members yet" />;
+
+  const options = assignableRoles(myRole);
+  const actionError = setRole.error ?? remove.error;
+
+  function confirmRemove(member: Member) {
+    if (window.confirm(`Remove ${member.displayName} from this church?`)) remove.mutate(member.id);
   }
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-small text-text-2">
-        Leaders can plan sessions, run quizzes and record. Admins can also change roles.
-      </p>
-      {setRole.isError && (
-        <p role="alert" className="text-small text-error">
-          {setRole.error.message}
-        </p>
-      )}
-
+      {actionError && <ErrorText>{actionError.message}</ErrorText>}
       <Card className="p-0">
         <ul className="divide-y divide-line">
           {members.map((member) => {
             const isMe = member.id === me?.id;
+            const manageable = canManage(myRole, member, isMe);
             return (
               <li
                 key={member.id}
                 className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="flex flex-col gap-0.5">
+                <div className="flex min-w-0 flex-col gap-0.5">
                   <p className="text-body font-semibold">
                     {member.displayName}
                     {isMe && <span className="text-text-2"> (you)</span>}
                   </p>
-                  <p className="text-small text-text-2">Joined {formatDate(member.createdAt)}</p>
+                  <p className="truncate text-small text-text-2">
+                    {member.email ? `${member.email} · ` : ""}Joined {formatDate(member.joinedAt)}
+                  </p>
                 </div>
-                <div className="sm:w-44">
-                  <Select
-                    label={`Role for ${member.displayName}`}
-                    hideLabel
-                    value={member.role}
-                    disabled={isMe || setRole.isPending}
-                    onChange={(event) =>
-                      setRole.mutate({
-                        memberId: member.id,
-                        role: event.target.value as MemberRole,
-                      })
-                    }
-                  >
-                    {MEMBER_ROLES.map((role) => (
-                      <option key={role} value={role}>
-                        {ROLE_LABELS[role]}
-                      </option>
-                    ))}
-                  </Select>
+                <div className="flex items-center gap-2">
+                  {manageable ? (
+                    <>
+                      <div className="w-40">
+                        <Select
+                          label={`Role for ${member.displayName}`}
+                          hideLabel
+                          value={member.role}
+                          disabled={setRole.isPending}
+                          onChange={(event) =>
+                            setRole.mutate({
+                              memberId: member.id,
+                              role: event.target.value as OrgRole,
+                            })
+                          }
+                        >
+                          {options.map((role) => (
+                            <option key={role} value={role}>
+                              {ROLE_LABELS[role]}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Remove ${member.displayName}`}
+                        disabled={remove.isPending}
+                        onClick={() => confirmRemove(member)}
+                      >
+                        <UserMinus size={16} aria-hidden />
+                      </Button>
+                    </>
+                  ) : (
+                    <span className="text-small font-semibold text-text-2">
+                      {ROLE_LABELS[member.role]}
+                    </span>
+                  )}
                 </div>
               </li>
             );

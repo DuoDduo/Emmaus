@@ -1,7 +1,8 @@
 """Live quizzes. Timing and scoring happen here, so nobody can change a score
-from the browser."""
+from the browser. Every lookup is limited to one church."""
 
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 from postgrest.exceptions import APIError
@@ -18,14 +19,19 @@ from app.schemas.quiz import (
     QuizSummary,
 )
 from app.services.quiz_scoring import is_within_time, score_answer
+from app.services.sessions import get_session_row
 
 # Question columns that are safe to show members (no correct answer).
 PUBLIC_QUESTION_COLUMNS = "id, quiz_id, position, prompt, options, time_limit_seconds, opened_at"
 
 
-async def create_quiz(db: AsyncClient, data: QuizCreate, created_by: UUID) -> QuizSummary:
-    """Saves a quiz and its questions as a draft."""
+async def create_quiz(
+    db: AsyncClient, org_id: UUID, data: QuizCreate, created_by: UUID
+) -> QuizSummary:
+    """Saves a quiz and its questions as a draft, for a session of this church."""
+    await get_session_row(db, org_id, data.session_id)
     quiz_row = {
+        "org_id": str(org_id),
         "session_id": str(data.session_id),
         "title": data.title,
         "created_by": str(created_by),
@@ -52,12 +58,13 @@ async def create_quiz(db: AsyncClient, data: QuizCreate, created_by: UUID) -> Qu
     return QuizSummary.model_validate(quiz)
 
 
-async def list_session_quizzes(db: AsyncClient, session_id: UUID) -> list[QuizDetail]:
+async def list_session_quizzes(db: AsyncClient, org_id: UUID, session_id: UUID) -> list[QuizDetail]:
     """Every quiz for a session with its questions in order (leaders only)."""
     columns = f"id, title, status, quiz_questions({PUBLIC_QUESTION_COLUMNS}, correct_index)"
     result = await (
         db.table("quizzes")
         .select(columns)
+        .eq("org_id", str(org_id))
         .eq("session_id", str(session_id))
         .order("created_at")
         .execute()
@@ -69,38 +76,48 @@ async def list_session_quizzes(db: AsyncClient, session_id: UUID) -> list[QuizDe
     return quizzes
 
 
-async def open_question(db: AsyncClient, question_id: UUID) -> PublicQuestion:
-    """Starts the clock on a question and opens its quiz.
-
-    The leader's browser then sends it to the room as a `quiz.question` message.
-    """
-    now = datetime.now(UTC).isoformat()
-    result = await (
-        db.table("quiz_questions").update({"opened_at": now}).eq("id", str(question_id)).execute()
-    )
-    if not result.data:
-        raise not_found("Question")
-
-    question = result.data[0]
-    await db.table("quizzes").update({"status": "open"}).eq("id", question["quiz_id"]).execute()
-    return PublicQuestion.model_validate(question)
-
-
-async def submit_answer(
-    db: AsyncClient, question_id: UUID, profile_id: UUID, choice_index: int
-) -> AnswerReceipt:
-    """Records one member's answer, scored on the server."""
+async def _question_in_church(
+    db: AsyncClient, org_id: UUID, question_id: UUID, columns: str
+) -> dict[str, Any]:
+    """A question, only if its quiz belongs to this church."""
     result = await (
         db.table("quiz_questions")
-        .select("correct_index, time_limit_seconds, opened_at, options, quizzes(status)")
+        .select(f"{columns}, quizzes!inner(org_id, status)")
         .eq("id", str(question_id))
+        .eq("quizzes.org_id", str(org_id))
         .limit(1)
         .execute()
     )
     if not result.data:
         raise not_found("Question")
-    question = result.data[0]
+    return result.data[0]
 
+
+async def open_question(db: AsyncClient, org_id: UUID, question_id: UUID) -> PublicQuestion:
+    """Starts the clock on a question and opens its quiz.
+
+    The leader's browser then sends it to the room as a `quiz.question` message.
+    """
+    question = await _question_in_church(db, org_id, question_id, PUBLIC_QUESTION_COLUMNS)
+    now = datetime.now(UTC).isoformat()
+    await db.table("quiz_questions").update({"opened_at": now}).eq("id", str(question_id)).execute()
+    await (
+        db.table("quizzes")
+        .update({"status": "open"})
+        .eq("org_id", str(org_id))
+        .eq("id", question["quiz_id"])
+        .execute()
+    )
+    return PublicQuestion.model_validate({**question, "opened_at": now})
+
+
+async def submit_answer(
+    db: AsyncClient, org_id: UUID, question_id: UUID, profile_id: UUID, choice_index: int
+) -> AnswerReceipt:
+    """Records one member's answer, scored on the server."""
+    question = await _question_in_church(
+        db, org_id, question_id, "correct_index, time_limit_seconds, opened_at, options"
+    )
     quiz_status = (question.get("quizzes") or {}).get("status")
     if not question["opened_at"] or quiz_status != "open":
         raise AppError(409, "This question is not open")
@@ -134,15 +151,30 @@ async def submit_answer(
     return AnswerReceipt(accepted=True)
 
 
-async def close_quiz(db: AsyncClient, quiz_id: UUID) -> None:
-    await db.table("quizzes").update({"status": "closed"}).eq("id", str(quiz_id)).execute()
+async def close_quiz(db: AsyncClient, org_id: UUID, quiz_id: UUID) -> None:
+    result = await (
+        db.table("quizzes")
+        .update({"status": "closed"})
+        .eq("org_id", str(org_id))
+        .eq("id", str(quiz_id))
+        .execute()
+    )
+    if not result.data:
+        raise not_found("Quiz")
 
 
 async def get_leaderboard(
-    db: AsyncClient, quiz_id: UUID, viewer_is_leader: bool
+    db: AsyncClient, org_id: UUID, quiz_id: UUID, viewer_is_leader: bool
 ) -> list[LeaderboardEntry]:
     """Top 10 members by points. Members can see it once the quiz is closed."""
-    quiz = await db.table("quizzes").select("status").eq("id", str(quiz_id)).limit(1).execute()
+    quiz = await (
+        db.table("quizzes")
+        .select("status")
+        .eq("org_id", str(org_id))
+        .eq("id", str(quiz_id))
+        .limit(1)
+        .execute()
+    )
     if not quiz.data:
         raise not_found("Quiz")
     if quiz.data[0]["status"] != "closed" and not viewer_is_leader:

@@ -11,10 +11,7 @@ export function Card({ className, ...props }: ComponentProps<"div">) {
 /** Small caps label above a card's title, e.g. "TONIGHT". */
 export function CardEyebrow({ className, ...props }: ComponentProps<"p">) {
   return (
-    <p
-      className={cn("text-label font-semibold uppercase text-text-2", className)}
-      {...props}
-    />
+    <p className={cn("text-label font-semibold uppercase text-text-2", className)} {...props} />
   );
 }
 

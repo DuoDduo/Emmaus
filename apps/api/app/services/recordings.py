@@ -14,6 +14,7 @@ from app.core.config import Settings
 from app.core.constants import PLAYBACK_URL_TTL_SECONDS, UNIQUE_VIOLATION
 from app.core.errors import AppError, not_found
 from app.schemas.recording import PlaybackLink, Recording
+from app.services import entitlements
 from app.services.sessions import get_session_row
 
 COLUMNS = "id, session_id, status, duration_seconds, started_at, ended_at, sessions(title)"
@@ -24,16 +25,28 @@ def _to_recording(row: dict[str, Any]) -> Recording:
     return Recording.model_validate({**row, "session_title": title})
 
 
-async def _fetch(db: AsyncClient, recording_id: str) -> Recording:
-    result = await db.table("recordings").select(COLUMNS).eq("id", recording_id).execute()
+async def _fetch(db: AsyncClient, org_id: UUID, recording_id: str) -> Recording:
+    result = await (
+        db.table("recordings")
+        .select(COLUMNS)
+        .eq("org_id", str(org_id))
+        .eq("id", recording_id)
+        .execute()
+    )
     return _to_recording(result.data[0])
 
 
 async def list_recordings(
-    db: AsyncClient, viewer_is_leader: bool, session_id: UUID | None = None
+    db: AsyncClient, org_id: UUID, viewer_is_leader: bool, session_id: UUID | None = None
 ) -> list[Recording]:
     """Newest first. Members only see finished recordings; leaders see all."""
-    query = db.table("recordings").select(COLUMNS).order("started_at", desc=True).limit(50)
+    query = (
+        db.table("recordings")
+        .select(COLUMNS)
+        .eq("org_id", str(org_id))
+        .order("started_at", desc=True)
+        .limit(50)
+    )
     if not viewer_is_leader:
         query = query.eq("status", "ready")
     if session_id:
@@ -46,17 +59,20 @@ async def start_recording(
     db: AsyncClient,
     livekit: api.LiveKitAPI,
     settings: Settings,
+    org_id: UUID,
     session_id: UUID,
     started_by: UUID,
 ) -> Recording:
     """Records a live session into one MP4 that LiveKit uploads straight to R2."""
     if not settings.recordings_enabled:
         raise AppError(503, "Recording is not set up yet. Add the R2 keys to the API.")
-    session = await get_session_row(db, session_id)
+    await entitlements.require_feature(db, org_id, "recording", "Recording")
+    session = await get_session_row(db, org_id, session_id)
     if session["status"] != "live":
         raise AppError(409, "You can record only while the session is live")
 
-    storage_key = f"recordings/{session_id}/{int(time.time() * 1000)}.mp4"
+    # Keys are grouped by church, so a church's files can be listed or removed together.
+    storage_key = f"recordings/{org_id}/{session_id}/{int(time.time() * 1000)}.mp4"
     request = api.RoomCompositeEgressRequest(
         room_name=session["room_name"],
         layout="speaker",
@@ -67,6 +83,7 @@ async def start_recording(
     egress = await livekit.egress.start_room_composite_egress(request)
 
     row = {
+        "org_id": str(org_id),
         "session_id": str(session_id),
         "egress_id": egress.egress_id,
         "storage_key": storage_key,
@@ -80,13 +97,19 @@ async def start_recording(
         if exc.code == UNIQUE_VIOLATION:
             raise AppError(409, "This session is already being recorded") from exc
         raise
-    return await _fetch(db, result.data[0]["id"])
+    return await _fetch(db, org_id, result.data[0]["id"])
 
 
-async def stop_recording(db: AsyncClient, livekit: api.LiveKitAPI, recording_id: UUID) -> None:
+async def stop_recording(
+    db: AsyncClient, livekit: api.LiveKitAPI, org_id: UUID, recording_id: UUID
+) -> None:
     """Stops a recording. It becomes "ready" when LiveKit reports the upload finished."""
     result = await (
-        db.table("recordings").select("egress_id, status").eq("id", str(recording_id)).execute()
+        db.table("recordings")
+        .select("egress_id, status")
+        .eq("org_id", str(org_id))
+        .eq("id", str(recording_id))
+        .execute()
     )
     if not result.data or not result.data[0]["egress_id"]:
         raise not_found("Recording")
@@ -95,11 +118,20 @@ async def stop_recording(db: AsyncClient, livekit: api.LiveKitAPI, recording_id:
 
     await livekit.egress.stop_egress(api.StopEgressRequest(egress_id=result.data[0]["egress_id"]))
     update = {"status": "processing", "ended_at": datetime.now(UTC).isoformat()}
-    await db.table("recordings").update(update).eq("id", str(recording_id)).execute()
+    await (
+        db.table("recordings")
+        .update(update)
+        .eq("org_id", str(org_id))
+        .eq("id", str(recording_id))
+        .execute()
+    )
 
 
 async def handle_egress_ended(db: AsyncClient, info: api.EgressInfo) -> None:
-    """Called from the LiveKit webhook once the MP4 is uploaded, or the job failed."""
+    """Called from the LiveKit webhook once the MP4 is uploaded, or the job failed.
+
+    Egress ids are unique across all churches, so no org filter is needed.
+    """
     file = info.file_results[0] if info.file_results else None
     succeeded = info.status == api.EgressStatus.EGRESS_COMPLETE and file is not None
 
@@ -113,11 +145,17 @@ async def handle_egress_ended(db: AsyncClient, info: api.EgressInfo) -> None:
 
 
 async def get_playback_link(
-    db: AsyncClient, r2: Any, settings: Settings, recording_id: UUID
+    db: AsyncClient, r2: Any, settings: Settings, org_id: UUID, recording_id: UUID
 ) -> PlaybackLink:
-    """A one-hour private link to watch a finished recording."""
+    """A one-hour private link to watch a finished recording of this church."""
+    if r2 is None:
+        raise AppError(503, "Recording storage is not set up yet")
     result = await (
-        db.table("recordings").select("storage_key, status").eq("id", str(recording_id)).execute()
+        db.table("recordings")
+        .select("storage_key, status")
+        .eq("org_id", str(org_id))
+        .eq("id", str(recording_id))
+        .execute()
     )
     if not result.data or result.data[0]["status"] != "ready":
         raise not_found("Recording")

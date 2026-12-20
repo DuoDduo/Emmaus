@@ -8,6 +8,7 @@ export const SessionSchema = z.object({
   groupId: IdSchema.nullable(),
   hostId: IdSchema,
   title: z.string(),
+  description: z.string().nullable().optional(),
   kind: z.enum(SESSION_KINDS),
   status: z.enum(SESSION_STATUSES),
   startsAt: DateTimeSchema,
@@ -22,6 +23,7 @@ export type Session = z.infer<typeof SessionSchema>;
 export const CreateSessionSchema = z
   .object({
     title: z.string().trim().min(3).max(120),
+    description: z.string().trim().max(2000).optional(),
     kind: z.enum(SESSION_KINDS).default("study"),
     groupId: IdSchema.nullable().default(null),
     startsAt: DateTimeSchema,

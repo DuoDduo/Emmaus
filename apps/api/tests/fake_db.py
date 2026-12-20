@@ -1,0 +1,197 @@
+"""A small in-memory stand-in for the Supabase client, for tests only.
+
+It supports the query-builder calls the services use (select, eq, neq, gte, lte,
+is_, order, limit, insert, update, upsert, delete, execute).
+
+Like Postgres, it fills in column defaults on insert (TABLE_DEFAULTS), and it
+resolves simple embeds such as "organizations(name)" through RELATIONS. Other
+nested data (e.g. "profiles(...)") is stored on rows by the tests themselves.
+Filters on "table.column" read nested dicts.
+"""
+
+import re
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+
+# Defaults the real schema applies on insert (see supabase/migrations).
+TABLE_DEFAULTS: dict[str, dict[str, Any]] = {
+    "organizations": {
+        "tagline": None,
+        "description": None,
+        "welcome_message": None,
+        "logo_url": None,
+        "brand_color": None,
+        "timezone": "UTC",
+        "country": None,
+        "website_url": None,
+        "contact_email": None,
+        "status": "active",
+        "is_public": True,
+        "allow_join_requests": True,
+        "onboarding": {},
+    },
+    "organization_members": {"role": "member", "status": "active"},
+    "invitations": {"accepted_at": None, "revoked_at": None},
+    "sessions": {"status": "scheduled", "description": None, "ends_at": None},
+}
+
+# Embedded selects the fake can resolve: name -> (table, foreign key column).
+RELATIONS: dict[str, tuple[str, str]] = {
+    "organizations": ("organizations", "org_id"),
+    "sessions": ("sessions", "session_id"),
+    "plans": ("plans", "plan_id"),
+}
+
+
+@dataclass
+class Result:
+    data: list[dict[str, Any]]
+    count: int | None = None
+
+
+def _value(row: dict[str, Any], column: str) -> Any:
+    if "." in column:
+        parent, child = column.split(".", 1)
+        return (row.get(parent) or {}).get(child)
+    return row.get(column)
+
+
+def _same(a: Any, b: Any) -> bool:
+    return None if a is None else str(a) == str(b)
+
+
+class Query:
+    def __init__(self, db: "FakeDb", table: str) -> None:
+        self.db, self.table = db, table
+        self.filters: list[Any] = []
+        self.op, self.payload, self.count = "select", None, False
+        self.sort: tuple[str, bool] | None = None
+        self.max_rows: int | None = None
+        self.conflict: list[str] = []
+        self.ignore_duplicates = False
+        self.embeds: list[str] = []
+
+    # Reading ---------------------------------------------------------------
+    def select(self, columns: str = "*", count: str | None = None) -> "Query":
+        self.count = count is not None
+        self.embeds = re.findall(r"(\w+)(?:!inner)?\(", columns)
+        return self
+
+    def _embed(self, row: dict[str, Any]) -> dict[str, Any]:
+        out = dict(row)
+        for name in self.embeds:
+            if name in out or name not in RELATIONS:
+                continue
+            table, key = RELATIONS[name]
+            match = [r for r in self.db.tables.get(table, []) if _same(r.get("id"), row.get(key))]
+            out[name] = dict(match[0]) if match else None
+        return out
+
+    def eq(self, column: str, value: Any) -> "Query":
+        self.filters.append(lambda row: _same(_value(row, column), value))
+        return self
+
+    def neq(self, column: str, value: Any) -> "Query":
+        self.filters.append(lambda row: not _same(_value(row, column), value))
+        return self
+
+    def gte(self, column: str, value: Any) -> "Query":
+        self.filters.append(lambda row: str(_value(row, column)) >= str(value))
+        return self
+
+    def lte(self, column: str, value: Any) -> "Query":
+        self.filters.append(lambda row: str(_value(row, column)) <= str(value))
+        return self
+
+    def is_(self, column: str, value: str) -> "Query":
+        self.filters.append(lambda row: _value(row, column) is None)
+        return self
+
+    def order(self, column: str, desc: bool = False) -> "Query":
+        self.sort = (column, desc)
+        return self
+
+    def limit(self, rows: int) -> "Query":
+        self.max_rows = rows
+        return self
+
+    # Writing ---------------------------------------------------------------
+    def insert(self, rows: Any) -> "Query":
+        self.op, self.payload = "insert", rows if isinstance(rows, list) else [rows]
+        return self
+
+    def update(self, values: dict[str, Any]) -> "Query":
+        self.op, self.payload = "update", values
+        return self
+
+    def upsert(
+        self, row: dict[str, Any], on_conflict: str = "", ignore_duplicates: bool = False
+    ) -> "Query":
+        self.op, self.payload = "upsert", [row]
+        self.conflict = [c.strip() for c in on_conflict.split(",") if c.strip()]
+        self.ignore_duplicates = ignore_duplicates
+        return self
+
+    def delete(self) -> "Query":
+        self.op = "delete"
+        return self
+
+    def _matching(self) -> list[dict[str, Any]]:
+        return [
+            row
+            for row in self.db.tables.setdefault(self.table, [])
+            if all(check(row) for check in self.filters)
+        ]
+
+    async def execute(self) -> Result:
+        rows = self.db.tables.setdefault(self.table, [])
+        if self.op == "insert":
+            added = [self.db.new_row(row, self.table) for row in self.payload]
+            rows.extend(added)
+            return Result(data=[dict(row) for row in added])
+        if self.op == "upsert":
+            row = self.payload[0]
+            existing = [r for r in rows if all(_same(r.get(c), row.get(c)) for c in self.conflict)]
+            if existing:
+                if not self.ignore_duplicates:
+                    existing[0].update(row)
+                return Result(data=[dict(existing[0])])
+            added = self.db.new_row(row, self.table)
+            rows.append(added)
+            return Result(data=[dict(added)])
+        matching = self._matching()
+        if self.op == "update":
+            for row in matching:
+                row.update(self.payload)
+            return Result(data=[dict(row) for row in matching])
+        if self.op == "delete":
+            self.db.tables[self.table] = [r for r in rows if r not in matching]
+            return Result(data=[dict(row) for row in matching])
+
+        if self.sort:
+            column, desc = self.sort
+            matching = sorted(matching, key=lambda r: str(r.get(column)), reverse=desc)
+        total = len(matching)
+        if self.max_rows is not None:
+            matching = matching[: self.max_rows]
+        return Result(
+            data=[self._embed(row) for row in matching], count=total if self.count else None
+        )
+
+
+class FakeDb:
+    """`db.table(name)` like the real client; rows live in `tables`."""
+
+    def __init__(self, tables: dict[str, list[dict[str, Any]]] | None = None) -> None:
+        self.tables = tables or {}
+
+    def table(self, name: str) -> Query:
+        return Query(self, name)
+
+    @staticmethod
+    def new_row(row: dict[str, Any], table: str = "") -> dict[str, Any]:
+        now = datetime.now(UTC).isoformat()
+        base = {"id": str(uuid.uuid4()), "created_at": now, "joined_at": now}
+        return {**base, **TABLE_DEFAULTS.get(table, {}), **row}
