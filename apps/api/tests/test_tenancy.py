@@ -223,10 +223,33 @@ def test_email_addresses_are_for_pastors_and_above(as_user) -> None:
     assert {m["email"] for m in as_pastor} >= {"cara@example.com"}
 
 
-def test_join_requests_are_for_admins_only(as_user) -> None:
-    assert as_user(PASTOR).get("/orgs/grace/members?status=pending").status_code == 403
-    pending = as_user(ADMIN).get("/orgs/grace/members?status=pending").json()
-    assert [m["displayName"] for m in pending] == ["Dan"]
+def add_leader(db) -> AuthUser:
+    leader = person(8, "Gina")
+    db.tables["organization_members"].append(membership(GRACE, leader, "leader"))
+    return leader
+
+
+def test_join_requests_are_for_leaders_and_above(as_user, db) -> None:
+    assert as_user(MEMBER).get("/orgs/grace/members?status=pending").status_code == 403
+    for user in (add_leader(db), PASTOR, ADMIN):
+        pending = as_user(user).get("/orgs/grace/members?status=pending").json()
+        assert [m["displayName"] for m in pending] == ["Dan"]
+
+
+def test_leaders_approve_join_requests_but_cannot_change_roles(as_user, db) -> None:
+    leader = add_leader(db)
+    assert as_user(leader).post(f"/orgs/grace/members/{PENDING.id}/approve").status_code == 204
+    path = f"/orgs/grace/members/{MEMBER.id}"
+    assert as_user(leader).patch(path, json={"role": "leader"}).status_code == 403
+
+
+def test_pastors_manage_members_and_leaders_but_not_pastors(as_user, db) -> None:
+    path = f"/orgs/grace/members/{MEMBER.id}"
+    assert as_user(PASTOR).patch(path, json={"role": "pastor"}).status_code == 403
+    assert as_user(PASTOR).patch(path, json={"role": "leader"}).status_code == 200
+    assert as_user(PASTOR).delete(path).status_code == 204
+    assert as_user(PASTOR).patch("/orgs/grace", json={"tagline": "Come home"}).status_code == 200
+    assert as_user(PASTOR).put("/orgs/grace/message-settings", json={}).status_code == 200
 
 
 def test_admins_cannot_make_admins_but_owners_can(as_user) -> None:

@@ -139,9 +139,9 @@ select id from auth.users where email = 'you@example.com';
 | `/c/{church}/sessions/{id}` | Members | The live room: video or voice, shared Bible, quiz |
 | `/c/{church}/admin` | Leaders | Overview and setup checklist |
 | `/c/{church}/admin/sessions` | Leaders | Plan sessions, quizzes, recordings, end or cancel |
-| `/c/{church}/admin/members` | Admins | Invite, approve requests, roles, remove |
-| `/c/{church}/admin/branding` | Admins | Logo, colour, tagline, welcome message |
-| `/c/{church}/admin/settings` | Admins | Name, details, time zone, public page, join requests |
+| `/c/{church}/admin/members` | Leaders | Approve requests (leaders); invite, roles, remove (pastors and up) |
+| `/c/{church}/admin/branding` | Pastors | Logo, colour, tagline, welcome message |
+| `/c/{church}/admin/settings` | Pastors | Name, details, time zone, public page, join requests |
 | `/c/{church}/admin/audit` | Admins | Who changed what |
 
 ## Letting the church in from their phones

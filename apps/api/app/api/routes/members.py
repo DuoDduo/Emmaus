@@ -5,7 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 
-from app.api.deps import CurrentUser, Db, OrgAdmin, OrgMember, get_current_user
+from app.api.deps import CurrentUser, Db, OrgLeader, OrgMember, OrgPastor, get_current_user
 from app.core.errors import AppError, not_found
 from app.schemas.common import ApiModel
 from app.schemas.profile import Member, RoleUpdate
@@ -26,14 +26,14 @@ async def list_members(
     db: Db,
     status: Annotated[Literal["active", "pending"], Query()] = "active",
 ):
-    """The directory. Pending join requests are listed for admins only."""
-    if status == "pending" and not ctx.at_least("admin"):
-        raise AppError(403, "Only church admins can see join requests")
+    """The directory. Pending join requests are listed for leaders and above."""
+    if status == "pending" and not ctx.at_least("leader"):
+        raise AppError(403, "Only church leaders can see join requests")
     return await members.list_members(db, ctx.org_id, ctx.role, status)
 
 
 @router.patch("/members/{profile_id}", response_model=Member)
-async def set_role(profile_id: UUID, body: RoleUpdate, ctx: OrgAdmin, db: Db):
+async def set_role(profile_id: UUID, body: RoleUpdate, ctx: OrgPastor, db: Db):
     return await members.set_role(db, ctx.org_id, ctx.user, ctx.role, profile_id, body.role)
 
 
@@ -44,12 +44,12 @@ async def remove_member(profile_id: UUID, ctx: OrgMember, db: Db) -> None:
 
 
 @router.post("/members/{profile_id}/approve", status_code=204)
-async def approve_request(profile_id: UUID, ctx: OrgAdmin, db: Db) -> None:
+async def approve_request(profile_id: UUID, ctx: OrgLeader, db: Db) -> None:
     await members.decide_request(db, ctx.org_id, ctx.user, profile_id, approve=True)
 
 
 @router.post("/members/{profile_id}/decline", status_code=204)
-async def decline_request(profile_id: UUID, ctx: OrgAdmin, db: Db) -> None:
+async def decline_request(profile_id: UUID, ctx: OrgLeader, db: Db) -> None:
     await members.decide_request(db, ctx.org_id, ctx.user, profile_id, approve=False)
 
 

@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Branding" };
 export default function Page() {
   return (
     <AdminSection title="Branding" intro="How your church looks across Emmaus.">
-      <RequireChurchRole minimum="admin">
+      <RequireChurchRole minimum="pastor">
         <BrandingForm />
       </RequireChurchRole>
     </AdminSection>

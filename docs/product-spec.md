@@ -25,7 +25,7 @@ another. Rank: member < leader < pastor < admin < owner.
 | --- | --- | --- |
 | Church address | Path: `/c/{slug}` | Works on any host with no DNS. Subdomains and custom domains later. |
 | Membership | Many churches per person | Families and visiting preachers belong to several. |
-| Joining a church | Invitation link, or request to join that an admin approves | Churches control who sees member content. |
+| Joining a church | Invitation link, or request to join that a leader approves | Churches control who sees member content. |
 | Payments | Provider-neutral billing layer, Paystack and Stripe adapters | Owner's choice: both. |
 | Sign-in | Email and password, or a one-time email link | Familiar, with a fallback for people who forget passwords. |
 | Large broadcasts | LiveKit rooms up to about 100 viewers; HLS (LiveKit Egress to R2 or a CDN) beyond that | A meeting room is not a broadcast system. |
@@ -99,9 +99,11 @@ integrations health (email, LiveKit, storage, payments), audit log.
 | See the member directory (names, groups) | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | See members' email addresses | | | ✓ | ✓ | ✓ | |
 | Plan sessions, write and run quizzes, record | | ✓ | ✓ | ✓ | ✓ | |
-| See attendance reports | | | ✓ | ✓ | ✓ | |
-| Invite people, approve requests, set roles up to admin | | | | ✓ | ✓ | |
-| Groups, campuses, branding, settings | | | | ✓ | ✓ | |
+| Send announcements, approve join requests | | ✓ | ✓ | ✓ | ✓ | |
+| See attendance reports, manage groups | | | ✓ | ✓ | ✓ | |
+| Invite people, set roles up to leader, remove members and leaders | | | ✓ | ✓ | ✓ | |
+| Branding, church details, message settings | | | ✓ | ✓ | ✓ | |
+| Make or remove pastors, campuses, audit log | | | | ✓ | ✓ | |
 | Make admins, billing, transfer ownership, delete church | | | | | ✓ | |
 | Suspend churches, manage plans, see platform health | | | | | | ✓ |
 

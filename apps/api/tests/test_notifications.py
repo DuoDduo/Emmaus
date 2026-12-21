@@ -10,7 +10,7 @@ from app.clients.email import EmailError, parse_brevo_response
 from app.core.config import get_settings
 from app.main import app
 from app.services import email_outbox
-from tests.test_tenancy import GRACE, HOPE, MEMBER, OWNER, PASTOR, PENDING
+from tests.test_tenancy import GRACE, HOPE, MEMBER, OWNER, PASTOR, PENDING, add_leader
 
 
 def note(org_id: str, user, title: str, read: bool = False) -> dict:
@@ -99,6 +99,13 @@ def test_members_cannot_send_announcements(as_user) -> None:
         "/orgs/grace/announcements", json={"title": "Hello all", "body": "Hi"}
     )
     assert response.status_code == 403
+
+
+def test_leaders_can_send_announcements(as_user, db) -> None:
+    response = as_user(add_leader(db)).post(
+        "/orgs/grace/announcements", json={"title": "Hello all", "body": "Hi"}
+    )
+    assert response.status_code == 201
 
 
 def queue(db, key: str = "k1") -> None:

@@ -15,13 +15,13 @@ const GROUPS: { title: string; sections: Section[] }[] = [
     sections: [
       { path: "admin", label: "Overview", minimum: "leader" },
       { path: "admin/sessions", label: "Sessions", minimum: "leader" },
-      { path: "admin/announcements", label: "Announcements", minimum: "pastor" },
+      { path: "admin/announcements", label: "Announcements", minimum: "leader" },
     ],
   },
   {
     title: "People",
     sections: [
-      { path: "admin/members", label: "Members", minimum: "admin" },
+      { path: "admin/members", label: "Members", minimum: "leader" },
       { path: "admin/groups", label: "Groups", minimum: "pastor" },
       { path: "admin/reports", label: "Attendance", minimum: "pastor" },
     ],
@@ -29,10 +29,10 @@ const GROUPS: { title: string; sections: Section[] }[] = [
   {
     title: "Church",
     sections: [
-      { path: "admin/branding", label: "Branding", minimum: "admin" },
-      { path: "admin/messages", label: "Messages", minimum: "admin" },
+      { path: "admin/branding", label: "Branding", minimum: "pastor" },
+      { path: "admin/messages", label: "Messages", minimum: "pastor" },
       { path: "admin/billing", label: "Billing", minimum: "admin" },
-      { path: "admin/settings", label: "Settings", minimum: "admin" },
+      { path: "admin/settings", label: "Settings", minimum: "pastor" },
       { path: "admin/audit", label: "Audit log", minimum: "admin" },
     ],
   },

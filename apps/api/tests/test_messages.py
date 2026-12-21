@@ -29,15 +29,15 @@ def church_name(db) -> str:
     return next(o for o in db.tables["organizations"] if o["slug"] == "grace")["name"]
 
 
-def test_admins_save_the_wording_and_members_cannot(as_user, db) -> None:
+def test_pastors_and_admins_save_the_wording_and_members_cannot(as_user, db) -> None:
     assert as_user(ADMIN).get("/orgs/grace/message-settings").json()["greeting"] is None
     saved = save(as_user)
     assert saved["reminder"]["title"] == "{session} is soon"
     stored = as_user(OWNER).get("/orgs/grace/message-settings").json()
     assert stored["senderName"] == "Grace Church"
     assert as_user(MEMBER).get("/orgs/grace/message-settings").status_code == 403
-    assert as_user(PASTOR).put("/orgs/grace/message-settings", json={}).status_code == 403
     assert db.tables["audit_logs"][-1]["action"] == "church.messages_updated"
+    assert as_user(PASTOR).get("/orgs/grace/message-settings").status_code == 200
 
 
 def test_a_bad_reply_address_is_refused(as_user) -> None:

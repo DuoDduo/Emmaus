@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Members" };
 export default function MembersPage() {
   return (
     <AdminSection title="Members" intro="Invite people, approve requests and choose roles.">
-      <RequireChurchRole minimum="admin">
+      <RequireChurchRole minimum="leader">
         {/* People first (requests need a decision); inviting sits beside them on wide screens. */}
         <div className="grid items-start gap-8 2xl:grid-cols-[minmax(0,1fr)_26rem]">
           <div className="flex flex-col gap-8">
@@ -24,13 +24,16 @@ export default function MembersPage() {
               <MemberList />
             </section>
           </div>
-          <div className="flex flex-col gap-8 2xl:sticky 2xl:top-24">
-            <InviteForm />
-            <section className="flex flex-col gap-3">
-              <h2 className="text-title">Open invitations</h2>
-              <InvitationList />
-            </section>
-          </div>
+          {/* Leaders approve requests; inviting is for pastors and above. */}
+          <RequireChurchRole minimum="pastor" fallback={null}>
+            <div className="flex flex-col gap-8 2xl:sticky 2xl:top-24">
+              <InviteForm />
+              <section className="flex flex-col gap-3">
+                <h2 className="text-title">Open invitations</h2>
+                <InvitationList />
+              </section>
+            </div>
+          </RequireChurchRole>
         </div>
       </RequireChurchRole>
     </AdminSection>

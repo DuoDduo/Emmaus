@@ -12,6 +12,7 @@ from app.api.deps import (
     OrgAdmin,
     OrgMember,
     OrgOwner,
+    OrgPastor,
     get_current_user,
 )
 from app.schemas.audit import AuditEntry
@@ -65,8 +66,8 @@ async def get_church(ctx: OrgMember):
 
 
 @router.patch("/{org_slug}", response_model=Organization)
-async def update_church(body: OrgUpdate, ctx: OrgAdmin, db: Db):
-    """Change the church's profile, branding or settings (admins)."""
+async def update_church(body: OrgUpdate, ctx: OrgPastor, db: Db):
+    """Change the church's profile, branding or settings (pastors and above)."""
     return await organizations.update(db, ctx.org, ctx.user.id, body)
 
 
@@ -89,13 +90,13 @@ async def get_audit_log(
 
 
 @router.get("/{org_slug}/message-settings", response_model=MessageSettings)
-async def get_message_settings(ctx: OrgAdmin, db: Db):
-    """The church's own wording for its emails and notices (admins)."""
+async def get_message_settings(ctx: OrgPastor, db: Db):
+    """The church's own wording for its emails and notices (pastors and above)."""
     return await church_messages.get(db, ctx.org_id)
 
 
 @router.put("/{org_slug}/message-settings", response_model=MessageSettings)
-async def put_message_settings(ctx: OrgAdmin, db: Db, body: MessageSettings):
+async def put_message_settings(ctx: OrgPastor, db: Db, body: MessageSettings):
     """Saves the church's wording; empty fields go back to the Emmaus default."""
     return await church_messages.update(db, ctx.org_id, ctx.user.id, body)
 

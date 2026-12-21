@@ -5,7 +5,7 @@ import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
 import { formatDate } from "@/lib/format";
 import { useDecideRequest, useMembers } from "../api";
 
-/** People who asked to join. Admins approve or decline each request. */
+/** People who asked to join. Leaders and above approve or decline each request. */
 export function JoinRequests() {
   const { data: requests, isPending, isError, error } = useMembers("pending");
   const decide = useDecideRequest();

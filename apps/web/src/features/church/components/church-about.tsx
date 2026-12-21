@@ -36,13 +36,13 @@ export function ChurchAbout() {
   }
 
   const empty = !church.description && rows.length === 0;
-  if (empty && !can("admin")) return null;
+  if (empty && !can("pastor")) return null;
 
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="text-title">About {church.name}</h2>
-        {can("admin") && (
+        {can("pastor") && (
           <Link href={href("admin/settings")} className="text-small font-semibold">
             Edit details
           </Link>

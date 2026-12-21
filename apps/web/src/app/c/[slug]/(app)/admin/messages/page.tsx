@@ -12,7 +12,7 @@ const INTRO =
 export default function Page() {
   return (
     <AdminSection title="Messages" intro={INTRO}>
-      <RequireChurchRole minimum="admin">
+      <RequireChurchRole minimum="pastor">
         <MessageSettingsForm />
       </RequireChurchRole>
     </AdminSection>

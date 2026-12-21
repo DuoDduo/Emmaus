@@ -51,8 +51,11 @@ schemas in [`packages/shared/src/schemas`](../packages/shared/src/schemas).
 | --- | --- | --- | --- | --- |
 | GET | `/me` | Member | | `{ id, role, displayName }` |
 | PATCH | `/me` | Member | `{ displayName }` | `{ id, role, displayName }` |
-| GET | `/members` | Admin | | `Member[]` (alphabetical) |
-| PATCH | `/members/:id` | Admin (not their own) | `{ role }` | `Member` |
+| GET | `/members` | Member (`?status=pending`: Leader) | | `Member[]` (alphabetical) |
+| PATCH | `/members/:id` | Pastor (not their own; pastors set member or leader, admins up to pastor, the owner up to admin) | `{ role }` | `Member` |
+| POST | `/members/:id/approve`, `/members/:id/decline` | Leader | | 204 |
+| DELETE | `/members/:id` | Pastor (members and leaders), Admin (pastors), Owner (admins); anyone for themself | | 204 |
+| GET, POST, DELETE | `/invitations[/:id]` | Pastor (pastors invite members and leaders; admins up to pastor; the owner admins too) | | |
 
 ### Sessions
 
@@ -109,7 +112,7 @@ in that church. Ids from another church answer 404.
 | GET | `/notifications/unread-count` | Member | `{ count }` |
 | POST | `/notifications/:id/read`, `/notifications/read-all` | Member | 204 |
 | GET, PATCH | `/notification-preferences` | Member | Email reminders, announcements |
-| POST | `/announcements` | Pastor | In-app to every member, email unless opted out |
+| POST | `/announcements` | Leader | In-app to every member, email unless opted out |
 | PATCH | `/sessions/:id` | Leader | Moving the start moves its reminders |
 | POST | `/sessions/:id/join` | Member | `{ status: "admitted", token, url }` or `{ status: "waiting" }` |
 | GET | `/bible/passage?ref=` | Member | Text and copyright from API.Bible (503 if not set up) |
