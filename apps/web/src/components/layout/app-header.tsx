@@ -21,6 +21,8 @@ interface AppHeaderProps {
   accentColor?: string | null;
   /** A main call to action shown after the account links (public site). */
   cta?: ReactNode;
+  /** False when the page shows its own bar of links on small screens (no Menu button). */
+  mobileMenu?: boolean;
 }
 
 /**
@@ -35,6 +37,7 @@ export function AppHeader({
   account,
   accentColor,
   cta,
+  mobileMenu = true,
 }: AppHeaderProps) {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface">
@@ -45,7 +48,7 @@ export function AppHeader({
         </Link>
 
         <div className="flex min-w-0 items-center gap-1">
-          <HeaderNav links={links} />
+          <HeaderNav links={links} mobileMenu={mobileMenu} />
           {account}
           {cta}
           <ThemeToggle />

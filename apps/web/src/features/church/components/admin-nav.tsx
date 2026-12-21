@@ -1,42 +1,10 @@
 "use client";
 
-import type { OrgRole } from "@emmaus/shared";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
+import { ADMIN_GROUPS } from "../admin-sections";
 import { useChurch } from "../church-context";
-
-type Section = { path: string; label: string; minimum: OrgRole };
-
-/** The admin pages in three groups, so a long list reads at a glance. */
-const GROUPS: { title: string; sections: Section[] }[] = [
-  {
-    title: "Gatherings",
-    sections: [
-      { path: "admin", label: "Overview", minimum: "leader" },
-      { path: "admin/sessions", label: "Sessions", minimum: "leader" },
-      { path: "admin/announcements", label: "Announcements", minimum: "leader" },
-    ],
-  },
-  {
-    title: "People",
-    sections: [
-      { path: "admin/members", label: "Members", minimum: "leader" },
-      { path: "admin/groups", label: "Groups", minimum: "pastor" },
-      { path: "admin/reports", label: "Attendance", minimum: "pastor" },
-    ],
-  },
-  {
-    title: "Church",
-    sections: [
-      { path: "admin/branding", label: "Branding", minimum: "pastor" },
-      { path: "admin/messages", label: "Messages", minimum: "pastor" },
-      { path: "admin/billing", label: "Billing", minimum: "admin" },
-      { path: "admin/settings", label: "Settings", minimum: "pastor" },
-      { path: "admin/audit", label: "Audit log", minimum: "admin" },
-    ],
-  },
-];
 
 /**
  * The church admin's sections, shown only to roles that can use them. A row of
@@ -46,7 +14,7 @@ export function AdminNav() {
   const { href, can } = useChurch();
   const pathname = usePathname();
 
-  const groups = GROUPS.map((group) => ({
+  const groups = ADMIN_GROUPS.map((group) => ({
     ...group,
     sections: group.sections.filter((section) => can(section.minimum)),
   })).filter((group) => group.sections.length > 0);
