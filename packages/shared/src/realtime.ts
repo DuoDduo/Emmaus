@@ -9,6 +9,8 @@ import { IdSchema } from "./schemas/common";
 export const RealtimeMessageSchema = z.discriminatedUnion("type", [
   // The leader moves everyone's Bible panel to a passage.
   z.object({ type: z.literal("bible.goto"), reference: z.string().max(60) }),
+  // A member's panel now shows that passage. The leader counts these to know it arrived.
+  z.object({ type: z.literal("bible.seen"), reference: z.string().max(60) }),
   // The leader highlights verses in the current passage.
   z.object({
     type: z.literal("bible.highlight"),

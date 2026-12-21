@@ -151,7 +151,10 @@ export function RoomSidebar({ session }: { session: Session }) {
       className="flex min-h-0 flex-col border-t border-line bg-bg lg:border-l lg:border-t-0"
     >
       <div className="flex flex-col gap-3 p-3">
-        <RecordingControl sessionId={session.id} isLeader={isLeader} />
+        {/* On phones the record button sits in the room's top bar instead. */}
+        <div className="hidden lg:block">
+          <RecordingControl sessionId={session.id} isLeader={isLeader} />
+        </div>
         <div role="tablist" aria-label="Session tools" className="grid grid-cols-4 gap-1">
           {TABS.map((item) => {
             const selected = tab === item.id;
