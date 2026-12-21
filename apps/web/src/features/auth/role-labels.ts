@@ -12,8 +12,8 @@ export const ROLE_LABELS: Record<OrgRole, string> = {
 /** One line on what each role can do, for role pickers. */
 export const ROLE_DESCRIPTIONS: Record<OrgRole, string> = {
   member: "Joins sessions, answers quizzes, watches recordings.",
-  leader: "Also plans sessions, runs quizzes and records.",
-  pastor: "Also sees members' emails and attendance.",
-  admin: "Also invites people, sets roles, branding and settings.",
+  leader: "Also plans sessions, records, sends announcements and approves join requests.",
+  pastor: "Also invites people, sets member and leader roles, branding and settings.",
+  admin: "Also makes pastors, manages campuses and sees the audit log.",
   owner: "Everything, including billing and deleting the church.",
 };

@@ -23,8 +23,9 @@ function Stat({ label, value, href }: { label: string; value?: number; href: str
 export function AdminOverview() {
   const { href, can } = useChurch();
   const isAdmin = can("admin");
+  const isLeader = can("leader");
   const members = useMembers("active");
-  const requests = useMembers("pending", isAdmin);
+  const requests = useMembers("pending", isLeader);
   const sessions = useSessions();
   const recordings = useRecordings();
 
@@ -38,7 +39,7 @@ export function AdminOverview() {
           href={href("admin/sessions")}
         />
         <Stat label="Recordings" value={recordings.data?.length} href={href("library")} />
-        {isAdmin && (
+        {isLeader && (
           <Stat
             label="Waiting to join"
             value={requests.data?.length}

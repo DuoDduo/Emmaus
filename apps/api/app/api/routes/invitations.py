@@ -5,7 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path
 
-from app.api.deps import AppSettings, CurrentUser, Db, OrgAdmin, get_current_user
+from app.api.deps import AppSettings, CurrentUser, Db, OrgPastor, get_current_user
 from app.schemas.invitation import (
     AcceptedInvitation,
     Invitation,
@@ -26,18 +26,18 @@ link_router = APIRouter(prefix="/invitations", tags=["Invitations"])
 
 
 @church_router.get("", response_model=list[Invitation])
-async def list_invitations(ctx: OrgAdmin, db: Db):
+async def list_invitations(ctx: OrgPastor, db: Db):
     return await invitations.list_open(db, ctx.org_id)
 
 
 @church_router.post("", response_model=InvitationCreated, status_code=201)
-async def create_invitation(body: InvitationCreate, ctx: OrgAdmin, db: Db, settings: AppSettings):
+async def create_invitation(body: InvitationCreate, ctx: OrgPastor, db: Db, settings: AppSettings):
     """Returns the link once. Send it by email, WhatsApp or however your church talks."""
     return await invitations.create(db, settings, ctx.org_id, ctx.user, ctx.role, body)
 
 
 @church_router.delete("/{invitation_id}", status_code=204)
-async def revoke_invitation(invitation_id: UUID, ctx: OrgAdmin, db: Db) -> None:
+async def revoke_invitation(invitation_id: UUID, ctx: OrgPastor, db: Db) -> None:
     await invitations.revoke(db, ctx.org_id, ctx.user, invitation_id)
 
 

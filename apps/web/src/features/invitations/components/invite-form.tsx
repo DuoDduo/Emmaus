@@ -1,6 +1,6 @@
 "use client";
 
-import { INVITABLE_ROLES, type InvitableRole } from "@emmaus/shared";
+import { hasRole, INVITABLE_ROLES, type InvitableRole } from "@emmaus/shared";
 import { Check, Copy } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Button, Card, CardEyebrow, Input, Select } from "@/components/ui";
@@ -20,8 +20,10 @@ export function InviteForm() {
   const [role, setRole] = useState<InvitableRole>("member");
   const [copied, setCopied] = useState(false);
 
-  // Only owners may invite admins (the API refuses otherwise).
-  const roles = INVITABLE_ROLES.filter((r) => r !== "admin" || myRole === "owner");
+  // Owners invite anyone; admins up to pastor; pastors members and leaders (the API checks too).
+  const roles = INVITABLE_ROLES.filter((r) =>
+    r === "admin" ? myRole === "owner" : r === "pastor" ? hasRole(myRole, "admin") : true,
+  );
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();

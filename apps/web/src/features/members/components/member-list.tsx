@@ -11,9 +11,9 @@ import { useChurch } from "@/features/church/church-context";
 import { formatDate } from "@/lib/format";
 import { useMembers, useRemoveMember, useSetRole } from "../api";
 
-/** Roles this person may give: admins up to pastor, owners up to admin. Never owner. */
+/** Roles this person may give: pastors up to leader, admins up to pastor, owners up to admin. */
 function assignableRoles(actor: OrgRole): OrgRole[] {
-  const top: OrgRole = actor === "owner" ? "admin" : "pastor";
+  const top: OrgRole = actor === "owner" ? "admin" : actor === "admin" ? "pastor" : "leader";
   return ORG_ROLES.filter((role) => role !== "owner" && hasRole(top, role));
 }
 
@@ -21,10 +21,11 @@ function assignableRoles(actor: OrgRole): OrgRole[] {
 function canManage(actor: OrgRole, member: Member, isMe: boolean): boolean {
   if (isMe || member.role === "owner") return false;
   if (member.role === "admin") return actor === "owner";
-  return hasRole(actor, "admin");
+  if (member.role === "pastor") return hasRole(actor, "admin");
+  return hasRole(actor, "pastor");
 }
 
-/** Admins see everyone, change roles and remove people. */
+/** Pastors and above change roles and remove people; leaders see the list. */
 export function MemberList() {
   const { role: myRole } = useChurch();
   const { data: me } = useMe();

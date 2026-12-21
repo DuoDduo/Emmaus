@@ -11,7 +11,7 @@ export default function Page() {
       title="Announcements"
       intro="Send one message to every active member, in Emmaus and by email."
     >
-      <RequireChurchRole minimum="pastor">
+      <RequireChurchRole minimum="leader">
         <AnnouncementForm />
       </RequireChurchRole>
     </AdminSection>

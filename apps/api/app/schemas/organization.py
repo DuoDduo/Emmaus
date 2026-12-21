@@ -95,7 +95,7 @@ class OrgCreate(ApiModel):
 
 
 class OrgUpdate(ApiModel):
-    """Body of PATCH /orgs/{slug} (admins). Only the fields sent are changed."""
+    """Body of PATCH /orgs/{slug} (pastors and above). Only the fields sent are changed."""
 
     name: _text(120, 2) | None = None
     tagline: _text(160) | None = None

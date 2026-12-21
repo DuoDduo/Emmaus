@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Settings" };
 export default function Page() {
   return (
     <AdminSection title="Settings" intro="Your church's details and who can find it.">
-      <RequireChurchRole minimum="admin">
+      <RequireChurchRole minimum="pastor">
         <div className="flex max-w-3xl flex-col gap-10">
           <SettingsForm />
           <DangerZone />
