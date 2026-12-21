@@ -192,3 +192,15 @@ Limits of this work:
 - The live room has reactions (sent over LiveKit's data channel, not stored) and shows
   a clear error with "Try again" when it cannot connect, instead of leaving silently.
 - Not verified in a real room yet: it needs working LiveKit keys.
+
+### Recording for everyone, kept 7 days on Free; choosing a plan when applying
+
+- Every plan can record. On Free, library items are kept for 7 days: `/jobs/media` (also
+  part of `/jobs/tick`, every 10 minutes) deletes the file from R2, then the item, and
+  audits `media.expired`. An item whose file cannot be deleted waits for the next run.
+  Leaders see "Deleted on <date>" on each item. Paid plans keep items until deleted.
+- Applying for a church starts with the plans side by side to compare and choose
+  (`/register?plan=growth` preselects one from the pricing page). Every church starts on
+  Free; the chosen plan is shown to staff, named in the approval email, and offered
+  first under Manage > Billing, which also prompts an upgrade near the member limit.
+- Run migration `20261221001200`. Upgrading still needs Paystack or Stripe keys (step 10).

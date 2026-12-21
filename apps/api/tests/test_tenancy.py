@@ -116,6 +116,20 @@ def db() -> FakeDb:
                 session_row(SESSION_HOPE, HOPE, "Hope study"),
             ],
             "groups": [{"id": GROUP_HOPE, "org_id": HOPE, "name": "Hope youth"}],
+            "plans": [
+                {
+                    "id": "free",
+                    "name": "Free",
+                    "is_public": True,
+                    "limits": {"members": 50, "recording": True, "recording_retention_days": 7},
+                },
+                {
+                    "id": "growth",
+                    "name": "Growth",
+                    "is_public": True,
+                    "limits": {"members": 300, "recording": True, "storage_gb": 50},
+                },
+            ],
             "quiz_questions": [
                 {
                     "id": QUESTION_HOPE,

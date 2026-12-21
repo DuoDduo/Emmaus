@@ -61,10 +61,25 @@ export function BillingScreen() {
           </li>
         </ul>
       </Card>
+      <UpgradeHint
+        members={data.usage.members}
+        memberLimit={data.limits.members}
+        keepDays={data.limits.recording_retention_days}
+        chosen={
+          data.requestedPlanId && data.requestedPlanId !== data.planId
+            ? plans.data?.find((plan) => plan.id === data.requestedPlanId)?.name
+            : undefined
+        }
+      />
       {plans.isError && <ErrorText>{plans.error.message}</ErrorText>}
       <div className="grid gap-4 md:grid-cols-2">
         {plans.data
           ?.filter((plan) => plan.id !== "free")
+          // The plan chosen when applying comes first.
+          .sort(
+            (a, b) =>
+              Number(b.id === data.requestedPlanId) - Number(a.id === data.requestedPlanId),
+          )
           .map((plan) => (
             <PlanCard
               key={plan.id}
@@ -75,6 +90,46 @@ export function BillingScreen() {
           ))}
       </div>
     </div>
+  );
+}
+
+/** Why upgrade: the plan they chose, the member limit drawing near, and the keep-time. */
+function UpgradeHint({
+  members,
+  memberLimit,
+  keepDays,
+  chosen,
+}: {
+  members: number;
+  memberLimit: number | boolean | null | undefined;
+  keepDays: number | boolean | null | undefined;
+  chosen?: string;
+}) {
+  const lines: string[] = [];
+  if (chosen) lines.push(`You chose ${chosen} when you applied. You can upgrade to it below.`);
+  if (typeof memberLimit === "number" && members >= memberLimit * 0.8) {
+    lines.push(
+      members >= memberLimit
+        ? `Your church has reached its ${memberLimit} members. Upgrade to add more.`
+        : `Your church has ${members} of ${memberLimit} members. Upgrade before you run out.`,
+    );
+  }
+  if (typeof keepDays === "number" && keepDays > 0) {
+    lines.push(
+      `Recordings are kept for ${keepDays} days on this plan, then deleted. ` +
+        "Paid plans keep them until you delete them.",
+    );
+  }
+  if (lines.length === 0) return null;
+  return (
+    <Card className="flex flex-col gap-2 border-action">
+      <CardEyebrow>Upgrade</CardEyebrow>
+      {lines.map((line) => (
+        <p key={line} className="text-small">
+          {line}
+        </p>
+      ))}
+    </Card>
   );
 }
 

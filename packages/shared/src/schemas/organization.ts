@@ -46,6 +46,8 @@ export interface CreateOrganizationInput {
   applicantRole: string;
   websiteUrl?: string;
   applicationNote?: string;
+  /** The plan they would like. Every church starts on Free and upgrades. */
+  planId?: string;
 }
 
 /** Body of PATCH /orgs/:slug (admins). Only the fields sent change. */

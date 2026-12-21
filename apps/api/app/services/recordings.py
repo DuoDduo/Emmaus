@@ -53,11 +53,23 @@ COLUMNS = (
 GB = 1024**3
 
 
-def _to_recording(row: dict[str, Any]) -> Recording:
+def _expires_at(row: dict[str, Any], keep: int | None) -> str | None:
+    if keep is None or row.get("status") == "recording" or not row.get("started_at"):
+        return None
+    started = datetime.fromisoformat(str(row["started_at"]).replace("Z", "+00:00"))
+    return (started + timedelta(days=keep)).isoformat()
+
+
+async def _keep(db: AsyncClient, org_id: UUID | str) -> int | None:
+    return entitlements.keep_days(await entitlements.plan_limits(db, org_id))
+
+
+def _to_recording(row: dict[str, Any], keep: int | None = None) -> Recording:
     session_title = (row.get("sessions") or {}).get("title")
     return Recording.model_validate(
         {
             **row,
+            "expires_at": _expires_at(row, keep),
             "session_title": session_title,
             "title": row.get("title") or session_title or "Untitled recording",
             "series_title": (row.get("media_series") or {}).get("title"),
@@ -127,7 +139,8 @@ async def list_recordings(
     if series_id:
         query = query.eq("series_id", str(series_id))
     result = await query.execute()
-    return [_to_recording(row) for row in result.data]
+    keep = await _keep(db, org_id)
+    return [_to_recording(row, keep) for row in result.data]
 
 
 async def get_recording(
@@ -145,7 +158,7 @@ async def get_recording(
     )
     return RecordingDetail.model_validate(
         {
-            **_to_recording(row).model_dump(),
+            **_to_recording(row, await _keep(db, org_id)).model_dump(),
             "chapters": [Chapter.model_validate(c) for c in chapters.data],
         }
     )
@@ -559,3 +572,62 @@ async def delete_series(db: AsyncClient, org_id: UUID, actor_id: UUID, series_id
         target_id=series_id,
         metadata={"title": row["title"]},
     )
+
+
+# --- Keeping the library small ---------------------------------------------------------------
+
+
+async def expire_due(
+    db: AsyncClient, r2: Any, settings: Settings, now: datetime | None = None
+) -> dict[str, int]:
+    """Deletes library items older than their church's plan keeps them (7 days on Free):
+    the file first, then the item. An item whose file cannot be deleted stays for the
+    next run. Safe to run often: each run only looks at items past the shortest limit."""
+    now = now or datetime.now(UTC)
+    plans = await db.table("plans").select("limits").execute()
+    limits = [entitlements.keep_days(row.get("limits") or {}) for row in plans.data]
+    limits.append(entitlements.keep_days(entitlements.FALLBACK_LIMITS))
+    shortest = min((days for days in limits if days), default=None)
+    if shortest is None:
+        return {"deleted": 0, "failed": 0}
+
+    cutoff = (now - timedelta(days=shortest)).isoformat()
+    result = await (
+        db.table("recordings")
+        .select("id, org_id, status, storage_key, started_at, title")
+        .lt("started_at", cutoff)
+        .neq("status", "recording")
+        .order("started_at")
+        .limit(200)
+        .execute()
+    )
+    keep_by_org: dict[str, int | None] = {}
+    deleted = failed = 0
+    for row in result.data:
+        org_id = str(row["org_id"])
+        if org_id not in keep_by_org:
+            keep_by_org[org_id] = await _keep(db, org_id)
+        expires = _expires_at(row, keep_by_org[org_id])
+        if expires is None or datetime.fromisoformat(expires) > now:
+            continue
+        if row.get("storage_key"):
+            if r2 is None:
+                failed += 1
+                continue
+            try:
+                await delete_file(r2, settings.r2_bucket, row["storage_key"])
+            except Exception:
+                failed += 1
+                continue
+        await db.table("recordings").delete().eq("id", str(row["id"])).execute()
+        await audit.record(
+            db,
+            org_id=org_id,
+            actor_id=None,
+            action="media.expired",
+            target_type="recording",
+            target_id=row["id"],
+            metadata={"title": row.get("title"), "kept_days": keep_by_org[org_id]},
+        )
+        deleted += 1
+    return {"deleted": deleted, "failed": failed}

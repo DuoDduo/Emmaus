@@ -75,7 +75,12 @@ async def summary(
         .in_("role", ["leader", "pastor", "admin"])
         .execute()
     )
+    church = await (
+        db.table("organizations").select("requested_plan").eq("id", str(org_id)).execute()
+    )
+    requested = church.data[0].get("requested_plan") if church.data else None
     return BillingSummary(
+        requested_plan_id=requested,
         plan_id=sub["plan_id"],
         plan_name=(sub.get("plans") or {}).get("name") or sub["plan_id"].title(),
         status=sub.get("status") or "active",

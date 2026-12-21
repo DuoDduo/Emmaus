@@ -8,6 +8,7 @@ import { ErrorText } from "@/components/ui/spinner-text";
 import { churchHref } from "@/lib/church-path";
 import { useRegisterChurch, useSlugCheck } from "../api";
 import { slugFromName } from "../slug";
+import { PlanPicker } from "./plan-picker";
 
 function browserTimezone(): string {
   try {
@@ -17,10 +18,14 @@ function browserTimezone(): string {
   }
 }
 
-/** Register a church: a name and an address. Everything else can be set up later. */
-export function RegisterForm() {
+/** Apply for a church: choose a plan, then a name, an address and a few details. */
+export function RegisterForm({ initialPlan }: { initialPlan?: string }) {
   const router = useRouter();
   const register = useRegisterChurch();
+  const [plan, setPlan] = useState<{ id: string; name: string }>({
+    id: initialPlan || "free",
+    name: "",
+  });
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   // The address follows the name until the person edits it themselves.
@@ -54,6 +59,7 @@ export function RegisterForm() {
         applicantRole: role.trim(),
         websiteUrl: site ? (site.startsWith("https://") ? site : `https://${site}`) : undefined,
         applicationNote: note.trim() || undefined,
+        planId: plan.id,
       },
       {
         onSuccess: (church) => {
@@ -76,93 +82,106 @@ export function RegisterForm() {
           You can see where it stands under Your churches. Once it is approved, you can set it up
           and invite your leaders.
         </p>
+        {plan.id !== "free" && (
+          <p className="text-small text-text-2">
+            You chose {plan.name || "a paid plan"}. Your church starts on Free; upgrade from Manage
+            &gt; Billing once it is approved.
+          </p>
+        )}
       </Card>
     );
   }
 
   return (
-    <Card className="max-w-lg">
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <Input
-          label="Church name"
-          required
-          minLength={2}
-          maxLength={120}
-          placeholder="Grace Chapel"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-6">
+      <PlanPicker value={plan.id} onChange={setPlan} />
+      <Card className="max-w-lg">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input
-            label="Church address"
+            label="Church name"
             required
-            maxLength={40}
-            value={address}
-            onChange={(event) => {
-              setSlugEdited(true);
-              setSlug(event.target.value.toLowerCase());
-            }}
+            minLength={2}
+            maxLength={120}
+            placeholder="Grace Chapel"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
           />
-          <p
-            aria-live="polite"
-            className={
-              address && (!wellFormed || check.data?.available === false)
-                ? "text-small text-error"
-                : "text-small text-text-2"
+          <div className="flex flex-col gap-1.5">
+            <Input
+              label="Church address"
+              required
+              maxLength={40}
+              value={address}
+              onChange={(event) => {
+                setSlugEdited(true);
+                setSlug(event.target.value.toLowerCase());
+              }}
+            />
+            <p
+              aria-live="polite"
+              className={
+                address && (!wellFormed || check.data?.available === false)
+                  ? "text-small text-error"
+                  : "text-small text-text-2"
+              }
+            >
+              {address ? `/c/${address} · ` : ""}
+              {addressHint}
+            </p>
+          </div>
+          <Input
+            label="Town or city"
+            required
+            minLength={2}
+            maxLength={120}
+            value={city}
+            onChange={(event) => setCity(event.target.value)}
+          />
+          <Input
+            label="Your role at the church"
+            required
+            minLength={2}
+            maxLength={80}
+            placeholder="Senior pastor"
+            value={role}
+            onChange={(event) => setRole(event.target.value)}
+          />
+          <Input
+            label="Church website (optional)"
+            maxLength={480}
+            placeholder="https://"
+            value={website}
+            onChange={(event) => setWebsite(event.target.value)}
+          />
+          <Textarea
+            label="Anything we should know? (optional)"
+            maxLength={1000}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+          />
+          {register.isError && <ErrorText>{register.error.message}</ErrorText>}
+          <Button
+            type="submit"
+            disabled={
+              !available ||
+              !name.trim() ||
+              city.trim().length < 2 ||
+              role.trim().length < 2 ||
+              register.isPending
             }
           >
-            {address ? `/c/${address} · ` : ""}
-            {addressHint}
+            {register.isPending ? "Sending…" : "Send application"}
+          </Button>
+          <p className="text-small text-text-2">
+            Emmaus checks each church before it opens. You will be its owner. Every church starts
+            on Free
+            {plan.id !== "free" && plan.name
+              ? ` and can upgrade to ${plan.name} from Billing`
+              : ""}
+            .
           </p>
-        </div>
-        <Input
-          label="Town or city"
-          required
-          minLength={2}
-          maxLength={120}
-          value={city}
-          onChange={(event) => setCity(event.target.value)}
-        />
-        <Input
-          label="Your role at the church"
-          required
-          minLength={2}
-          maxLength={80}
-          placeholder="Senior pastor"
-          value={role}
-          onChange={(event) => setRole(event.target.value)}
-        />
-        <Input
-          label="Church website (optional)"
-          maxLength={480}
-          placeholder="https://"
-          value={website}
-          onChange={(event) => setWebsite(event.target.value)}
-        />
-        <Textarea
-          label="Anything we should know? (optional)"
-          maxLength={1000}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-        />
-        {register.isError && <ErrorText>{register.error.message}</ErrorText>}
-        <Button
-          type="submit"
-          disabled={
-            !available ||
-            !name.trim() ||
-            city.trim().length < 2 ||
-            role.trim().length < 2 ||
-            register.isPending
-          }
-        >
-          {register.isPending ? "Sending…" : "Send application"}
-        </Button>
-        <p className="text-small text-text-2">
-          Emmaus checks each church before it opens. You will be its owner, on the free plan for up
-          to 50 members.
-        </p>
-      </form>
-    </Card>
+        </form>
+      </Card>
+    </div>
   );
 }

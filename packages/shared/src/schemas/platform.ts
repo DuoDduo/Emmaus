@@ -19,6 +19,7 @@ export interface PlatformChurch {
   reviewNote: string | null;
   applicantName: string | null;
   applicantEmail: string | null;
+  requestedPlan: string | null;
 }
 
 export interface PlatformUser {

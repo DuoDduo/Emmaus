@@ -12,7 +12,13 @@ from supabase import AsyncClient
 from app.core.errors import AppError
 
 # Used if a church somehow has no subscription row: the most restrictive plan.
-FALLBACK_LIMITS: dict[str, Any] = {"members": 50, "leaders": 3, "recording": False}
+FALLBACK_LIMITS: dict[str, Any] = {
+    "members": 50,
+    "leaders": 3,
+    "recording": True,
+    "storage_gb": 5,
+    "recording_retention_days": 7,
+}
 
 
 # A paid plan stays usable this long after its period ends, while a renewal comes in.
@@ -50,6 +56,12 @@ async def plan_limits(db: AsyncClient, org_id: UUID | str) -> dict[str, Any]:
     if is_lapsed(subscription, datetime.now(UTC)):
         return await _free_limits(db)
     return (subscription.get("plans") or {}).get("limits") or FALLBACK_LIMITS
+
+
+def keep_days(limits: dict[str, Any]) -> int | None:
+    """How long library items are kept on this plan; None means until a leader deletes them."""
+    days = limits.get("recording_retention_days")
+    return int(days) if isinstance(days, int | float) and days > 0 else None
 
 
 async def require_feature(db: AsyncClient, org_id: UUID | str, feature: str, label: str) -> None:

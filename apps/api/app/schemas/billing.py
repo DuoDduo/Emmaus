@@ -36,6 +36,8 @@ class BillingSummary(ApiModel):
     usage: Usage
     # Payment providers switched on for this deployment (no keys, just names).
     providers: list[str]
+    # The plan chosen when the church applied, offered first as the upgrade.
+    requested_plan_id: str | None = None
 
 
 class CheckoutCreate(ApiModel):

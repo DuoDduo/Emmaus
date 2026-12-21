@@ -106,8 +106,9 @@ def test_uploads_stop_at_the_plans_storage(as_user, db, media) -> None:
 
 
 def test_a_plan_without_media_cannot_upload(as_user, db, media) -> None:
-    db.tables["subscriptions"] = []
-    db.tables["plans"] = [{"id": "free", "limits": {"recording": False, "storage_gb": 0}}]
+    # Recording is on every plan by default; staff can still switch it off for one.
+    db.tables["subscriptions"][0]["plan_id"] = "basic"
+    db.tables["plans"] = [{"id": "basic", "limits": {"recording": False, "storage_gb": 0}}]
     response = as_user(PASTOR).post(f"{BASE}/recordings/uploads", json=upload_body())
     assert response.status_code == 403
     assert "not included" in response.json()["error"]["message"]

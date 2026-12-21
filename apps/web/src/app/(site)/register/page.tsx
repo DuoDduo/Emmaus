@@ -5,17 +5,22 @@ import { RegisterForm } from "@/features/church/components/register-form";
 
 export const metadata: Metadata = { title: "Bring your church to Emmaus" };
 
-export default function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ plan?: string | string[] }>;
+}) {
+  const { plan } = await searchParams;
   return (
     <SplitPage
       eyebrow="For church leaders"
       title="Bring your church to Emmaus"
-      intro="Tell us about your church. We check every application, then email you."
+      intro="Compare the plans, tell us about your church, and we will email you."
       photo="worshipGele"
       caption="Give your church its own home for the Word, online."
     >
       <RequireSignIn>
-        <RegisterForm />
+        <RegisterForm initialPlan={typeof plan === "string" ? plan : undefined} />
       </RequireSignIn>
     </SplitPage>
   );

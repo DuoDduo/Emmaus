@@ -42,6 +42,8 @@ class Recording(ApiModel):
     size_bytes: int | None = None
     started_at: datetime
     ended_at: datetime | None
+    # Set on plans that keep items for a limited time: deleted automatically after this.
+    expires_at: datetime | None = None
 
 
 class RecordingDetail(Recording):

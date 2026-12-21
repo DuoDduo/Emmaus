@@ -46,6 +46,12 @@ export function RecordingCard({ recording }: { recording: Recording }) {
           <CardTitle className="font-display">{recording.title}</CardTitle>
           <p className="text-small text-text-2">{details.join(" · ")}</p>
           {!recording.published && <Badge tone="warning">Hidden from members</Badge>}
+          {recording.expiresAt && (
+            <p className="text-small text-text-2">
+              Deleted on {new Date(recording.expiresAt).toLocaleDateString()}.
+              {can("admin") && " Upgrade your plan to keep recordings."}
+            </p>
+          )}
         </div>
         <div className="flex shrink-0 gap-2">
           {can("leader") && (

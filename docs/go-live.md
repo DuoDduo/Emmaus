@@ -45,6 +45,7 @@ If your Supabase project already holds real members, back it up first
    | 13 | `20261221000900_events.sql` |
    | 14 | `20261221001000_account_lifecycle.sql` |
    | 15 | `20261221001100_church_applications.sql` |
+   | 16 | `20261221001200_plan_choice_and_recording_retention.sql` |
 
    Skip files you already ran before (the first three may be done). If one fails,
    stop and keep the error text: do not edit the file and run it again half-done.

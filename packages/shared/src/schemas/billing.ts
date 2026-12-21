@@ -19,6 +19,8 @@ export interface BillingSummary {
   limits: Record<string, number | boolean | null>;
   usage: { members: number; leaders: number; campuses: number };
   providers: PaymentProviderName[];
+  /** The plan chosen when the church applied, offered first as the upgrade. */
+  requestedPlanId: string | null;
 }
 
 export interface CheckoutInput {

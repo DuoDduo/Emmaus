@@ -38,6 +38,8 @@ export const RecordingSchema = z.object({
   sizeBytes: z.number().int().nullable(),
   startedAt: DateTimeSchema,
   endedAt: DateTimeSchema.nullable(),
+  /** On plans that keep items for a limited time: deleted automatically after this. */
+  expiresAt: DateTimeSchema.nullable().default(null),
 });
 
 export type Recording = z.infer<typeof RecordingSchema>;

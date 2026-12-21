@@ -47,6 +47,8 @@ export function ApplicationsPanel() {
                   "None"
                 )}
               </dd>
+              <dt className="text-text-2">Plan chosen</dt>
+              <dd>{church.requestedPlan ?? "Free"}</dd>
               <dt className="text-text-2">Applied</dt>
               <dd>{new Date(church.createdAt).toLocaleString()}</dd>
             </dl>

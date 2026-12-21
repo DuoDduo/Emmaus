@@ -140,7 +140,7 @@ in that church. Ids from another church answer 404.
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
 | GET | `/plans` | Anyone | Public plans with limits and prices |
-| GET, POST | `/jobs/tick`, `/jobs/reminders`, `/jobs/emails` | Scheduler | `Authorization: Bearer <CRON_SECRET>` |
+| GET, POST | `/jobs/tick`, `/jobs/reminders`, `/jobs/emails`, `/jobs/media` | Scheduler | `Authorization: Bearer <CRON_SECRET>` |
 | POST | `/webhooks/paystack` | Paystack | `x-paystack-signature` checked; stored once |
 | POST | `/webhooks/stripe` | Stripe | `Stripe-Signature` checked; stored once |
 | GET | `/platform/churches?q=`, `/platform/users?q=` | Staff | Every church or account |

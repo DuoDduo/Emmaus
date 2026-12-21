@@ -212,3 +212,9 @@ one leader (`leader@emmaus.test`), one group and three upcoming sessions.
 
 `org_status` gains `pending` and `declined`. `organizations` gains `city`,
 `applicant_role`, `application_note`, `review_note`, `reviewed_at` and `reviewed_by`.
+
+### Plan choice and recording retention (`20261221001200`)
+
+The Free plan gains recording, 5 GB of storage and `recording_retention_days: 7`. A plan
+without that key keeps library items until a leader deletes them. `organizations` gains
+`requested_plan`, the plan chosen when applying (every church starts on Free).

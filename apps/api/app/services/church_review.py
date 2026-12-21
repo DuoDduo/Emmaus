@@ -13,7 +13,7 @@ from app.services import audit, email_outbox, email_templates
 
 REVIEW_COLUMNS = (
     "id, slug, name, status, created_at, created_by, city, country, website_url, "
-    "applicant_role, application_note, review_note"
+    "applicant_role, application_note, review_note, requested_plan"
 )
 
 
@@ -131,13 +131,22 @@ async def approve(
         target_type="organization",
         target_id=org_id,
     )
+    lines = [
+        f"{org['name']} has been approved.",
+        "You can now set it up, invite your leaders and plan your first session.",
+    ]
+    chosen = org.get("requested_plan")
+    if chosen and chosen != "free":
+        plan = await db.table("plans").select("name").eq("id", chosen).execute()
+        name = plan.data[0]["name"] if plan.data else chosen.title()
+        lines.append(
+            f"You chose the {name} plan. Your church starts on Free: upgrade to {name} "
+            "from Manage > Billing whenever you are ready."
+        )
     html, text = email_templates.render(
         church=org["name"],
         heading="Your church is open on Emmaus",
-        lines=[
-            f"{org['name']} has been approved.",
-            "You can now set it up, invite your leaders and plan your first session.",
-        ],
+        lines=lines,
         button="Open your church",
         url=f"{settings.web_origin.rstrip('/')}/c/{org['slug']}/admin",
     )

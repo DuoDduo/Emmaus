@@ -69,6 +69,8 @@ class OrgCreate(ApiModel):
     applicant_role: _text(80, 2)
     website_url: WebUrl | None = None
     application_note: _text(1000) | None = None
+    # The plan they would like. Every church starts on Free and upgrades from Billing.
+    plan_id: Annotated[str, StringConstraints(max_length=30)] = "free"
 
 
 class OrgUpdate(ApiModel):

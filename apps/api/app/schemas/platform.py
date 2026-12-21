@@ -27,6 +27,7 @@ class PlatformChurch(ApiModel):
     review_note: str | None = None
     applicant_name: str | None = None
     applicant_email: str | None = None
+    requested_plan: str | None = None
 
 
 class ChurchDecline(ApiModel):

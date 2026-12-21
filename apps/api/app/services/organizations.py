@@ -81,8 +81,15 @@ async def create(
             409, f"{waiting['name']} is still waiting for review. We will email you soon."
         )
 
+    plan = await (
+        db.table("plans").select("id").eq("id", data.plan_id).eq("is_public", True).execute()
+    )
+    if not plan.data:
+        raise AppError(422, "Choose one of the plans on the pricing page")
+
     row = {
-        **data.model_dump(mode="json"),
+        **data.model_dump(mode="json", exclude={"plan_id"}),
+        "requested_plan": data.plan_id,
         "created_by": str(user.id),
         "status": "active" if staff else "pending",
     }

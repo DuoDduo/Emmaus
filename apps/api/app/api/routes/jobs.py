@@ -7,8 +7,8 @@ so running a job twice at once, or late, is safe.
 
 from fastapi import APIRouter, Depends
 
-from app.api.deps import AppSettings, Db, Email, require_cron
-from app.services import email_outbox, reminders
+from app.api.deps import R2, AppSettings, Db, Email, require_cron
+from app.services import email_outbox, recordings, reminders
 from app.services.platform import track_run
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"], dependencies=[Depends(require_cron)])
@@ -30,12 +30,21 @@ async def deliver_reminders(db: Db, settings: AppSettings) -> dict[str, int]:
     return run.result
 
 
+@router.api_route("/media", methods=["GET", "POST"])
+async def expire_media(db: Db, r2: R2, settings: AppSettings) -> dict[str, int]:
+    """Deletes library items past their plan's keep time (7 days on Free)."""
+    async with track_run(db, "media") as run:
+        run.result = await recordings.expire_due(db, r2, settings)
+    return run.result
+
+
 @router.api_route("/tick", methods=["GET", "POST"])
-async def tick(db: Db, email: Email, settings: AppSettings) -> dict[str, dict[str, int]]:
+async def tick(db: Db, email: Email, r2: R2, settings: AppSettings) -> dict[str, dict[str, int]]:
     """Every job in order (reminders first, so their emails go out in the same run)."""
     async with track_run(db, "tick") as run:
         run.result = {
             "reminders": await reminders.deliver_due(db, settings.web_origin),
             "emails": await email_outbox.send_due(db, email),
+            "media": await recordings.expire_due(db, r2, settings),
         }
     return run.result
