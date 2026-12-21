@@ -13,12 +13,24 @@ export interface InputProps extends ComponentProps<"input"> {
 }
 
 /** A labelled text field. The label is always there, never only a placeholder. */
-export function Input({ label, hideLabel, hint, error, className, id, ...props }: InputProps) {
+export function Input({
+  label,
+  hideLabel,
+  hint,
+  error,
+  className,
+  id,
+  "aria-describedby": extraDescribedBy,
+  ...props
+}: InputProps) {
   const fallbackId = useId();
   const inputId = id ?? fallbackId;
   const errorId = `${inputId}-error`;
   const hintId = `${inputId}-hint`;
-  const describedBy = [hint && hintId, error && errorId].filter(Boolean).join(" ");
+  // Extra descriptions (such as a password checklist) are kept alongside the hint and error.
+  const describedBy = [hint && hintId, error && errorId, extraDescribedBy]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <div className="flex min-w-0 flex-col gap-1.5">

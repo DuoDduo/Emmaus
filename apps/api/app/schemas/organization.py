@@ -41,6 +41,15 @@ class PublicOrganization(ApiModel):
     allow_join_requests: bool
 
 
+class ChurchSearchResult(PublicOrganization):
+    """GET /public/orgs?q=: a church someone can look for by name, with where it is,
+    so two churches with the same name can be told apart."""
+
+    city: str | None = None
+    country: str | None = None
+    denomination: str | None = None
+
+
 class Organization(PublicOrganization):
     """A church as its members see it."""
 

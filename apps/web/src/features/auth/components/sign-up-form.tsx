@@ -8,7 +8,9 @@ import { safeNext } from "@/lib/church-path";
 import { cn } from "@/lib/cn";
 import { supabase } from "@/lib/supabase";
 import { CheckEmailCard } from "./check-email-card";
+import { meetsPasswordRules, PASSWORD_RULES_SUMMARY } from "../password-rules";
 import { MIN_PASSWORD, PasswordInput, passwordError } from "./password-input";
+import { PasswordRulesList } from "./password-rules-list";
 
 type Status = "idle" | "sending" | "sent";
 type Path = "person" | "church";
@@ -19,7 +21,7 @@ const PATHS: { value: Path; title: string; body: string }[] = [
     title: "Join as an individual",
     body:
       "Attend your church's Bible studies, prayer and services. " +
-      "Your church invites you, or you ask to join.",
+      "Next you search for your church by name and ask to join.",
   },
   {
     value: "church",
@@ -43,13 +45,16 @@ const PATHS: { value: Path; title: string; body: string }[] = [
 export function SignUpForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const requested = safeNext(params.get("next"));
+  const asked = params.get("next");
+  // An individual with nowhere else to go is taken to find their church.
+  const requested = safeNext(asked, "/join");
   const invited = requested.startsWith("/invite/");
   const [path, setPath] = useState<Path>(
     params.get("as") === "church" || requested.startsWith("/register") ? "church" : "person",
   );
   const church = !invited && path === "church";
   const next = church ? (requested.startsWith("/register") ? requested : "/register") : requested;
+  const findsChurchNext = !church && !invited && !asked;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -58,6 +63,10 @@ export function SignUpForm() {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (!meetsPasswordRules(password)) {
+      setError(`Your password needs a little more. ${PASSWORD_RULES_SUMMARY}`);
+      return;
+    }
     setStatus("sending");
     setError(undefined);
 
@@ -92,7 +101,9 @@ export function SignUpForm() {
           ? "The link brings you back here to add your church's details."
           : invited
             ? "The link brings you back to your invitation."
-            : "After that you can sign in with your email and password."}
+            : findsChurchNext
+              ? "The link brings you back here to find your church and ask to join."
+              : "After that you can sign in with your email and password."}
       </CheckEmailCard>
     );
   }
@@ -152,14 +163,15 @@ export function SignUpForm() {
         />
         <PasswordInput
           label="Choose a password"
-          hint={`At least ${MIN_PASSWORD} characters.`}
           autoComplete="new-password"
           required
           minLength={MIN_PASSWORD}
+          aria-describedby="sign-up-password-rules"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           error={error}
         />
+        <PasswordRulesList id="sign-up-password-rules" password={password} />
         <Button type="submit" disabled={status === "sending"}>
           {status === "sending"
             ? "Please wait…"

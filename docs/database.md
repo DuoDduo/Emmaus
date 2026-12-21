@@ -205,6 +205,7 @@ one leader (`leader@emmaus.test`), one group and three upcoming sessions.
 | `recordings` + title, speaker, series, published | Recorded or uploaded | Published, ready only |
 | `bible_notes` | Personal notes and bookmarks | Readable only by their writer |
 | `sessions.capacity`, `recurrence_id` | Places, and weekly series | |
+| `sessions.share_token` | The secret part of a session's share link | Unique; one per session, shown to leaders only by the API |
 | `session_registrations` | Who said they are coming | One per person per session |
 | `profiles.deletion_requested_at` | Account deletion requests | Staff delete from `/platform` |
 

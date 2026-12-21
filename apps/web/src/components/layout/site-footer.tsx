@@ -17,6 +17,7 @@ const COLUMNS = [
   {
     title: "Members",
     links: [
+      { href: "/join", label: "Find your church" },
       { href: "/sign-up", label: "Join Emmaus" },
       { href: "/sign-in", label: "Sign in" },
       { href: "/churches", label: "Your churches" },

@@ -8,9 +8,13 @@ import type {
   RegistrationStatus,
   Reminder,
   Session,
+  SessionLinkAccepted,
+  SessionLinkPreview,
+  SessionShareLink,
   UpdateSessionInput,
 } from "@emmaus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { meKey } from "@/features/auth/api";
 import { useChurch } from "@/features/church/church-context";
 import { api, del, patch, post } from "@/lib/api-client";
 
@@ -100,6 +104,65 @@ export function useEndSession(id: string) {
   return useMutation({
     mutationFn: () => post<void>(church.api(`/sessions/${id}/end`)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: sessionKeys.all(church.slug) }),
+  });
+}
+
+/** Leaders: mark a session done, before it starts or while it is live. It leaves the
+ * schedule. */
+export function useCompleteSession(id: string) {
+  const church = useChurch();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => post<void>(church.api(`/sessions/${id}/complete`)),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: sessionKeys.detail(church.slug, id) });
+      void queryClient.invalidateQueries({ queryKey: sessionKeys.all(church.slug) });
+    },
+  });
+}
+
+/** Leaders: delete a session for good. */
+export function useDeleteSession(id: string) {
+  const church = useChurch();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => del(church.api(`/sessions/${id}`)),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: sessionKeys.detail(church.slug, id) });
+      void queryClient.invalidateQueries({ queryKey: sessionKeys.all(church.slug) });
+    },
+  });
+}
+
+/** Leaders: the session's share link. Fetched when asked for, then kept. */
+export function useShareLink(id: string) {
+  const church = useChurch();
+  const queryClient = useQueryClient();
+  const queryKey = ["share-link", church.slug, id];
+  return () =>
+    queryClient.fetchQuery({
+      queryKey,
+      queryFn: () => api<SessionShareLink>(church.api(`/sessions/${id}/share-link`)),
+      staleTime: Infinity,
+    });
+}
+
+/** What a share link points to. Works signed out. */
+export function useSessionLinkPreview(token: string) {
+  return useQuery({
+    queryKey: ["session-link", token],
+    queryFn: () => api<SessionLinkPreview>(`/public/session-links/${encodeURIComponent(token)}`),
+    retry: false,
+  });
+}
+
+/** Say you are coming from a share link; joins the church first if needed. */
+export function useAcceptSessionLink(token: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      post<SessionLinkAccepted>(`/session-links/${encodeURIComponent(token)}/accept`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: meKey }),
   });
 }
 
