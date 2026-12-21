@@ -153,16 +153,22 @@ async def approve(
     await _tell_applicant(db, org, "church_approved", f"{org['name']} is approved", html, text)
     if org.get("created_by"):
         # Shown in the bell inside the church as well, so the news is there on next sign-in.
-        await db.table("notifications").insert(
-            {
-                "org_id": str(org_id),
-                "profile_id": org["created_by"],
-                "kind": "church.approved",
-                "title": f"{org['name']} is approved",
-                "body": "You can now set it up, invite your leaders and plan your first session.",
-                "link": f"/c/{org['slug']}/admin",
-            }
-        ).execute()
+        await (
+            db.table("notifications")
+            .insert(
+                {
+                    "org_id": str(org_id),
+                    "profile_id": org["created_by"],
+                    "kind": "church.approved",
+                    "title": f"{org['name']} is approved",
+                    "body": (
+                        "You can now set it up, invite your leaders and plan your first session."
+                    ),
+                    "link": f"/c/{org['slug']}/admin",
+                }
+            )
+            .execute()
+        )
     return {**org, **updated}
 
 

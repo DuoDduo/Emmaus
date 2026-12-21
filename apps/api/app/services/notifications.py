@@ -16,7 +16,7 @@ from app.schemas.notification import (
     NotificationPreferences,
     NotificationPreferencesUpdate,
 )
-from app.services import email_outbox
+from app.services import church_messages, email_outbox
 from app.services.email_templates import render
 
 COLUMNS = "id, kind, title, body, link, read_at, created_at"
@@ -144,9 +144,27 @@ async def notify(
         )
     wants_email = email_choice is not None and getattr(prefs, email_choice)
     if wants_email and recipient.get("email"):
+        styled = await church_messages.with_style(db, org)
+        messages = styled["_messages"]
+        values = {
+            "name": church_messages.first_name(recipient.get("display_name")),
+            "church": org["name"],
+        }
+        greeting = church_messages.fill(messages.greeting, values) if messages.greeting else None
+        signature = (
+            church_messages.fill(messages.signature, values) if messages.signature else None
+        )
         url = f"{web_origin.rstrip('/')}{link}"
         html, text = render(
-            church=org["name"], heading=title, lines=email_lines or [body], button="Open", url=url
+            church=org["name"],
+            heading=title,
+            lines=email_lines or body.splitlines() or [body],
+            button="Open",
+            url=url,
+            brand_color=styled.get("brand_color"),
+            logo_url=styled.get("logo_url"),
+            greeting=greeting,
+            signature=signature,
         )
         await email_outbox.enqueue(
             db,
@@ -159,6 +177,8 @@ async def notify(
             idempotency_key=key,
             org_id=org["id"],
             profile_id=recipient["id"],
+            from_name=messages.sender_name,
+            reply_to=messages.reply_to,
         )
 
 
@@ -173,6 +193,7 @@ async def announce(
 ) -> int:
     """Sends a pastor's announcement to every active member. Returns how many."""
     members = await active_members(db, org["id"])
+    org = await church_messages.with_style(db, org)  # read once, not per member
     stamp = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
     for member in members:
         await notify(

@@ -30,6 +30,7 @@ const GROUPS: { title: string; sections: Section[] }[] = [
     title: "Church",
     sections: [
       { path: "admin/branding", label: "Branding", minimum: "admin" },
+      { path: "admin/messages", label: "Messages", minimum: "admin" },
       { path: "admin/billing", label: "Billing", minimum: "admin" },
       { path: "admin/settings", label: "Settings", minimum: "admin" },
       { path: "admin/audit", label: "Audit log", minimum: "admin" },

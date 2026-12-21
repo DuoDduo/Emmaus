@@ -43,5 +43,9 @@ export const post = <T>(path: string, payload?: unknown) =>
 export const patch = <T>(path: string, payload: unknown) =>
   api<T>(path, { method: "PATCH", body: JSON.stringify(payload) });
 
+/** Shorthand for a JSON PUT (replaces the whole resource). */
+export const put = <T>(path: string, payload: unknown) =>
+  api<T>(path, { method: "PUT", body: JSON.stringify(payload) });
+
 /** Shorthand for a DELETE. */
 export const del = (path: string) => api<void>(path, { method: "DELETE" });

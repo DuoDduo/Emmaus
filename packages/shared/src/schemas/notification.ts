@@ -29,3 +29,23 @@ export interface CreateAnnouncementInput {
 export interface AnnouncementResult {
   recipients: number;
 }
+
+/** A title (also the email subject) and a body. Null means the Emmaus default. */
+export interface MessageTemplate {
+  title: string | null;
+  body: string | null;
+}
+
+/**
+ * A church's own wording for the emails and notices Emmaus sends for it
+ * (GET/PUT /orgs/{slug}/message-settings, admins). Texts may use {name}, {church},
+ * and in session messages {session} and {when}.
+ */
+export interface MessageSettings {
+  senderName: string | null;
+  replyTo: string | null;
+  greeting: string | null;
+  signature: string | null;
+  reminder: MessageTemplate;
+  cancelled: MessageTemplate;
+}

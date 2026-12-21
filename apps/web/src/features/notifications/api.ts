@@ -4,17 +4,19 @@ import type {
   AnnouncementResult,
   AppNotification,
   CreateAnnouncementInput,
+  MessageSettings,
   NotificationPreferences,
   UnreadCount,
 } from "@emmaus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useChurch } from "@/features/church/church-context";
-import { api, patch, post } from "@/lib/api-client";
+import { api, patch, post, put } from "@/lib/api-client";
 
 export const notificationKeys = {
   all: (slug: string) => ["notifications", slug] as const,
   unread: (slug: string) => ["notifications", slug, "unread"] as const,
   prefs: (slug: string) => ["notification-preferences", slug] as const,
+  messages: (slug: string) => ["message-settings", slug] as const,
 };
 
 /** The latest 50 notifications for the signed-in person in this church. */
@@ -86,5 +88,23 @@ export function useAnnounce() {
     mutationFn: (input: CreateAnnouncementInput) =>
       post<AnnouncementResult>(path("/announcements"), input),
     onSuccess: refresh,
+  });
+}
+
+/** Admins: the church's own wording for its emails and notices. */
+export function useMessageSettings() {
+  const { slug, api: path } = useChurch();
+  return useQuery({
+    queryKey: notificationKeys.messages(slug),
+    queryFn: () => api<MessageSettings>(path("/message-settings")),
+  });
+}
+
+export function useSaveMessageSettings() {
+  const { slug, api: path } = useChurch();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: MessageSettings) => put<MessageSettings>(path("/message-settings"), input),
+    onSuccess: (data) => queryClient.setQueryData(notificationKeys.messages(slug), data),
   });
 }

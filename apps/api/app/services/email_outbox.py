@@ -23,7 +23,8 @@ RETRY_MINUTES = (1, 5, 15, 60, 240)
 STALE_LOCK = timedelta(minutes=10)
 BATCH_SIZE = 50
 OUTBOX_COLUMNS = (
-    "id, to_email, to_name, subject, html_body, text_body, kind, attempts, max_attempts"
+    "id, to_email, to_name, subject, html_body, text_body, kind, attempts, max_attempts, "
+    "from_name, reply_to"
 )
 
 
@@ -44,6 +45,8 @@ async def enqueue(
     profile_id: UUID | str | None = None,
     to_name: str | None = None,
     send_after: datetime | None = None,
+    from_name: str | None = None,
+    reply_to: str | None = None,
 ) -> None:
     """Queues one email. The same idempotency_key twice queues it only once."""
     row = {
@@ -51,6 +54,8 @@ async def enqueue(
         "profile_id": str(profile_id) if profile_id else None,
         "to_email": to_email,
         "to_name": to_name,
+        "from_name": from_name[:70] if from_name else None,
+        "reply_to": reply_to,
         "subject": subject[:200],
         "html_body": html,
         "text_body": text,
@@ -120,6 +125,8 @@ async def send_due(
             html=row["html_body"],
             text=row["text_body"],
             tags=[row["kind"]],
+            from_name=row.get("from_name"),
+            reply_to=row.get("reply_to"),
         )
         try:
             message_id = await provider.send(message)

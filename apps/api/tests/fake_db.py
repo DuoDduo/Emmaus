@@ -184,8 +184,9 @@ class Query:
             i += 1
         regex = re.compile("^" + "".join(parts) + "$", re.IGNORECASE | re.DOTALL)
         self.filters.append(
-            lambda row: _value(row, column) is not None
-            and bool(regex.match(str(_value(row, column))))
+            lambda row: (
+                _value(row, column) is not None and bool(regex.match(str(_value(row, column))))
+            )
         )
         return self
 

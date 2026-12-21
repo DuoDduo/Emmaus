@@ -17,7 +17,7 @@ from supabase import AsyncClient
 
 from app.core.errors import AppError, not_found
 from app.schemas.reminder import Reminder, ReminderCreate
-from app.services import notifications
+from app.services import church_messages, notifications
 from app.services.sessions import get_session_row
 
 COLUMNS = "id, session_id, channel, remind_at, sent_at"
@@ -127,23 +127,41 @@ async def cancel_for_session(
             .eq("id", row["id"])
             .execute()
         )
+    org = await church_messages.with_style(db, org)
     for profile_id in {row["profile_id"] for row in rows}:
         recipient = await _profile(db, profile_id)
         if not recipient:
             continue
+        title, body, _ = church_messages.text(
+            org["_messages"],
+            "cancelled",
+            _values(org, session, recipient),
+        )
         await notifications.notify(
             db,
             org=org,
             recipient=recipient,
             kind="session.cancelled",
-            title=f"Cancelled: {session['title']}",
-            body=f"{session['title']} on {church_time(session['starts_at'], org)} is cancelled.",
+            title=title,
+            body=body,
             link=f"/c/{org['slug']}/schedule",
             email_choice="email_reminders",
             key=f"cancelled:{session['id']}:{profile_id}",
             web_origin=web_origin,
         )
     return len(rows)
+
+
+def _values(
+    org: dict[str, Any], session: dict[str, Any], recipient: dict[str, Any]
+) -> dict[str, str]:
+    """What {name}, {church}, {session} and {when} stand for in this message."""
+    return {
+        "name": church_messages.first_name(recipient.get("display_name")),
+        "church": org["name"],
+        "session": session["title"],
+        "when": church_time(session["starts_at"], org),
+    }
 
 
 def church_time(iso: str, org: dict[str, Any]) -> str:
@@ -233,19 +251,27 @@ async def deliver_due(
         if not usable or not session or session["status"] not in ("scheduled", "live"):
             counts["skipped"] += 1
             continue
+        org = orgs[str(row["org_id"])] = await church_messages.with_style(db, org)
         when = church_time(session["starts_at"], org)
+        title, body, custom = church_messages.text(
+            org["_messages"], "reminder", _values(org, session, recipient)
+        )
         await notifications.notify(
             db,
             org=org,
             recipient=recipient,
             kind="session.reminder",
-            title=f"Reminder: {session['title']}",
-            body=f"Starts {when}.",
+            title=title,
+            body=body if custom else f"Starts {when}.",
             link=f"/c/{org['slug']}/sessions/{session['id']}",
             email_choice="email_reminders" if row["channel"] == "email" else None,
             key=f"reminder:{row['id']}:{row['remind_at']}",
             web_origin=web_origin,
-            email_lines=[f"{session['title']} starts {when}.", "Join from the link below."],
+            email_lines=(
+                body.splitlines()
+                if custom
+                else [f"{session['title']} starts {when}.", "Join from the link below."]
+            ),
         )
         counts["delivered"] += 1
     return counts

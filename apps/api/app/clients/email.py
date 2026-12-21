@@ -27,6 +27,9 @@ class EmailMessage:
     text: str
     to_name: str | None = None
     tags: list[str] = field(default_factory=list)
+    # A church's own sender name ("Grace Church") and where replies should go.
+    from_name: str | None = None
+    reply_to: str | None = None
 
 
 class EmailError(Exception):
@@ -55,10 +58,10 @@ class BrevoEmail:
         recipient = {"email": message.to_email}
         if message.to_name:
             recipient["name"] = message.to_name[:70]
-        return {
+        body = {
             "sender": {
                 "email": self.settings.email_from_address,
-                "name": self.settings.email_from_name[:70],
+                "name": (message.from_name or self.settings.email_from_name)[:70],
             },
             "to": [recipient],
             "subject": message.subject,
@@ -66,6 +69,9 @@ class BrevoEmail:
             "textContent": message.text,
             "tags": message.tags,
         }
+        if message.reply_to:
+            body["replyTo"] = {"email": message.reply_to}
+        return body
 
     async def send(self, message: EmailMessage) -> str:
         headers = {"api-key": self.settings.brevo_api_key, "accept": "application/json"}

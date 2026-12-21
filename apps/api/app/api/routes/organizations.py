@@ -16,6 +16,7 @@ from app.api.deps import (
 )
 from app.schemas.audit import AuditEntry
 from app.schemas.lifecycle import ChurchClose, OwnershipTransfer
+from app.schemas.messages import MessageSettings
 from app.schemas.organization import (
     Onboarding,
     Organization,
@@ -25,7 +26,7 @@ from app.schemas.organization import (
     PublicOrganization,
     SlugCheck,
 )
-from app.services import audit, lifecycle, organizations
+from app.services import audit, church_messages, lifecycle, organizations
 
 public_router = APIRouter(tags=["Public"])
 router = APIRouter(prefix="/orgs", tags=["Churches"], dependencies=[Depends(get_current_user)])
@@ -77,6 +78,18 @@ async def get_audit_log(
 ):
     """Actions in this church, newest first (admins). `before` pages back in time."""
     return await audit.list_entries(db, ctx.org_id, limit, before, action)
+
+
+@router.get("/{org_slug}/message-settings", response_model=MessageSettings)
+async def get_message_settings(ctx: OrgAdmin, db: Db):
+    """The church's own wording for its emails and notices (admins)."""
+    return await church_messages.get(db, ctx.org_id)
+
+
+@router.put("/{org_slug}/message-settings", response_model=MessageSettings)
+async def put_message_settings(ctx: OrgAdmin, db: Db, body: MessageSettings):
+    """Saves the church's wording; empty fields go back to the Emmaus default."""
+    return await church_messages.update(db, ctx.org_id, ctx.user.id, body)
 
 
 @router.post("/{org_slug}/transfer-ownership", status_code=204)
