@@ -3,7 +3,7 @@
 import type {
   CreateReminderInput,
   CreateSessionInput,
-  JoinToken,
+  JoinResult,
   Reminder,
   Session,
   UpdateSessionInput,
@@ -39,17 +39,19 @@ export function useSession(id: string) {
 }
 
 /**
- * Asks the API for a room token. Fetched once per visit to the room and never
- * retried automatically, so an error (e.g. "session ended") is shown at once.
+ * Asks the API for a room token. While a leader has not admitted the person yet the
+ * answer is "waiting", and it is asked again every 3 seconds. Errors (e.g. "session
+ * ended", "not let in") are shown at once, never retried.
  */
 export function useJoinToken(id: string) {
   const church = useChurch();
   return useQuery({
     queryKey: sessionKeys.join(church.slug, id),
-    queryFn: () => post<JoinToken>(church.api(`/sessions/${id}/join`)),
+    queryFn: () => post<JoinResult>(church.api(`/sessions/${id}/join`)),
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
+    refetchInterval: (query) => (query.state.data?.status === "waiting" ? 3000 : false),
   });
 }
 
@@ -68,8 +70,7 @@ export function useUpdateSession(id: string) {
   const church = useChurch();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: UpdateSessionInput) =>
-      patch<Session>(church.api(`/sessions/${id}`), input),
+    mutationFn: (input: UpdateSessionInput) => patch<Session>(church.api(`/sessions/${id}`), input),
     onSuccess: (session) => {
       queryClient.setQueryData(sessionKeys.detail(church.slug, id), session);
       queryClient.invalidateQueries({ queryKey: sessionKeys.all(church.slug) });

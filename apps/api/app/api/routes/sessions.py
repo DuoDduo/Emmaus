@@ -5,8 +5,10 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import AwareDatetime
 
 from app.api.deps import AppSettings, Db, OrgLeader, OrgMember, get_current_user
-from app.schemas.session import JoinToken, Session, SessionCreate, SessionUpdate
-from app.services import reminders
+from app.core.errors import AppError
+from app.schemas.room import JoinResult
+from app.schemas.session import Session, SessionCreate, SessionUpdate
+from app.services import live_room, reminders
 from app.services import sessions as service
 from app.services.room import create_room_token
 
@@ -61,10 +63,18 @@ async def end_session(session_id: UUID, ctx: OrgLeader, db: Db) -> None:
     await service.end_session(db, ctx.org_id, session_id)
 
 
-@router.post("/{session_id}/join", response_model=JoinToken)
+@router.post("/{session_id}/join", response_model=JoinResult)
 async def join_session(session_id: UUID, ctx: OrgMember, db: Db, settings: AppSettings):
-    """Returns a LiveKit token for this member, with their role in this church."""
-    session = await service.join_session(
-        db, ctx.org_id, session_id, ctx.user.id, ctx.at_least("leader")
-    )
-    return create_room_token(settings, ctx.user, ctx.role, session["room_name"], session["kind"])
+    """A LiveKit token for this member, or `waiting` until a leader admits them.
+
+    The waiting room is enforced here: no token is issued before admission.
+    """
+    is_leader = ctx.at_least("leader")
+    session = await service.get_session_row(db, ctx.org_id, session_id)
+    if session["status"] in ("ended", "cancelled"):
+        raise AppError(409, "This session is no longer running")
+    if await live_room.admit_or_wait(db, ctx.org_id, session, ctx.user.id, is_leader) == "waiting":
+        return JoinResult(status="waiting")
+    session = await service.join_session(db, ctx.org_id, session_id, ctx.user.id, is_leader)
+    token = create_room_token(settings, ctx.user, ctx.role, session["room_name"], session["kind"])
+    return JoinResult(status="admitted", token=token.token, url=token.url)

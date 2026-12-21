@@ -27,7 +27,24 @@ export function RoomScreen({ sessionId }: { sessionId: string }) {
     );
   }
 
-  if (!session.data || !join.data) {
+  if (join.data?.status === "waiting") {
+    return (
+      <main className="mx-auto max-w-md px-5 py-16">
+        <Card className="flex flex-col gap-4">
+          <p className="font-display text-title">Waiting for a leader to let you in</p>
+          <p role="status" className="text-body text-text-2">
+            {session.data?.title ?? "This session"} has a waiting room. This page opens the room by
+            itself as soon as you are admitted.
+          </p>
+          <Link href={href("schedule")} className={buttonStyles("secondary")}>
+            Back to the schedule
+          </Link>
+        </Card>
+      </main>
+    );
+  }
+
+  if (!session.data || !join.data?.token || !join.data.url) {
     return (
       <p role="status" className="px-5 py-16 text-center text-body text-text-2">
         Getting your seat ready…
@@ -35,5 +52,5 @@ export function RoomScreen({ sessionId }: { sessionId: string }) {
     );
   }
 
-  return <RoomView session={session.data} join={join.data} />;
+  return <RoomView session={session.data} join={{ token: join.data.token, url: join.data.url }} />;
 }

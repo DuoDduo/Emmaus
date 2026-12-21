@@ -1,7 +1,7 @@
 "use client";
 
 import "@livekit/components-styles";
-import type { JoinToken, Session } from "@emmaus/shared";
+import type { Session } from "@emmaus/shared";
 import {
   AudioConference,
   LiveKitRoom,
@@ -9,11 +9,12 @@ import {
   VideoConference,
 } from "@livekit/components-react";
 import { useRouter } from "next/navigation";
+import { useChurch } from "@/features/church/church-context";
 import { RoomSidebar } from "./room-sidebar";
 
 interface RoomViewProps {
   session: Session;
-  join: JoinToken;
+  join: { token: string; url: string };
 }
 
 /**
@@ -22,6 +23,7 @@ interface RoomViewProps {
  */
 export function RoomView({ session, join }: RoomViewProps) {
   const router = useRouter();
+  const { href } = useChurch();
   const isStudy = session.kind === "study";
   const isLivestream = session.kind === "livestream";
 
@@ -33,7 +35,7 @@ export function RoomView({ session, join }: RoomViewProps) {
       // Livestream viewers only watch; the leader goes live from their controls.
       audio={!isLivestream}
       video={isStudy}
-      onDisconnected={() => router.push("/schedule")}
+      onDisconnected={() => router.push(href("schedule"))}
       data-lk-theme="default"
       className="h-dvh"
     >

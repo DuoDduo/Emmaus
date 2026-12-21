@@ -27,6 +27,11 @@ export const RealtimeMessageSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("quiz.results"), quizId: IdSchema }),
   z.object({ type: z.literal("recording.state"), recording: z.boolean() }),
+  // Something saved on the server changed; others reload that part of the room.
+  z.object({
+    type: z.literal("room.refresh"),
+    what: z.enum(["chat", "hands", "waiting"]),
+  }),
 ]);
 
 export type RealtimeMessage = z.infer<typeof RealtimeMessageSchema>;

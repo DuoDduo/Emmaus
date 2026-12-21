@@ -25,7 +25,10 @@ export function SessionReschedule({ session }: { session: Session }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-3 border-t border-line pt-4">
+    <form
+      onSubmit={handleSubmit}
+      className="flex flex-wrap items-end gap-3 border-t border-line pt-4"
+    >
       <Input
         label="Move to"
         type="datetime-local"

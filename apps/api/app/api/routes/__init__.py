@@ -16,6 +16,7 @@ from app.api.routes import (
     quizzes,
     recordings,
     reminders,
+    room,
     sessions,
     webhooks,
 )
@@ -34,6 +35,7 @@ ROUTERS = [
     reminders.router,
     notifications.router,
     bible.router,
+    room.router,
     webhooks.router,
     jobs.router,
 ]

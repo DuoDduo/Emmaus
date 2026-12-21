@@ -46,6 +46,8 @@ TABLE_DEFAULTS: dict[str, dict[str, Any]] = {
         "provider_message_id": None,
     },
     "reminders": {"sent_at": None, "cancelled_at": None},
+    "room_messages": {"deleted_at": None},
+    "hand_raises": {"lowered_at": None},
 }
 
 # Embedded selects the fake can resolve: name -> (table, foreign key column).
@@ -53,6 +55,7 @@ RELATIONS: dict[str, tuple[str, str]] = {
     "organizations": ("organizations", "org_id"),
     "sessions": ("sessions", "session_id"),
     "plans": ("plans", "plan_id"),
+    "profiles": ("profiles", "profile_id"),
 }
 
 
