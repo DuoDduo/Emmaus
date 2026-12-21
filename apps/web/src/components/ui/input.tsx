@@ -1,42 +1,44 @@
 import { useId, type ComponentProps } from "react";
 import { cn } from "@/lib/cn";
+import { FIELD_BOX, FIELD_HINT, FIELD_LABEL } from "./field";
 
 export interface InputProps extends ComponentProps<"input"> {
   label: string;
   /** Keeps the label for screen readers but hides it on screen (e.g. answer rows). */
   hideLabel?: boolean;
+  /** A short line under the label, e.g. what format is expected. */
+  hint?: string;
   /** Shown under the field in the error colour, and announced to screen readers. */
   error?: string;
 }
 
 /** A labelled text field. The label is always there, never only a placeholder. */
-export function Input({ label, hideLabel, error, className, id, ...props }: InputProps) {
+export function Input({ label, hideLabel, hint, error, className, id, ...props }: InputProps) {
   const fallbackId = useId();
   const inputId = id ?? fallbackId;
   const errorId = `${inputId}-error`;
+  const hintId = `${inputId}-hint`;
+  const describedBy = [hint && hintId, error && errorId].filter(Boolean).join(" ");
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <label
-        htmlFor={inputId}
-        className={cn("text-small font-semibold text-text", hideLabel && "sr-only")}
-      >
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label htmlFor={inputId} className={cn(FIELD_LABEL, hideLabel && "sr-only")}>
         {label}
       </label>
+      {hint && (
+        <p id={hintId} className={FIELD_HINT}>
+          {hint}
+        </p>
+      )}
       <input
         id={inputId}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        className={cn(
-          "h-12 w-full rounded-input border border-line bg-surface px-4 text-body text-text",
-          "placeholder:text-text-2",
-          error && "border-error",
-          className,
-        )}
+        aria-describedby={describedBy || undefined}
+        className={cn(FIELD_BOX, "h-12 px-4", className)}
         {...props}
       />
       {error && (
-        <p id={errorId} className="text-small text-error">
+        <p id={errorId} role="alert" className="text-small text-error">
           {error}
         </p>
       )}

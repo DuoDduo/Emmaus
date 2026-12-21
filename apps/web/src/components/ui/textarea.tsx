@@ -1,5 +1,6 @@
 import { useId, type ComponentProps } from "react";
 import { cn } from "@/lib/cn";
+import { FIELD_BOX, FIELD_HINT, FIELD_LABEL } from "./field";
 
 export interface TextareaProps extends ComponentProps<"textarea"> {
   label: string;
@@ -15,22 +16,18 @@ export function Textarea({ label, hint, className, id, ...props }: TextareaProps
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={fieldId} className="text-small font-semibold text-text">
+      <label htmlFor={fieldId} className={FIELD_LABEL}>
         {label}
       </label>
       {hint && (
-        <p id={hintId} className="text-small text-text-2">
+        <p id={hintId} className={FIELD_HINT}>
           {hint}
         </p>
       )}
       <textarea
         id={fieldId}
         aria-describedby={hint ? hintId : undefined}
-        className={cn(
-          "min-h-28 w-full rounded-input border border-line bg-surface px-4 py-3",
-          "text-body text-text placeholder:text-text-2",
-          className,
-        )}
+        className={cn(FIELD_BOX, "min-h-28 px-4 py-3", className)}
         {...props}
       />
     </div>

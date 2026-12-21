@@ -5,8 +5,10 @@ const TONES = {
   neutral: "bg-chip text-text",
   /** LIVE and the recording state: the only place the action colour fills a label. */
   live: "bg-action text-on-action",
-  success: "border border-line text-success",
-  warning: "border border-line text-warning",
+  /* Tinted fills: the label reads as a state, not as a button. */
+  success: "bg-success/12 text-success",
+  warning: "bg-warning/12 text-warning",
+  error: "bg-error/10 text-error",
 } as const;
 
 export interface BadgeProps extends ComponentProps<"span"> {
@@ -18,7 +20,7 @@ export function Badge({ tone = "neutral", className, children, ...props }: Badge
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5",
+        "inline-flex w-fit shrink-0 items-center gap-1.5 rounded-pill px-2.5 py-1",
         "text-label font-semibold uppercase",
         TONES[tone],
         className,

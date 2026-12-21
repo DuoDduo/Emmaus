@@ -125,13 +125,19 @@
   --font-display: var(--em-font-display);
   --font-sans: var(--em-font-ui);
 
-  --radius-card: 18px;
-  --radius-input: 14px;
+  /* Shape: calmer, squarer corners read as more serious than soft bubbles.
+     Pills stay for buttons and labels, as in the brand handoff. */
+  --radius-card: 12px;
+  --radius-input: 10px;
   --radius-pill: 999px;
 
+  /* One shadow, for things that float over the page (menus, the room's controls).
+     Surfaces on the page use a border instead. */
+  --shadow-overlay: 0 1px 2px rgb(16 35 26 / 0.08), 0 12px 32px -8px rgb(16 35 26 / 0.22);
+
   /* Type scale (brand handoff: size / line height in px) */
-  --text-display: 64px;
-  --text-display--line-height: 68px;
+  --text-display: 56px;
+  --text-display--line-height: 60px;
   --text-h1: 40px;
   --text-h1--line-height: 44px;
   --text-h2: 28px;
@@ -162,6 +168,22 @@
   h3 {
     font-family: var(--em-font-display);
     font-weight: 600;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background: var(--role-highlight);
+    color: var(--role-text);
+  }
+
+  /* Native controls (date pickers, scrollbars) follow the theme. */
+  [data-theme="dark"] {
+    color-scheme: dark;
   }
 
   a {
