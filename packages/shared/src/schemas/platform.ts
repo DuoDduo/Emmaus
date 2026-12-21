@@ -19,6 +19,8 @@ export interface PlatformUser {
   createdAt: string | null;
   suspendedAt: string | null;
   suspendedReason: string | null;
+  /** Set when the person asked for their account to be deleted. */
+  deletionRequestedAt: string | null;
   churches: number;
   isPlatformAdmin: boolean;
 }

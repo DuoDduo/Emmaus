@@ -4,8 +4,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from app.api.deps import CurrentUser, Db, OrgAdmin, OrgMember, get_current_user
+from app.api.deps import CurrentUser, Db, OrgAdmin, OrgMember, OrgOwner, get_current_user
 from app.schemas.audit import AuditEntry
+from app.schemas.lifecycle import ChurchClose, OwnershipTransfer
 from app.schemas.organization import (
     Onboarding,
     Organization,
@@ -15,7 +16,7 @@ from app.schemas.organization import (
     PublicOrganization,
     SlugCheck,
 )
-from app.services import audit, organizations
+from app.services import audit, lifecycle, organizations
 
 public_router = APIRouter(tags=["Public"])
 router = APIRouter(prefix="/orgs", tags=["Churches"], dependencies=[Depends(get_current_user)])
@@ -60,3 +61,15 @@ async def get_onboarding(ctx: OrgAdmin, db: Db):
 async def get_audit_log(ctx: OrgAdmin, db: Db):
     """The latest 100 actions in this church (admins)."""
     return await audit.list_entries(db, ctx.org_id)
+
+
+@router.post("/{org_slug}/transfer-ownership", status_code=204)
+async def transfer_ownership(body: OwnershipTransfer, ctx: OrgOwner, db: Db) -> None:
+    """Hand the church to another active member (owner). You stay on as an admin."""
+    await lifecycle.transfer_ownership(db, ctx.org, ctx.user, body)
+
+
+@router.post("/{org_slug}/close", status_code=204)
+async def close_church(body: ChurchClose, ctx: OrgOwner, db: Db) -> None:
+    """Close the church (owner): members lose access and reminders stop. Data is kept."""
+    await lifecycle.close_church(db, ctx.org, ctx.user, body)

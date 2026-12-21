@@ -12,6 +12,7 @@ import {
   usePlatformUsers,
   useProviders,
   useSetChurchStatus,
+  useDeleteUser,
   useSetUserSuspended,
 } from "../api";
 
@@ -131,6 +132,7 @@ function UsersPanel() {
   const [search, setSearch] = useState("");
   const users = usePlatformUsers(search);
   const suspend = useSetUserSuspended();
+  const remove = useDeleteUser();
 
   function toggle(id: string, name: string, suspended: boolean) {
     if (!suspended) {
@@ -160,7 +162,23 @@ function UsersPanel() {
               {user.suspendedAt && (
                 <span className="text-error"> · suspended: {user.suspendedReason}</span>
               )}
+              {user.deletionRequestedAt && (
+                <span className="text-error"> · asked to be deleted</span>
+              )}
             </span>
+            {user.deletionRequestedAt && !user.isPlatformAdmin && (
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={remove.isPending}
+                onClick={() => {
+                  const question = `Delete ${user.displayName}'s account for good?`;
+                  if (window.confirm(question)) remove.mutate(user.id);
+                }}
+              >
+                Delete account
+              </Button>
+            )}
             {!user.isPlatformAdmin && (
               <Button
                 size="sm"
@@ -174,6 +192,7 @@ function UsersPanel() {
         ))}
       </ul>
       {suspend.isError && <ErrorText>{suspend.error.message}</ErrorText>}
+      {remove.isError && <ErrorText>{remove.error.message}</ErrorText>}
     </Card>
   );
 }

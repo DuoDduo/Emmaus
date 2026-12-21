@@ -241,6 +241,7 @@ class FakeDb:
 
     def __init__(self, tables: dict[str, list[dict[str, Any]]] | None = None) -> None:
         self.tables = tables or {}
+        self.auth = _FakeAuth(self)
 
     def table(self, name: str) -> Query:
         return Query(self, name)
@@ -256,3 +257,23 @@ class FakeDb:
         if table == "bible_notes":
             base["updated_at"] = now
         return {**base, **TABLE_DEFAULTS.get(table, {}), **row}
+
+
+class _FakeAdmin:
+    """supabase.auth.admin: deleting a user cascades to their profile, like Postgres."""
+
+    def __init__(self, db: "FakeDb") -> None:
+        self.db = db
+        self.deleted: list[str] = []
+
+    async def delete_user(self, user_id: str) -> None:
+        self.deleted.append(user_id)
+        for table in ("profiles", "organization_members"):
+            key = "id" if table == "profiles" else "profile_id"
+            rows = self.db.tables.get(table, [])
+            self.db.tables[table] = [r for r in rows if str(r.get(key)) != user_id]
+
+
+class _FakeAuth:
+    def __init__(self, db: "FakeDb") -> None:
+        self.admin = _FakeAdmin(db)

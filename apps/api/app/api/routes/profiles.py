@@ -4,8 +4,9 @@ from fastapi import APIRouter, Depends
 
 from app.api.deps import CurrentUser, Db, get_current_user
 from app.schemas.common import AuthUser
+from app.schemas.lifecycle import DeletionRequest, DeletionStatus
 from app.schemas.profile import Me, ProfileUpdate
-from app.services import organizations
+from app.services import lifecycle, organizations
 
 router = APIRouter(prefix="/me", tags=["Account"], dependencies=[Depends(get_current_user)])
 
@@ -35,3 +36,19 @@ async def update_me(body: ProfileUpdate, user: CurrentUser, db: Db):
         .execute()
     )
     return AuthUser.model_validate(result.data[0])
+
+
+@router.get("/deletion-request", response_model=DeletionStatus)
+async def get_deletion_request(user: CurrentUser, db: Db):
+    return await lifecycle.deletion_status(db, user.id)
+
+
+@router.post("/deletion-request", response_model=DeletionStatus)
+async def request_deletion(body: DeletionRequest, user: CurrentUser, db: Db):
+    """Ask Emmaus to delete your account. Owners must hand on or close their church first."""
+    return await lifecycle.request_deletion(db, user, body.reason)
+
+
+@router.delete("/deletion-request", response_model=DeletionStatus)
+async def cancel_deletion(user: CurrentUser, db: Db):
+    return await lifecycle.cancel_deletion(db, user)

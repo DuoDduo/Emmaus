@@ -12,6 +12,7 @@ import { churchHref } from "@/lib/church-path";
 import { useMe, useUpdateMe } from "../api";
 import { ROLE_LABELS } from "../role-labels";
 import { useAuth } from "../use-auth";
+import { DeleteAccount } from "./delete-account";
 
 /** The person's own page: name, churches and signing out. */
 export function AccountScreen() {
@@ -92,6 +93,8 @@ export function AccountScreen() {
           ))}
         </ul>
       </section>
+
+      <DeleteAccount />
 
       <Button variant="secondary" className="self-start" onClick={handleSignOut}>
         <LogOut size={16} aria-hidden /> Sign out

@@ -9,7 +9,7 @@ import type {
   ProviderStatus,
 } from "@emmaus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, patch } from "@/lib/api-client";
+import { api, del, patch } from "@/lib/api-client";
 
 const key = (...parts: string[]) => ["platform", ...parts] as const;
 
@@ -59,6 +59,15 @@ export function useSetChurchStatus() {
   return useMutation({
     mutationFn: ({ id, status, reason }: { id: string; status: ChurchStatus; reason: string }) =>
       patch<PlatformChurch>(`/platform/churches/${id}`, { status, reason }),
+    onSuccess: refresh,
+  });
+}
+
+/** Deletes an account whose owner asked for it. Cannot be undone. */
+export function useDeleteUser() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (id: string) => del(`/platform/users/${id}`),
     onSuccess: refresh,
   });
 }

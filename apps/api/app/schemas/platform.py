@@ -33,6 +33,7 @@ class PlatformUser(ApiModel):
     created_at: datetime | None = None
     suspended_at: datetime | None = None
     suspended_reason: str | None = None
+    deletion_requested_at: datetime | None = None
     churches: int = 0
     is_platform_admin: bool = False
 

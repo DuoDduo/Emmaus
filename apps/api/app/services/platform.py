@@ -133,7 +133,10 @@ async def _staff(db: AsyncClient) -> set[str]:
 async def list_users(db: AsyncClient, search: str = "") -> list[PlatformUser]:
     result = await (
         db.table("profiles")
-        .select("id, display_name, email, created_at, suspended_at, suspended_reason")
+        .select(
+            "id, display_name, email, created_at, suspended_at, suspended_reason, "
+            "deletion_requested_at"
+        )
         .order("created_at", desc=True)
         .limit(500)
         .execute()

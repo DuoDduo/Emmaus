@@ -18,6 +18,7 @@ from app.schemas.platform import (
     ProviderStatus,
     UserSuspension,
 )
+from app.services import lifecycle
 from app.services import platform as service
 
 router = APIRouter(prefix="/platform", tags=["Platform admin"])
@@ -64,3 +65,9 @@ async def health(staff: PlatformAdmin, db: Db):
 @router.get("/providers", response_model=list[ProviderStatus])
 async def providers(staff: PlatformAdmin, settings: AppSettings):
     return service.providers(settings)
+
+
+@router.delete("/users/{profile_id}", status_code=204)
+async def delete_user(profile_id: UUID, staff: PlatformAdmin, db: Db) -> None:
+    """Delete an account whose owner asked for it (audited). Cannot be undone."""
+    await lifecycle.delete_account(db, staff, profile_id)
