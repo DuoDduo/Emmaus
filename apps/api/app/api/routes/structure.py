@@ -14,7 +14,6 @@ from pydantic import AwareDatetime
 from app.api.deps import Db, OrgAdmin, OrgLeader, OrgMember, OrgPastor, get_current_user
 from app.schemas.church_structure import (
     AttendanceMark,
-    AttendanceRecord,
     AttendanceReport,
     Campus,
     CampusCreate,
@@ -24,6 +23,9 @@ from app.schemas.church_structure import (
     GroupMember,
     GroupMemberAdd,
     GroupUpdate,
+    PeopleAttendanceReport,
+    PersonAttendanceHistory,
+    SessionAttendanceDetail,
 )
 from app.services import attendance, audit
 from app.services import structure as service
@@ -124,10 +126,12 @@ async def remove_group_member(group_id: UUID, profile_id: UUID, ctx: OrgPastor, 
 # --- Attendance ----------------------------------------------------------------------------
 
 
-@router.get("/sessions/{session_id}/attendance", response_model=list[AttendanceRecord])
+@router.get("/sessions/{session_id}/attendance", response_model=SessionAttendanceDetail)
 async def session_attendance(session_id: UUID, ctx: OrgLeader, db: Db):
-    await get_session_row(db, ctx.org_id, session_id)
-    return await attendance.list_for_session(db, ctx.org_id, session_id)
+    """Who came (members and guests, with time in the room) and who was expected but
+    did not come."""
+    session = await get_session_row(db, ctx.org_id, session_id)
+    return await attendance.session_detail(db, ctx.org_id, session)
 
 
 @router.post("/sessions/{session_id}/attendance", status_code=204)
@@ -146,6 +150,12 @@ async def unmark(session_id: UUID, profile_id: UUID, ctx: OrgLeader, db: Db) -> 
     await _audit(db, ctx, "attendance.removed", "session", session_id, profile_id=str(profile_id))
 
 
+def _range(since: datetime | None, until: datetime | None) -> tuple[datetime, datetime]:
+    """Defaults to the last 30 days."""
+    end = until or datetime.now(UTC)
+    return since or end - timedelta(days=30), end
+
+
 @router.get("/reports/attendance", response_model=AttendanceReport)
 async def attendance_report(
     ctx: OrgPastor,
@@ -154,6 +164,28 @@ async def attendance_report(
     until: Annotated[AwareDatetime | None, Query()] = None,
 ):
     """Defaults to the last 30 days."""
-    end = until or datetime.now(UTC)
-    start = since or end - timedelta(days=30)
-    return await attendance.report(db, ctx.org_id, start, end)
+    return await attendance.report(db, ctx.org_id, *_range(since, until))
+
+
+@router.get("/reports/attendance/people", response_model=PeopleAttendanceReport)
+async def people_report(
+    ctx: OrgPastor,
+    db: Db,
+    since: Annotated[AwareDatetime | None, Query()] = None,
+    until: Annotated[AwareDatetime | None, Query()] = None,
+):
+    """Every active member's attendance over the period (came, of how many, missed in a
+    row, last came), and every guest who came. Defaults to the last 30 days."""
+    return await attendance.people(db, ctx.org_id, *_range(since, until))
+
+
+@router.get("/reports/attendance/people/{profile_id}", response_model=PersonAttendanceHistory)
+async def person_history(
+    profile_id: UUID,
+    ctx: OrgPastor,
+    db: Db,
+    since: Annotated[AwareDatetime | None, Query()] = None,
+    until: Annotated[AwareDatetime | None, Query()] = None,
+):
+    """One member's sessions over the period, and whether they came to each."""
+    return await attendance.history(db, ctx.org_id, profile_id, *_range(since, until))

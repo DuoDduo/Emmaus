@@ -1,8 +1,10 @@
 "use client";
 
 import type {
-  AttendanceRecord,
   AttendanceReport,
+  PeopleAttendanceReport,
+  PersonAttendanceHistory,
+  SessionAttendanceDetail,
   Campus,
   CampusInput,
   Group,
@@ -20,6 +22,10 @@ export const structureKeys = {
   attendance: (slug: string, sessionId: string) => ["attendance", slug, sessionId] as const,
   report: (slug: string, since: string, until: string) =>
     ["attendance-report", slug, since, until] as const,
+  people: (slug: string, since: string, until: string) =>
+    ["attendance-people", slug, since, until] as const,
+  person: (slug: string, id: string, since: string, until: string) =>
+    ["attendance-person", slug, id, since, until] as const,
 };
 
 function useInvalidate() {
@@ -110,7 +116,9 @@ export function useAttendance(sessionId: string) {
   const church = useChurch();
   return useQuery({
     queryKey: structureKeys.attendance(church.slug, sessionId),
-    queryFn: () => api<AttendanceRecord[]>(church.api(`/sessions/${sessionId}/attendance`)),
+    queryFn: () => api<SessionAttendanceDetail>(church.api(`/sessions/${sessionId}/attendance`)),
+    // While a session runs, who is in the room changes; keep it fresh.
+    refetchInterval: 30_000,
   });
 }
 
@@ -132,5 +140,27 @@ export function useAttendanceReport(since: string, until: string) {
   return useQuery({
     queryKey: structureKeys.report(church.slug, since, until),
     queryFn: () => api<AttendanceReport>(church.api(`/reports/attendance?${query}`)),
+  });
+}
+
+/** Pastors: every member's attendance over the period, and every guest who came. */
+export function usePeopleAttendance(since: string, until: string) {
+  const church = useChurch();
+  const query = new URLSearchParams({ since, until }).toString();
+  return useQuery({
+    queryKey: structureKeys.people(church.slug, since, until),
+    queryFn: () => api<PeopleAttendanceReport>(church.api(`/reports/attendance/people?${query}`)),
+  });
+}
+
+/** Pastors: one member's sessions over the period, and whether they came. */
+export function usePersonAttendance(profileId: string | null, since: string, until: string) {
+  const church = useChurch();
+  const query = new URLSearchParams({ since, until }).toString();
+  return useQuery({
+    queryKey: structureKeys.person(church.slug, profileId ?? "", since, until),
+    queryFn: () =>
+      api<PersonAttendanceHistory>(church.api(`/reports/attendance/people/${profileId}?${query}`)),
+    enabled: Boolean(profileId),
   });
 }

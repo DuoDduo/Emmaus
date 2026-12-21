@@ -9,7 +9,7 @@ export default function Page() {
   return (
     <AdminSection
       title="Attendance"
-      intro="Who came, counted from sessions joined online and people marked present."
+      intro="Who came and who has been away: each member, each session and each guest, counted from sessions joined online and people marked present."
     >
       <RequireChurchRole minimum="pastor">
         <AttendanceReportView />

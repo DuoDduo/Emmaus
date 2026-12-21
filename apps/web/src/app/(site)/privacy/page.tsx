@@ -52,6 +52,10 @@ const SECTIONS: LegalSection[] = [
       "• Members of your church can see your name and role in that church.",
       "• Pastors, admins and the owner of your church can also see your email address and " +
         "attendance.",
+      "• Leaders of your church can see who came to each session, when they joined and how " +
+        "long they stayed.",
+      "• If you join a session as a guest, the church's leaders see your name, email and " +
+        "when you were in that session.",
       "• People in other churches cannot see anything about you, and Emmaus is built so " +
         "that one church's data stays separate from another's.",
       "• Emmaus staff can access data only when needed to run or support the service.",

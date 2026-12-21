@@ -15,6 +15,7 @@ from supabase import AsyncClient
 from app.core.constants import SessionStatus
 from app.core.errors import AppError, not_found
 from app.schemas.session import Session, SessionCreate, SessionUpdate
+from app.services import attendance
 
 # room_name and share_token are read for internal use only; the Session model leaves
 # them out (the share link is given to leaders by its own route).
@@ -191,6 +192,7 @@ async def end_session(db: AsyncClient, org_id: UUID, session_id: UUID) -> None:
         .eq("id", str(session_id))
         .execute()
     )
+    await attendance.close_open(db, session_id)
 
 
 async def complete_session(db: AsyncClient, org_id: UUID, session_id: UUID) -> dict[str, Any]:
@@ -206,6 +208,7 @@ async def complete_session(db: AsyncClient, org_id: UUID, session_id: UUID) -> d
         .eq("id", str(session_id))
         .execute()
     )
+    await attendance.close_open(db, session_id)
     return session
 
 
@@ -277,16 +280,7 @@ async def join_session(
         else:
             session = await get_session_row(db, org_id, session_id)
 
-    attendance = {
-        "org_id": str(org_id),
-        "session_id": str(session_id),
-        "profile_id": str(profile_id),
-    }
-    await (
-        db.table("attendance")
-        .upsert(attendance, on_conflict="session_id,profile_id", ignore_duplicates=True)
-        .execute()
-    )
+    await attendance.member_arrived(db, session, profile_id, datetime.now(UTC))
     return session, started
 
 
@@ -301,7 +295,10 @@ async def set_status_by_room(
     """
     query = db.table("sessions")
     if status != "live":
-        await query.update({"status": status}).eq("room_name", room_name).execute()
+        result = await query.update({"status": status}).eq("room_name", room_name).execute()
+        if status == "ended":
+            for row in result.data:
+                await attendance.close_open(db, row["id"])
         return None
     values = {"status": "live", "started_at": datetime.now(UTC).isoformat()}
     result = await (
