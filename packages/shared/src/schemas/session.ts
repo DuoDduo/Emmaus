@@ -22,6 +22,9 @@ export const SessionSchema = z.object({
   recurrenceId: IdSchema.nullable().optional(),
   /** Who may use their microphone (hosts always may). */
   micPolicy: z.enum(MIC_POLICIES).default("open"),
+  /** When it went live, and the name of the leader who started it (if a leader did). */
+  startedAt: DateTimeSchema.nullable().optional(),
+  startedByName: z.string().nullable().optional(),
 });
 
 export type Session = z.infer<typeof SessionSchema>;

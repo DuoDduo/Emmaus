@@ -21,7 +21,7 @@ from app.schemas.session import Session, SessionCreate, SessionUpdate
 COLUMNS = (
     "id, org_id, group_id, host_id, title, description, kind, status, "
     "starts_at, ends_at, passage, waiting_room, room_name, capacity, recurrence_id, "
-    "share_token, mic_policy"
+    "share_token, mic_policy, started_by, started_by_name, started_at"
 )
 
 # Sessions that started up to this long ago still show, so live ones are listed.
@@ -237,25 +237,45 @@ async def delete_session(db: AsyncClient, org_id: UUID, session_id: UUID) -> Non
 
 
 async def join_session(
-    db: AsyncClient, org_id: UUID, session_id: UUID, profile_id: UUID, is_leader: bool
-) -> dict[str, Any]:
-    """Checks the member may enter, records attendance, and returns the row.
+    db: AsyncClient,
+    org_id: UUID,
+    session_id: UUID,
+    profile_id: UUID,
+    is_leader: bool,
+    display_name: str | None = None,
+) -> tuple[dict[str, Any], bool]:
+    """Checks the member may enter, records attendance, and returns the row and whether
+    this join is the one that started it.
 
     When a leader opens a scheduled session it becomes live straight away, so
-    recording works even before LiveKit's webhook reports the room started.
+    recording works even before LiveKit's webhook reports the room started. Every
+    session has one room, so a second leader opening it joins the same room; only the
+    first one is recorded as starting it (the update only matches a scheduled row).
     """
     session = await get_session_row(db, org_id, session_id)
     if session["status"] in ("ended", "cancelled"):
         raise AppError(409, "This session is no longer running")
+    started = False
     if is_leader and session["status"] == "scheduled":
-        await (
+        values = {
+            "status": "live",
+            "started_by": str(profile_id),
+            "started_by_name": display_name,
+            "started_at": datetime.now(UTC).isoformat(),
+        }
+        result = await (
             db.table("sessions")
-            .update({"status": "live"})
+            .update(values)
             .eq("org_id", str(org_id))
             .eq("id", str(session_id))
+            .eq("status", "scheduled")
             .execute()
         )
-        session["status"] = "live"
+        if result.data:
+            started = True
+            session.update(values)
+        else:
+            session = await get_session_row(db, org_id, session_id)
 
     attendance = {
         "org_id": str(org_id),
@@ -267,12 +287,24 @@ async def join_session(
         .upsert(attendance, on_conflict="session_id,profile_id", ignore_duplicates=True)
         .execute()
     )
-    return session
+    return session, started
 
 
-async def set_status_by_room(db: AsyncClient, room_name: str, status: SessionStatus) -> None:
+async def set_status_by_room(
+    db: AsyncClient, room_name: str, status: SessionStatus
+) -> dict[str, Any] | None:
     """Called from the LiveKit webhook when a room opens or closes.
 
     Room names are random and unique across all churches, so no org filter is needed.
+    Going live only changes a scheduled session (a leader usually started it already);
+    the row is returned when this call is the one that made it live.
     """
-    await db.table("sessions").update({"status": status}).eq("room_name", room_name).execute()
+    query = db.table("sessions")
+    if status != "live":
+        await query.update({"status": status}).eq("room_name", room_name).execute()
+        return None
+    values = {"status": "live", "started_at": datetime.now(UTC).isoformat()}
+    result = await (
+        query.update(values).eq("room_name", room_name).eq("status", "scheduled").execute()
+    )
+    return result.data[0] if result.data else None

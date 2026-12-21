@@ -7,12 +7,12 @@ signature in the Authorization header checks out.
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Header, Request
+from fastapi import APIRouter, BackgroundTasks, Header, Request
 
 from app.api.deps import AppSettings, Db
 from app.clients.livekit import create_webhook_receiver
 from app.core.errors import AppError
-from app.services import attendance
+from app.services import attendance, live_notices
 from app.services.recordings import handle_egress_ended
 from app.services.sessions import set_status_by_room
 
@@ -24,6 +24,7 @@ async def livekit_webhook(
     request: Request,
     db: Db,
     settings: AppSettings,
+    background: BackgroundTasks,
     authorization: Annotated[str | None, Header()] = None,
 ) -> dict[str, bool]:
     body = (await request.body()).decode()
@@ -35,7 +36,11 @@ async def livekit_webhook(
     room_name = event.room.name if event.HasField("room") else None
 
     if event.event == "room_started" and room_name:
-        await set_status_by_room(db, room_name, "live")
+        # Usually a leader made it live already; if not (members entered first), the
+        # church still hears that it has started.
+        started = await set_status_by_room(db, room_name, "live")
+        if started:
+            background.add_task(live_notices.notify_live, db, started, None, settings.web_origin)
     elif event.event == "room_finished" and room_name:
         await set_status_by_room(db, room_name, "ended")
     elif event.event == "egress_ended" and event.HasField("egress_info"):

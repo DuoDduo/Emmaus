@@ -13,6 +13,19 @@ export function formatSessionTime(iso: string): string {
   return sessionTime.format(new Date(iso));
 }
 
+const clockTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+
+/** "19:02" or "7:02 PM", in the reader's own locale. */
+export function formatClockTime(iso: string): string {
+  return clockTime.format(new Date(iso));
+}
+
+/** "Live · Ade started it at 19:02": who opened a live session and when. */
+export function startedLine(startedByName?: string | null, startedAt?: string | null): string {
+  const at = startedAt ? ` at ${formatClockTime(startedAt)}` : "";
+  return startedByName ? `${startedByName} started it${at}` : `Started${at}`;
+}
+
 /** "1 h 4 min", or "12 min". */
 export function formatDuration(totalSeconds: number | null): string {
   if (totalSeconds === null) return "";

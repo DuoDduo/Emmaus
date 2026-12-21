@@ -65,7 +65,7 @@ schemas in [`packages/shared/src/schemas`](../packages/shared/src/schemas).
 | POST | `/sessions` | Leader | `CreateSessionSchema` | `Session` (201) |
 | GET | `/sessions/:id` | Member | | `Session` |
 | POST | `/sessions/:id/cancel` | Leader | | 204 (only before it starts) |
-| POST | `/sessions/:id/join` | Member | | `{ token, url }` for LiveKit. A leader joining makes it live |
+| POST | `/sessions/:id/join` | Member | | `{ token, url }` for LiveKit. The first leader joining makes it live, records them as `startedByName`, and tells the church (in the app, and by email for people who take session emails). Later leaders join the same room |
 
 ### Quizzes
 
