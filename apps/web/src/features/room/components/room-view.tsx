@@ -104,7 +104,7 @@ export function RoomView({ session, join }: RoomViewProps) {
         if (connected.current) router.push(href("schedule"));
       }}
       data-lk-theme="default"
-      className="h-dvh"
+      className="emmaus-room h-dvh"
     >
       <div className="flex h-full flex-col">
         {/* Where am I: the session's name and kind, always in view. */}

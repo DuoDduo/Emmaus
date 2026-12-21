@@ -255,3 +255,47 @@
     transform: scaleY(1);
   }
 }
+
+/* LiveKit's video tiles and control bar in Emmaus colours and type, instead of its
+   default blue and system font. Scoped to the room so nothing else changes. */
+.emmaus-room[data-lk-theme="default"] {
+  --lk-bg: var(--em-night);
+  --lk-bg2: color-mix(in oklab, var(--em-night) 88%, white);
+  --lk-bg3: color-mix(in oklab, var(--em-night) 78%, white);
+  --lk-bg4: var(--em-forest);
+  --lk-bg5: color-mix(in oklab, var(--em-forest) 82%, white);
+  --lk-border-color: rgb(255 255 255 / 0.12);
+  --lk-accent-bg: var(--em-lime);
+  --lk-accent-fg: var(--em-night);
+  --lk-accent2: color-mix(in oklab, var(--em-lime) 88%, white);
+  --lk-accent3: color-mix(in oklab, var(--em-lime) 78%, white);
+  --lk-accent4: color-mix(in oklab, var(--em-lime) 30%, var(--em-night));
+  --lk-control-active-bg: var(--em-forest);
+  --lk-control-active-hover-bg: color-mix(in oklab, var(--em-forest) 85%, white);
+  --lk-font-family: var(--em-font-ui);
+  --lk-border-radius: 10px;
+}
+
+.emmaus-room .lk-control-bar {
+  gap: 0.5rem;
+  background: var(--em-night);
+}
+
+.emmaus-room .lk-button,
+.emmaus-room .lk-disconnect-button,
+.emmaus-room .lk-chat-toggle {
+  min-height: 2.75rem;
+  font-weight: 600;
+}
+
+.emmaus-room .lk-button:focus-visible,
+.emmaus-room .lk-disconnect-button:focus-visible,
+.emmaus-room .lk-chat-toggle:focus-visible {
+  outline: 2px solid var(--em-lime);
+  outline-offset: 2px;
+}
+
+/* The screen-share button is lit in lime when on: dark text keeps it readable. */
+.emmaus-room .lk-button[data-lk-source="screen_share"][data-lk-enabled="true"] {
+  color: var(--em-night);
+}
