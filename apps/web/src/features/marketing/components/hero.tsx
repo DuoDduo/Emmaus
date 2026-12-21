@@ -2,6 +2,7 @@ import { ArrowRight, PlayCircle } from "lucide-react";
 import Link from "next/link";
 import { GUTTER } from "@/components/layout/gutter";
 import { Reveal } from "@/components/motion/reveal";
+import { Tilt } from "@/components/motion/tilt";
 import { Eyebrow } from "@/components/ui/eyebrow";
 import { cn } from "@/lib/cn";
 import { AppWindow } from "./app-window";
@@ -55,7 +56,9 @@ export function Hero() {
 
         <Reveal delay={240}>
           <div role="img" aria-label={WINDOW_LABEL}>
-            <AppWindow />
+            <Tilt maxDegrees={3} className="relative">
+              <AppWindow />
+            </Tilt>
           </div>
         </Reveal>
       </div>
