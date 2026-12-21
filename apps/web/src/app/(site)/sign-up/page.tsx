@@ -10,7 +10,7 @@ export default function Page() {
     <SplitPage
       eyebrow="New to Emmaus"
       title="Join Emmaus"
-      intro="Your name, your email and a password. Then you can join your church."
+      intro="One account for everyone: take part in your church, or register your church."
       photo="youthGroup"
       caption="Join your church's studies, prayer and services from your phone."
     >

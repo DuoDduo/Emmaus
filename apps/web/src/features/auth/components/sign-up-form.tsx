@@ -5,21 +5,47 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button, Card, Input } from "@/components/ui";
 import { safeNext } from "@/lib/church-path";
+import { cn } from "@/lib/cn";
 import { supabase } from "@/lib/supabase";
 import { CheckEmailCard } from "./check-email-card";
 import { MIN_PASSWORD, PasswordInput, passwordError } from "./password-input";
 
 type Status = "idle" | "sending" | "sent";
+type Path = "person" | "church";
+
+const PATHS: { value: Path; title: string; body: string }[] = [
+  {
+    value: "person",
+    title: "Join as an individual",
+    body: "Attend your church's Bible studies, prayer and services. Your church invites you, or you ask to join.",
+  },
+  {
+    value: "church",
+    title: "Register a church",
+    body: "For pastors and church leaders. Next you add your church's details, and Emmaus reviews it.",
+  },
+];
 
 /**
  * Joining Emmaus: a name, an email and a password. Supabase may first email a link
  * to confirm the address (a project setting); the database copies the name into the
  * new profile. Joining Emmaus does not join a church: that needs an invitation, a
  * request, or registering your own church.
+ *
+ * Everyone has the same kind of account. Choosing "Register a church" only decides
+ * where they go next: the church form at /register, where they become its owner.
+ * Someone arriving from an invitation link skips the choice and goes back to accept it.
  */
 export function SignUpForm() {
   const router = useRouter();
-  const next = safeNext(useSearchParams().get("next"));
+  const params = useSearchParams();
+  const requested = safeNext(params.get("next"));
+  const invited = requested.startsWith("/invite/");
+  const [path, setPath] = useState<Path>(
+    params.get("as") === "church" || requested.startsWith("/register") ? "church" : "person",
+  );
+  const church = !invited && path === "church";
+  const next = church ? (requested.startsWith("/register") ? requested : "/register") : requested;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -57,7 +83,12 @@ export function SignUpForm() {
   if (status === "sent") {
     return (
       <CheckEmailCard email={email}>
-        Open it to confirm your email. After that you can sign in with your email and password.
+        Open it to confirm your email.{" "}
+        {church
+          ? "The link brings you back here to add your church's details."
+          : invited
+            ? "The link brings you back to your invitation."
+            : "After that you can sign in with your email and password."}
       </CheckEmailCard>
     );
   }
@@ -65,6 +96,40 @@ export function SignUpForm() {
   return (
     <Card className="max-w-md">
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        {invited ? (
+          <p className="rounded-input bg-chip px-3 py-2 text-small">
+            You are joining from an invitation. Use the email address it was sent to, then you go
+            straight back to accept it.
+          </p>
+        ) : (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 text-small font-semibold">I want to</legend>
+            {PATHS.map((option) => (
+              <label
+                key={option.value}
+                className={cn(
+                  "flex cursor-pointer gap-3 rounded-input border p-3 transition-colors",
+                  path === option.value
+                    ? "border-action bg-chip"
+                    : "border-line hover:border-text-2",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="path"
+                  value={option.value}
+                  checked={path === option.value}
+                  onChange={() => setPath(option.value)}
+                  className="mt-1 accent-[var(--role-action)]"
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className="font-semibold">{option.title}</span>
+                  <span className="text-small text-text-2">{option.body}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        )}
         <Input
           label="Your name"
           autoComplete="name"
@@ -92,7 +157,11 @@ export function SignUpForm() {
           error={error}
         />
         <Button type="submit" disabled={status === "sending"}>
-          {status === "sending" ? "Please wait…" : "Join Emmaus"}
+          {status === "sending"
+            ? "Please wait…"
+            : church
+              ? "Create account and add your church"
+              : "Join Emmaus"}
         </Button>
         <p className="border-t border-line pt-4 text-small text-text-2">
           Already joined?{" "}
