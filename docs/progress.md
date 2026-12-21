@@ -183,3 +183,12 @@ Limits of this work:
   automatically. Closing a church keeps its data.
 - Not built: the quiz library and question formats beyond multiple choice, the HLS
   broadcast mode, an About page (it needs the owner's own story), custom domains.
+
+### Church applications and room reactions
+
+- New churches are applications that Emmaus staff approve or decline on `/platform`;
+  staff get an email for each, and the applicant is emailed the outcome. Members who run
+  no church no longer see "Register a church". Run migration `20261221001100`.
+- The live room has reactions (sent over LiveKit's data channel, not stored) and shows
+  a clear error with "Try again" when it cannot connect, instead of leaving silently.
+- Not verified in a real room yet: it needs working LiveKit keys.

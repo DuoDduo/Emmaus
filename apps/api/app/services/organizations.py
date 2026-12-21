@@ -7,6 +7,7 @@ from uuid import UUID
 from postgrest.exceptions import APIError
 from supabase import AsyncClient
 
+from app.core.config import Settings
 from app.core.constants import MAX_CHURCHES_PER_OWNER, UNIQUE_VIOLATION
 from app.core.errors import AppError, not_found
 from app.core.slugs import slug_problem
@@ -21,7 +22,7 @@ from app.schemas.organization import (
     PublicOrganization,
     SlugCheck,
 )
-from app.services import audit
+from app.services import audit, church_review
 
 COLUMNS = (
     "id, slug, name, tagline, description, welcome_message, logo_url, brand_color, "
@@ -63,15 +64,28 @@ async def _owned_count(db: AsyncClient, profile_id: UUID) -> int:
     return result.count or 0
 
 
-async def create(db: AsyncClient, user: AuthUser, data: OrgCreate) -> Organization:
-    """Registers a church on the free plan, with the caller as owner."""
+async def create(
+    db: AsyncClient, settings: Settings, user: AuthUser, data: OrgCreate
+) -> Organization:
+    """An application for a church on the free plan, with the caller as owner. It waits
+    for Emmaus staff to approve it; churches registered by staff open straight away."""
     problem = slug_problem(data.slug)
     if problem:
         raise AppError(422, problem)
     if await _owned_count(db, user.id) >= MAX_CHURCHES_PER_OWNER:
         raise AppError(409, f"You can own up to {MAX_CHURCHES_PER_OWNER} churches")
+    staff = await church_review.is_staff(db, user.id)
+    waiting = None if staff else await church_review.open_application(db, user.id)
+    if waiting:
+        raise AppError(
+            409, f"{waiting['name']} is still waiting for review. We will email you soon."
+        )
 
-    row = {**data.model_dump(mode="json"), "created_by": str(user.id)}
+    row = {
+        **data.model_dump(mode="json"),
+        "created_by": str(user.id),
+        "status": "active" if staff else "pending",
+    }
     try:
         org = (await db.table("organizations").insert(row).execute()).data[0]
     except APIError as exc:
@@ -92,10 +106,12 @@ async def create(db: AsyncClient, user: AuthUser, data: OrgCreate) -> Organizati
         db,
         org_id=org["id"],
         actor_id=user.id,
-        action="church.created",
+        action="church.created" if staff else "church.applied",
         target_type="organization",
         target_id=org["id"],
     )
+    if not staff:
+        await church_review.tell_staff(db, settings, org)
     return Organization.model_validate(org)
 
 
@@ -134,20 +150,32 @@ async def update(
 
 
 async def my_churches(db: AsyncClient, profile_id: UUID) -> list[MyChurch]:
-    """Active churches the person belongs to (or has asked to join), by name."""
+    """Active churches the person belongs to (or has asked to join), by name. Owners
+    also see their applications: waiting for review, or declined with the reason."""
     result = await (
         db.table("organization_members")
-        .select("role, status, organizations(id, slug, name, logo_url, brand_color, status)")
+        .select(
+            "role, status, "
+            "organizations(id, slug, name, logo_url, brand_color, status, review_note)"
+        )
         .eq("profile_id", str(profile_id))
         .execute()
     )
     churches = []
     for row in result.data:
         org = row.get("organizations") or {}
-        if org.get("status") != "active" or row["status"] == "suspended":
+        applying = org.get("status") in ("pending", "declined") and row["role"] == "owner"
+        if (org.get("status") != "active" and not applying) or row["status"] == "suspended":
             continue
         churches.append(
-            MyChurch.model_validate({**org, "role": row["role"], "status": row["status"]})
+            MyChurch.model_validate(
+                {
+                    **org,
+                    "role": row["role"],
+                    "status": row["status"],
+                    "church_status": org.get("status"),
+                }
+            )
         )
     return sorted(churches, key=lambda church: church.name.lower())
 

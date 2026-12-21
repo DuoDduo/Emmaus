@@ -192,3 +192,16 @@ Each is checked with Zod when it arrives; anything invalid is ignored.
 
 Outside a church: `GET, POST, DELETE /me/deletion-request` (your own account) and
 `DELETE /platform/users/:id` (staff, only after the person asked).
+
+### Church applications
+
+`POST /orgs` is now an application: it also needs `city` and `applicantRole`
+(`websiteUrl`, `applicationNote` optional). The church starts as `pending` and every
+church route answers 403 until staff approve it; churches registered by staff open at
+once. One application may wait at a time per person. `GET /me` lists the owner's
+pending or declined churches with `churchStatus` and `reviewNote`.
+
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| POST | `/platform/churches/:id/approve` | Staff | Opens the church; emails the owner |
+| POST | `/platform/churches/:id/decline` | Staff | `{ reason }`; emailed to the applicant |

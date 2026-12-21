@@ -9,7 +9,7 @@ import type {
   ProviderStatus,
 } from "@emmaus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, del, patch } from "@/lib/api-client";
+import { api, del, patch, post } from "@/lib/api-client";
 
 const key = (...parts: string[]) => ["platform", ...parts] as const;
 
@@ -59,6 +59,18 @@ export function useSetChurchStatus() {
   return useMutation({
     mutationFn: ({ id, status, reason }: { id: string; status: ChurchStatus; reason: string }) =>
       patch<PlatformChurch>(`/platform/churches/${id}`, { status, reason }),
+    onSuccess: refresh,
+  });
+}
+
+/** Approve or decline a church that applied. A decline needs a reason. */
+export function useReviewChurch() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: ({ id, approve, reason }: { id: string; approve: boolean; reason?: string }) =>
+      approve
+        ? post<PlatformChurch>(`/platform/churches/${id}/approve`)
+        : post<PlatformChurch>(`/platform/churches/${id}/decline`, { reason }),
     onSuccess: refresh,
   });
 }

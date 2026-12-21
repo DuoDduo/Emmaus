@@ -44,6 +44,7 @@ If your Supabase project already holds real members, back it up first
    | 12 | `20261221000800_bible_notes.sql` |
    | 13 | `20261221000900_events.sql` |
    | 14 | `20261221001000_account_lifecycle.sql` |
+   | 15 | `20261221001100_church_applications.sql` |
 
    Skip files you already ran before (the first three may be done). If one fails,
    stop and keep the error text: do not edit the file and run it again half-done.

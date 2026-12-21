@@ -76,7 +76,10 @@ async def count(db: AsyncClient, table: str, **filters: str) -> int:
 async def list_churches(db: AsyncClient, search: str = "") -> list[PlatformChurch]:
     result = await (
         db.table("organizations")
-        .select("id, slug, name, status, created_at")
+        .select(
+            "id, slug, name, status, created_at, created_by, city, country, website_url, "
+            "applicant_role, application_note, review_note"
+        )
         .order("created_at", desc=True)
         .limit(500)
         .execute()
@@ -89,21 +92,45 @@ async def list_churches(db: AsyncClient, search: str = "") -> list[PlatformChurc
     ]
     subs = await db.table("subscriptions").select("org_id, plan_id").execute()
     plans = {row["org_id"]: row["plan_id"] for row in subs.data}
+    applicant_ids = sorted({row["created_by"] for row in rows if row.get("created_by")})
+    applicants: dict[str, dict[str, Any]] = {}
+    if applicant_ids:
+        people = (
+            await db.table("profiles")
+            .select("id, display_name, email")
+            .in_("id", applicant_ids)
+            .execute()
+        )
+        applicants = {str(person["id"]): person for person in people.data}
     churches = []
     for row in rows:
         members = await count(db, "organization_members", org_id=row["id"], status="active")
+        applicant = applicants.get(str(row.get("created_by")), {})
         churches.append(
             PlatformChurch.model_validate(
-                {**row, "members": members, "plan_id": plans.get(row["id"])}
+                {
+                    **row,
+                    "members": members,
+                    "plan_id": plans.get(row["id"]),
+                    "applicant_name": applicant.get("display_name"),
+                    "applicant_email": applicant.get("email"),
+                }
             )
         )
-    return churches
+    # Applications waiting for review come first.
+    return sorted(churches, key=lambda church: church.status != "pending")
 
 
 async def set_church_status(
     db: AsyncClient, org_id: UUID, status: str, reason: str, actor_id: UUID
 ) -> PlatformChurch:
-    """Suspended or deactivated churches are refused by every church route."""
+    """Suspended or deactivated churches are refused by every church route. Applications
+    are approved or declined instead, so the applicant is told."""
+    current = await db.table("organizations").select("status").eq("id", str(org_id)).execute()
+    if not current.data:
+        raise not_found("Church")
+    if current.data[0]["status"] in ("pending", "declined"):
+        raise AppError(409, "Approve or decline this application instead")
     result = await (
         db.table("organizations").update({"status": status}).eq("id", str(org_id)).execute()
     )

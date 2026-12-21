@@ -11,7 +11,7 @@ from typing import Literal
 OrgRole = Literal["member", "leader", "pastor", "admin", "owner"]
 ORG_ROLE_RANK: dict[str, int] = {"member": 0, "leader": 1, "pastor": 2, "admin": 3, "owner": 4}
 
-OrgStatus = Literal["active", "suspended", "deactivated"]
+OrgStatus = Literal["active", "suspended", "deactivated", "pending", "declined"]
 MembershipStatus = Literal["active", "pending", "suspended"]
 GroupKind = Literal["ministry", "department", "small_group"]
 

@@ -207,3 +207,8 @@ one leader (`leader@emmaus.test`), one group and three upcoming sessions.
 | `sessions.capacity`, `recurrence_id` | Places, and weekly series | |
 | `session_registrations` | Who said they are coming | One per person per session |
 | `profiles.deletion_requested_at` | Account deletion requests | Staff delete from `/platform` |
+
+### Church applications (`20261221001100`)
+
+`org_status` gains `pending` and `declined`. `organizations` gains `city`,
+`applicant_role`, `application_note`, `review_note`, `reviewed_at` and `reviewed_by`.

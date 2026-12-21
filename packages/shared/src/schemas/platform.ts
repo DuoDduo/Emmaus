@@ -1,6 +1,6 @@
 /** Emmaus staff screens (GET/PATCH /platform/...). */
 
-export type ChurchStatus = "active" | "suspended" | "deactivated";
+export type ChurchStatus = "active" | "suspended" | "deactivated" | "pending" | "declined";
 
 export interface PlatformChurch {
   id: string;
@@ -10,6 +10,15 @@ export interface PlatformChurch {
   createdAt: string;
   members: number;
   planId: string | null;
+  /** Application details, filled in when the church applied. */
+  city: string | null;
+  country: string | null;
+  websiteUrl: string | null;
+  applicantRole: string | null;
+  applicationNote: string | null;
+  reviewNote: string | null;
+  applicantName: string | null;
+  applicantEmail: string | null;
 }
 
 export interface PlatformUser {

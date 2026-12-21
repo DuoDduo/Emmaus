@@ -58,12 +58,17 @@ class OrganizationView(Organization):
 
 
 class OrgCreate(ApiModel):
-    """Body of POST /orgs: registering a new church. The caller becomes its owner."""
+    """Body of POST /orgs: applying to bring a church to Emmaus. The caller becomes its
+    owner; the church opens once Emmaus staff approve it."""
 
     name: _text(120, 2)
     slug: Slug
     timezone: _text(64, 1) = "UTC"
     country: CountryCode | None = None
+    city: _text(120, 2)
+    applicant_role: _text(80, 2)
+    website_url: WebUrl | None = None
+    application_note: _text(1000) | None = None
 
 
 class OrgUpdate(ApiModel):
@@ -99,6 +104,8 @@ class MyChurch(ApiModel):
     brand_color: str | None
     role: OrgRole
     status: MembershipStatus
+    church_status: OrgStatus = "active"
+    review_note: str | None = None
 
 
 class OnboardingStep(ApiModel):

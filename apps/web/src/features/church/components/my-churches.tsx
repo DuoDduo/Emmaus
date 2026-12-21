@@ -30,32 +30,61 @@ export function MyChurches() {
     );
   }
 
+  // Only people who run a church are offered another; members just see theirs.
+  const runsAChurch = me.churches.some(
+    (church) => church.role === "owner" && church.churchStatus === "active",
+  );
+
   return (
     <div className="flex flex-col gap-4">
       <ul className="grid gap-3 sm:grid-cols-2">
         {me.churches.map((church) => (
           <li key={church.id}>
-            <Link href={churchHref(church.slug)} className={CHURCH_ROW}>
-              <ChurchMark
-                name={church.name}
-                logoUrl={church.logoUrl}
-                brandColor={church.brandColor}
-                size={48}
-              />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate font-display text-title">{church.name}</span>
-                <span className="text-small text-text-2">/c/{church.slug}</span>
-              </span>
-              <Badge tone={church.status === "pending" ? "warning" : "neutral"}>
-                {church.status === "pending" ? "Waiting" : ROLE_LABELS[church.role]}
-              </Badge>
-            </Link>
+            {church.churchStatus === "pending" || church.churchStatus === "declined" ? (
+              <div className={CHURCH_ROW}>
+                <ChurchMark
+                  name={church.name}
+                  logoUrl={church.logoUrl}
+                  brandColor={church.brandColor}
+                  size={48}
+                />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-display text-title">{church.name}</span>
+                  <span className="text-small text-text-2">
+                    {church.churchStatus === "pending"
+                      ? "We are reviewing your application"
+                      : `Not approved: ${church.reviewNote ?? "see your email"}`}
+                  </span>
+                </span>
+                <Badge tone="warning">
+                  {church.churchStatus === "pending" ? "In review" : "Declined"}
+                </Badge>
+              </div>
+            ) : (
+              <Link href={churchHref(church.slug)} className={CHURCH_ROW}>
+                <ChurchMark
+                  name={church.name}
+                  logoUrl={church.logoUrl}
+                  brandColor={church.brandColor}
+                  size={48}
+                />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-display text-title">{church.name}</span>
+                  <span className="text-small text-text-2">/c/{church.slug}</span>
+                </span>
+                <Badge tone={church.status === "pending" ? "warning" : "neutral"}>
+                  {church.status === "pending" ? "Waiting" : ROLE_LABELS[church.role]}
+                </Badge>
+              </Link>
+            )}
           </li>
         ))}
       </ul>
-      <Link href="/register" className={`${buttonStyles("secondary")} self-start`}>
-        Register another church
-      </Link>
+      {runsAChurch && (
+        <Link href="/register" className={`${buttonStyles("secondary")} self-start`}>
+          Bring another church
+        </Link>
+      )}
     </div>
   );
 }

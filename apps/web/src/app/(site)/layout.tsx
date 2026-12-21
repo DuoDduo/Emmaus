@@ -1,11 +1,9 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { EmmausLogo } from "@/components/brand/logo";
 import { AppHeader } from "@/components/layout/app-header";
 import { SiteFooter } from "@/components/layout/site-footer";
-import { buttonStyles } from "@/components/ui";
 import { AccountNav } from "@/features/auth/components/account-nav";
-import { cn } from "@/lib/cn";
+import { RegisterCta } from "@/features/church/components/register-cta";
 
 /** Without JavaScript, scroll-in animations never run: show everything instead. */
 const NO_SCRIPT_STYLE = "[data-reveal]{opacity:1!important;transform:none!important}";
@@ -26,14 +24,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
           { href: "/#how", label: "How it works", wideOnly: true },
         ]}
         account={<AccountNav compact />}
-        cta={
-          <Link
-            href="/register"
-            className={cn(buttonStyles("primary", "sm"), "hidden shrink-0 md:inline-flex")}
-          >
-            Register a church
-          </Link>
-        }
+        cta={<RegisterCta />}
       />
       {children}
       <SiteFooter />

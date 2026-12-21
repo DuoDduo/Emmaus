@@ -288,8 +288,16 @@ def test_admins_cannot_invite_admins(as_user) -> None:
 # --- Registering a church -------------------------------------------------------------
 
 
+APPLICATION = {
+    "name": "Calvary Chapel",
+    "slug": "calvary",
+    "city": "Lagos",
+    "applicantRole": "Senior pastor",
+}
+
+
 def test_registering_a_church_makes_you_its_owner(as_user, db) -> None:
-    response = as_user(OUTSIDER).post("/orgs", json={"name": "Calvary Chapel", "slug": "calvary"})
+    response = as_user(OUTSIDER).post("/orgs", json=APPLICATION)
     assert response.status_code == 201
     org_id = response.json()["id"]
     owner = [m for m in db.tables["organization_members"] if m["org_id"] == org_id]
@@ -302,5 +310,7 @@ def test_registering_a_church_makes_you_its_owner(as_user, db) -> None:
 
 
 def test_reserved_church_addresses_are_refused(as_user) -> None:
-    response = as_user(OUTSIDER).post("/orgs", json={"name": "Admin", "slug": "admin"})
+    response = as_user(OUTSIDER).post(
+        "/orgs", json={**APPLICATION, "name": "Admin", "slug": "admin"}
+    )
     assert response.status_code == 422

@@ -15,6 +15,7 @@ import {
   useDeleteUser,
   useSetUserSuspended,
 } from "../api";
+import { ApplicationsPanel } from "./applications-panel";
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "Never");
 
@@ -28,6 +29,7 @@ export function PlatformScreen() {
   return (
     <div className="flex flex-col gap-6">
       <HealthPanel />
+      <ApplicationsPanel />
       <ProvidersPanel />
       <ChurchesPanel />
       <UsersPanel />
@@ -107,7 +109,11 @@ function ChurchesPanel() {
               <strong>{church.name}</strong> /{church.slug} · {church.members} members ·{" "}
               {church.planId ?? "no plan"} · {church.status}
             </span>
-            {church.status === "active" ? (
+            {church.status === "pending" || church.status === "declined" ? (
+              <span className="text-small text-text-2">
+                {church.status === "pending" ? "See applications" : "Declined"}
+              </span>
+            ) : church.status === "active" ? (
               <Button
                 size="sm"
                 variant="ghost"

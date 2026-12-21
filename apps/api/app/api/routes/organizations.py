@@ -4,7 +4,15 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from app.api.deps import CurrentUser, Db, OrgAdmin, OrgMember, OrgOwner, get_current_user
+from app.api.deps import (
+    AppSettings,
+    CurrentUser,
+    Db,
+    OrgAdmin,
+    OrgMember,
+    OrgOwner,
+    get_current_user,
+)
 from app.schemas.audit import AuditEntry
 from app.schemas.lifecycle import ChurchClose, OwnershipTransfer
 from app.schemas.organization import (
@@ -35,9 +43,10 @@ async def check_slug(_user: CurrentUser, db: Db, slug: Annotated[str, Query(max_
 
 
 @router.post("", response_model=Organization, status_code=201)
-async def register_church(body: OrgCreate, user: CurrentUser, db: Db):
-    """Register a church. The caller becomes its owner, on the free plan."""
-    return await organizations.create(db, user, body)
+async def register_church(body: OrgCreate, user: CurrentUser, db: Db, settings: AppSettings):
+    """Apply to bring a church to Emmaus. The caller becomes its owner, on the free plan;
+    the church opens once Emmaus staff approve it (staff's own churches open at once)."""
+    return await organizations.create(db, settings, user, body)
 
 
 @router.get("/{org_slug}", response_model=OrganizationView)

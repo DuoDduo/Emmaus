@@ -117,6 +117,10 @@ async def get_org_context(
         raise AppError(403, "Your request to join is waiting for approval")
     if membership["status"] != "active":
         raise AppError(403, "Your membership of this church is suspended")
+    if org["status"] == "pending":
+        raise AppError(403, "This church is waiting for review by Emmaus")
+    if org["status"] == "declined":
+        raise AppError(403, "This church's application was not approved")
     if org["status"] != "active":
         raise AppError(403, "This church is not active right now")
     return OrgContext(org=org, user=user, role=membership["role"])

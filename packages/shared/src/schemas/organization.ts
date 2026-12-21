@@ -35,12 +35,17 @@ export const OrganizationViewSchema = OrganizationSchema.extend({ myRole: z.enum
 
 export type OrganizationView = z.infer<typeof OrganizationViewSchema>;
 
-/** Body of POST /orgs: registering a church. */
+/** Body of POST /orgs: applying to bring a church to Emmaus. Staff review it. */
 export interface CreateOrganizationInput {
   name: string;
   slug: string;
   timezone: string;
   country?: string;
+  city: string;
+  /** What the applicant does at the church, e.g. "Senior pastor". */
+  applicantRole: string;
+  websiteUrl?: string;
+  applicationNote?: string;
 }
 
 /** Body of PATCH /orgs/:slug (admins). Only the fields sent change. */
@@ -75,6 +80,9 @@ export const MyChurchSchema = z.object({
   brandColor: z.string().nullable(),
   role: z.enum(ORG_ROLES),
   status: z.enum(MEMBERSHIP_STATUSES),
+  /** The church's own status: owners also see their pending or declined applications. */
+  churchStatus: z.enum(ORG_STATUSES).default("active"),
+  reviewNote: z.string().nullable().optional(),
 });
 
 export type MyChurch = z.infer<typeof MyChurchSchema>;

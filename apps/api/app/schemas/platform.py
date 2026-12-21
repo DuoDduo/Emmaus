@@ -15,10 +15,22 @@ class PlatformChurch(ApiModel):
     id: UUID
     slug: str
     name: str
-    status: Literal["active", "suspended", "deactivated"]
+    status: Literal["active", "suspended", "deactivated", "pending", "declined"]
     created_at: datetime
     members: int
     plan_id: str | None = None
+    city: str | None = None
+    country: str | None = None
+    website_url: str | None = None
+    applicant_role: str | None = None
+    application_note: str | None = None
+    review_note: str | None = None
+    applicant_name: str | None = None
+    applicant_email: str | None = None
+
+
+class ChurchDecline(ApiModel):
+    reason: Reason
 
 
 class ChurchStatusUpdate(ApiModel):

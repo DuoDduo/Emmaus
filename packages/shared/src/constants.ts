@@ -15,7 +15,15 @@ export function hasRole(role: OrgRole, minimum: OrgRole): boolean {
 export const MEMBERSHIP_STATUSES = ["active", "pending", "suspended"] as const;
 export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
 
-export const ORG_STATUSES = ["active", "suspended", "deactivated"] as const;
+export const ORG_STATUSES = [
+  "active",
+  "suspended",
+  "deactivated",
+  /** Applied, waiting for Emmaus staff to review. */
+  "pending",
+  /** Application turned down; the reason is in reviewNote. */
+  "declined",
+] as const;
 export type OrgStatus = (typeof ORG_STATUSES)[number];
 
 /** A church address: /c/{slug}. Must match the database check. */

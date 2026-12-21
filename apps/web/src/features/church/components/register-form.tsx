@@ -3,7 +3,7 @@
 import { SLUG_PATTERN } from "@emmaus/shared";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Button, Card, Input } from "@/components/ui";
+import { Button, Card, CardEyebrow, Input, Textarea } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
 import { churchHref } from "@/lib/church-path";
 import { useRegisterChurch, useSlugCheck } from "../api";
@@ -25,6 +25,11 @@ export function RegisterForm() {
   const [slug, setSlug] = useState("");
   // The address follows the name until the person edits it themselves.
   const [slugEdited, setSlugEdited] = useState(false);
+  const [city, setCity] = useState("");
+  const [role, setRole] = useState("");
+  const [website, setWebsite] = useState("");
+  const [note, setNote] = useState("");
+  const [sent, setSent] = useState<string | null>(null);
 
   const address = slugEdited ? slug : slugFromName(name);
   const wellFormed = SLUG_PATTERN.test(address);
@@ -39,9 +44,39 @@ export function RegisterForm() {
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!available) return;
+    const site = website.trim();
     register.mutate(
-      { name: name.trim(), slug: address, timezone: browserTimezone() },
-      { onSuccess: (church) => router.push(churchHref(church.slug, "admin")) },
+      {
+        name: name.trim(),
+        slug: address,
+        timezone: browserTimezone(),
+        city: city.trim(),
+        applicantRole: role.trim(),
+        websiteUrl: site ? (site.startsWith("https://") ? site : `https://${site}`) : undefined,
+        applicationNote: note.trim() || undefined,
+      },
+      {
+        onSuccess: (church) => {
+          // Staff's own churches open at once; everyone else waits for review.
+          if (church.status === "active") router.push(churchHref(church.slug, "admin"));
+          else setSent(church.name);
+        },
+      },
+    );
+  }
+
+  if (sent) {
+    return (
+      <Card className="flex max-w-lg flex-col gap-3">
+        <CardEyebrow>Application sent</CardEyebrow>
+        <p className="text-body">
+          Thank you. We will look at {sent} and email you, usually within two working days.
+        </p>
+        <p className="text-small text-text-2">
+          You can see where it stands under Your churches. Once it is approved, you can set it up
+          and invite your leaders.
+        </p>
+      </Card>
     );
   }
 
@@ -80,12 +115,52 @@ export function RegisterForm() {
             {addressHint}
           </p>
         </div>
+        <Input
+          label="Town or city"
+          required
+          minLength={2}
+          maxLength={120}
+          value={city}
+          onChange={(event) => setCity(event.target.value)}
+        />
+        <Input
+          label="Your role at the church"
+          required
+          minLength={2}
+          maxLength={80}
+          placeholder="Senior pastor"
+          value={role}
+          onChange={(event) => setRole(event.target.value)}
+        />
+        <Input
+          label="Church website (optional)"
+          maxLength={480}
+          placeholder="https://"
+          value={website}
+          onChange={(event) => setWebsite(event.target.value)}
+        />
+        <Textarea
+          label="Anything we should know? (optional)"
+          maxLength={1000}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+        />
         {register.isError && <ErrorText>{register.error.message}</ErrorText>}
-        <Button type="submit" disabled={!available || !name.trim() || register.isPending}>
-          {register.isPending ? "Registering…" : "Register church"}
+        <Button
+          type="submit"
+          disabled={
+            !available ||
+            !name.trim() ||
+            city.trim().length < 2 ||
+            role.trim().length < 2 ||
+            register.isPending
+          }
+        >
+          {register.isPending ? "Sending…" : "Send application"}
         </Button>
         <p className="text-small text-text-2">
-          You will be its owner. It starts on the free plan, for up to 50 members.
+          Emmaus checks each church before it opens. You will be its owner, on the free plan for up
+          to 50 members.
         </p>
       </form>
     </Card>
