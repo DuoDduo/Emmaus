@@ -32,7 +32,7 @@ export const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 export const SESSION_KINDS = ["study", "voice", "livestream"] as const;
 export type SessionKind = (typeof SESSION_KINDS)[number];
 
-/** Who may use their microphone in a session. Hosts (pastors, admins, owners and the
+/** Who may use their microphone in a session. Hosts (every leader of the church and the
  * session's host) always may. */
 export const MIC_POLICIES = ["open", "muted_on_join", "hosts_only"] as const;
 export type MicPolicy = (typeof MIC_POLICIES)[number];

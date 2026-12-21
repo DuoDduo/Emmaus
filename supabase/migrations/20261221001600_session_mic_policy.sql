@@ -5,7 +5,7 @@
 --                         hosts_only     everyone joins muted and stays muted until a
 --                                        host lets them speak
 --
--- Pastors, admins, owners and the session's own host are never held back. The API
+-- Leaders (and above) and the session's own host are never held back. The API
 -- enforces hosts_only through LiveKit permissions. Safe to run twice.
 
 alter table sessions

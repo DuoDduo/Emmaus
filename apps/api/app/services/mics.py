@@ -7,9 +7,10 @@ planned and changeable live by a leader):
 - muted_on_join: everyone joins muted and can unmute themselves.
 - hosts_only: everyone joins muted and cannot unmute until a host lets them speak.
 
-Hosts are never held back: pastors, admins and owners of the church, and the leader who
-planned the session. "Cannot unmute" is enforced by LiveKit itself: the person's token
-(and, when it changes live, their room permissions) leaves out the microphone.
+Hosts are never held back: every leader of the church (leaders, pastors, admins and
+owners) and the person who planned the session. "Cannot unmute" is enforced by LiveKit
+itself: the person's token (and, when it changes live, their room permissions) leaves out
+the microphone.
 """
 
 import json
@@ -35,11 +36,10 @@ _PERMISSION_SOURCES = {
 
 
 def is_host(role: OrgRole, kind: SessionKind, host_id: Any, profile_id: Any) -> bool:
-    """Pastors and above, and the session's own host, always keep their microphone. In a
-    livestream only leaders can broadcast at all, so they count as hosts there."""
-    if has_role(role, "pastor") or str(host_id) == str(profile_id):
-        return True
-    return kind == "livestream" and has_role(role, "leader")
+    """Every leader of the church (leader and above) and the session's own host always
+    keep their microphone. `kind` is kept for callers; it does not change the answer."""
+    del kind
+    return has_role(role, "leader") or str(host_id) == str(profile_id)
 
 
 def token_sources(policy: MicPolicy, host: bool) -> list[str] | None:

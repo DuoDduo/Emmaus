@@ -5,7 +5,15 @@ import base64
 import json
 from types import SimpleNamespace
 
-from tests.test_tenancy import ADMIN, MEMBER, OWNER, PASTOR, SESSION_GRACE
+from tests.test_tenancy import (
+    ADMIN,
+    GRACE,
+    MEMBER,
+    OWNER,
+    PASTOR,
+    SESSION_GRACE,
+)
+from tests.test_tenancy import person as tenant_person
 
 BASE = "/orgs/grace/sessions"
 ROOM = f"{BASE}/{SESSION_GRACE}/room"
@@ -65,9 +73,13 @@ def test_hosts_only_takes_the_microphone_out_of_members_tokens(as_user, db) -> N
     assert "microphone" not in claims(joined["token"])["video"]["canPublishSources"]
 
 
-def test_pastors_admins_and_the_host_keep_their_microphone(as_user, db) -> None:
+def test_every_leader_and_the_host_keep_their_microphone(as_user, db) -> None:
     grace(db)["mic_policy"] = "hosts_only"
-    for user in (PASTOR, ADMIN, OWNER):  # OWNER is also this session's host
+    leader = tenant_person(8, "Gina")
+    db.tables["organization_members"].append(
+        {"org_id": GRACE, "profile_id": str(leader.id), "role": "leader", "status": "active"}
+    )
+    for user in (leader, PASTOR, ADMIN, OWNER):  # OWNER is also this session's host
         joined = join_as(as_user, db, user)
         assert joined["startMuted"] is False
         assert claims(joined["token"])["video"].get("canPublishSources") is None

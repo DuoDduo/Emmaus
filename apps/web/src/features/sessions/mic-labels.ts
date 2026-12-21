@@ -14,6 +14,6 @@ export const MIC_LABELS: Record<MicPolicy, { label: string; help: string }> = {
     label: "Only hosts can talk",
     help:
       "People join muted and stay muted until a host lets them speak. " +
-      "Pastors, admins and the session's host can always talk.",
+      "Leaders, pastors and admins can always talk.",
   },
 };

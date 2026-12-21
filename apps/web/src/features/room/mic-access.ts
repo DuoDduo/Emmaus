@@ -17,9 +17,9 @@ export function canUseMic(permissions: Permissions | undefined): boolean {
   return sources.length === 0 || sources.includes(MICROPHONE);
 }
 
-const HOST_ROLES = new Set(["pastor", "admin", "owner"]);
+const HOST_ROLES = new Set(["leader", "pastor", "admin", "owner"]);
 
-/** Hosts always keep their microphone: pastors, admins and owners (their role is in the
+/** Hosts always keep their microphone: every leader, pastor, admin and owner (their role is in the
  * LiveKit metadata the API puts in the token) and the session's own host. Matches
  * services/mics.py on the server. */
 export function isHost(session: Session, identity: string, metadata: string | undefined): boolean {

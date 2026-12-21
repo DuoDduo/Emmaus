@@ -230,8 +230,8 @@ is added by `supabase/migrations/20261221001500_session_share_links.sql`.
 Each session has `micPolicy`, chosen when it is planned (`POST /sessions`) and changeable
 with `PATCH /sessions/:id` or live from the room: `open` (everyone can talk),
 `muted_on_join` (people join muted and can unmute) or `hosts_only` (people join muted and
-stay muted until a host lets them speak). Hosts are pastors, admins, owners and the
-session's host; they are never held back. `POST /sessions/:id/join` answers `startMuted`,
+stay muted until a host lets them speak). Hosts are every leader of the church (leader,
+pastor, admin, owner) and the session's host; they are never held back. `POST /sessions/:id/join` answers `startMuted`,
 and under `hosts_only` a guest's LiveKit token leaves out the microphone, so LiveKit
 itself stops them unmuting.
 
