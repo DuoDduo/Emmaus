@@ -3,7 +3,7 @@
 import { MAX_UPLOAD_BYTES, UPLOAD_TYPES } from "@emmaus/shared";
 import { useState, type FormEvent } from "react";
 import { Button, Card, CardEyebrow, EmptyState, Input, Select } from "@/components/ui";
-import { ErrorText } from "@/components/ui/spinner-text";
+import { ErrorText, LoadingRows } from "@/components/ui/spinner-text";
 import { useChurch } from "@/features/church/church-context";
 import {
   useCreateSeries,
@@ -76,7 +76,11 @@ function UploadCard() {
             required
             accept={UPLOAD_TYPES.join(",")}
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-            className="text-body font-normal"
+            className={
+              "rounded-input border border-dashed border-line bg-bg p-3 text-small " +
+              "font-normal file:mr-3 file:rounded-pill file:border-0 file:bg-chip " +
+              "file:px-4 file:py-2 file:font-semibold file:text-text"
+            }
           />
         </label>
         <Input
@@ -199,7 +203,7 @@ export function LibraryScreen() {
             </Select>
           </div>
         )}
-        {items.isPending && <p className="text-body text-text-2">Loading the library…</p>}
+        {items.isPending && <LoadingRows label="Loading the library…" />}
         {items.isError && <ErrorText>{items.error.message}</ErrorText>}
         {items.data?.length === 0 && (
           <EmptyState

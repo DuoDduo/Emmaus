@@ -4,6 +4,7 @@ import type { Session } from "@emmaus/shared";
 import Link from "next/link";
 import { Badge, buttonStyles, Card, CardEyebrow, CardTitle } from "@/components/ui";
 import { useChurch } from "@/features/church/church-context";
+import { cn } from "@/lib/cn";
 import { formatSessionTime } from "@/lib/format";
 import { KIND_LABELS } from "../kind-labels";
 import { RegisterButton } from "./registration-panel";
@@ -23,18 +24,41 @@ export function SessionCard({ session }: { session: Session }) {
   const isLeader = can("leader");
   const joinable = isLeader || canJoinNow(session);
 
+  const live = session.status === "live";
+  const start = new Date(session.startsAt);
+
   return (
-    <Card className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <CardEyebrow>{KIND_LABELS[session.kind]}</CardEyebrow>
-          {session.status === "live" && <Badge tone="live">Live</Badge>}
+    <Card
+      className={cn(
+        "flex h-full flex-col gap-4 sm:flex-row sm:items-center sm:justify-between",
+        live && "border-action",
+      )}
+    >
+      <div className="flex min-w-0 items-start gap-4">
+        {/* A calendar leaf for scanning the list; the full time is in the text. */}
+        <div
+          aria-hidden
+          className={cn(
+            "flex w-14 shrink-0 flex-col items-center rounded-input border py-1.5",
+            live ? "border-action bg-action text-on-action" : "border-line bg-bg",
+          )}
+        >
+          <span className="text-label font-semibold uppercase">
+            {start.toLocaleDateString(undefined, { month: "short" })}
+          </span>
+          <span className="font-display text-h2 leading-none">{start.getDate()}</span>
         </div>
-        <CardTitle className="font-display">{session.title}</CardTitle>
-        <p className="text-small text-text-2">
-          {formatSessionTime(session.startsAt)}
-          {session.passage && ` · ${session.passage}`}
-        </p>
+        <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <CardEyebrow>{KIND_LABELS[session.kind]}</CardEyebrow>
+            {live && <Badge tone="live">Live</Badge>}
+          </div>
+          <CardTitle className="font-display">{session.title}</CardTitle>
+          <p className="text-small text-text-2">
+            {formatSessionTime(session.startsAt)}
+            {session.passage && ` · ${session.passage}`}
+          </p>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

@@ -2,7 +2,7 @@
 
 import type { Chapter, Recording } from "@emmaus/shared";
 import { useState, type FormEvent } from "react";
-import { Button, Checkbox, Input, Select, Textarea } from "@/components/ui";
+import { Button, Checkbox, ConfirmButton, Input, Select, Textarea } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
 import {
   useAddChapter,
@@ -150,14 +150,14 @@ export function RecordingEditor({
               <span className="text-small">
                 {clockLabel(chapter.startSeconds)} · {chapter.title}
               </span>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => deleteChapter.mutate(chapter.id)}
+              <ConfirmButton
+                question="Remove this chapter?"
+                confirmLabel="Remove"
+                onConfirm={() => deleteChapter.mutate(chapter.id)}
                 disabled={deleteChapter.isPending}
               >
                 Remove
-              </Button>
+              </ConfirmButton>
             </li>
           ))}
         </ul>

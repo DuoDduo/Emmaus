@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyState } from "@/components/ui";
+import { EmptyState, LoadingRows } from "@/components/ui";
 import { useRecordings } from "../api";
 import { RecordingCard } from "./recording-card";
 
@@ -8,7 +8,7 @@ import { RecordingCard } from "./recording-card";
 export function RecordingList({ limit }: { limit?: number }) {
   const { data: recordings, isPending, isError, error } = useRecordings();
 
-  if (isPending) return <p className="text-body text-text-2">Loading recordings…</p>;
+  if (isPending) return <LoadingRows rows={limit ?? 3} label="Loading recordings…" />;
   if (isError) {
     return (
       <p role="alert" className="text-body text-error">

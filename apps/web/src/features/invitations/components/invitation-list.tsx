@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Card } from "@/components/ui";
+import { Badge, Card, ConfirmButton } from "@/components/ui";
 import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
 import { ROLE_LABELS } from "@/features/auth/role-labels";
 import { formatDate } from "@/lib/format";
@@ -30,14 +30,14 @@ export function InvitationList() {
           </div>
           <div className="flex items-center gap-2">
             {invitation.state === "expired" && <Badge tone="warning">Expired</Badge>}
-            <Button
-              size="sm"
-              variant="ghost"
+            <ConfirmButton
+              question={`Revoke the invitation to ${invitation.email}?`}
+              confirmLabel="Revoke"
               disabled={revoke.isPending}
-              onClick={() => revoke.mutate(invitation.id)}
+              onConfirm={() => revoke.mutate(invitation.id)}
             >
               Revoke
-            </Button>
+            </ConfirmButton>
           </div>
         </Card>
       ))}

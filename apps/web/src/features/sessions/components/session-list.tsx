@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { buttonStyles, EmptyState } from "@/components/ui";
-import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
+import { ErrorText, LoadingRows } from "@/components/ui/spinner-text";
 import { useChurch } from "@/features/church/church-context";
 import { useSessions } from "../api";
 import { SessionCard } from "./session-card";
@@ -19,7 +19,7 @@ export function SessionList({ limit }: { limit?: number }) {
     </Link>
   );
 
-  if (isPending) return <LoadingText>Loading the schedule…</LoadingText>;
+  if (isPending) return <LoadingRows rows={limit ?? 3} label="Loading the schedule…" />;
   if (isError) return <ErrorText>{error.message}</ErrorText>;
   if (sessions.length === 0) {
     return (
