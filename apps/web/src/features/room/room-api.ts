@@ -140,6 +140,15 @@ export function useAllowSpeaking(sessionId: string) {
   });
 }
 
+/** Leaders: let one member or guest share their screen, or stop them. */
+export function useAllowScreen(sessionId: string) {
+  const { path } = useRoomPath(sessionId);
+  return useMutation({
+    mutationFn: ({ profileId, allowed }: { profileId: string; allowed: boolean }) =>
+      post<void>(path(`/participants/${profileId}/screen`), { allowed }),
+  });
+}
+
 /** Leaders: end the session for everyone. */
 export function useEndRoom(sessionId: string) {
   const { path } = useRoomPath(sessionId);

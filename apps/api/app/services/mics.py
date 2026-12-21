@@ -11,6 +11,10 @@ Hosts are never held back: every leader of the church (leaders, pastors, admins 
 owners) and the person who planned the session. "Cannot unmute" is enforced by LiveKit
 itself: the person's token (and, when it changes live, their room permissions) leaves out
 the microphone.
+
+Screen sharing works the same way, without a setting: hosts can always share their
+screen, and everyone else (members and guests) can only once a host lets them. Their
+token leaves out screen sharing; `allow_screen` adds it for one person until they leave.
 """
 
 import json
@@ -26,7 +30,8 @@ from app.core.permissions import has_role
 
 AUDIO = 0  # TrackType.AUDIO
 # Token grants use these names; room permissions use the TrackSource enum.
-SOURCES_WITHOUT_MIC = ["camera", "screen_share", "screen_share_audio"]
+SCREEN = ["screen_share", "screen_share_audio"]
+_SCREEN_SOURCES = (api.TrackSource.SCREEN_SHARE, api.TrackSource.SCREEN_SHARE_AUDIO)
 _PERMISSION_SOURCES = {
     "camera": api.TrackSource.CAMERA,
     "microphone": api.TrackSource.MICROPHONE,
@@ -43,10 +48,13 @@ def is_host(role: OrgRole, kind: SessionKind, host_id: Any, profile_id: Any) -> 
 
 
 def token_sources(policy: MicPolicy, host: bool) -> list[str] | None:
-    """What a joining person may publish. None means no limit beyond the usual rules."""
-    if policy == "hosts_only" and not host:
-        return SOURCES_WITHOUT_MIC
-    return None
+    """What a joining person may publish. None means no limit beyond the usual rules.
+    Only hosts may share their screen when they join; others need a host's say-so."""
+    if host:
+        return None
+    if policy == "hosts_only":
+        return ["camera"]
+    return ["camera", "microphone"]
 
 
 def starts_muted(policy: MicPolicy, host: bool) -> bool:
@@ -54,14 +62,22 @@ def starts_muted(policy: MicPolicy, host: bool) -> bool:
     return policy != "open" and not host
 
 
-def _permission(mic: bool) -> Any:
-    names = [*SOURCES_WITHOUT_MIC, "microphone"] if mic else SOURCES_WITHOUT_MIC
+def _permission(mic: bool, screen: bool) -> Any:
+    names = ["camera", *(["microphone"] if mic else []), *(SCREEN if screen else [])]
     return api.ParticipantPermission(
         can_subscribe=True,
         can_publish=True,
         can_publish_data=True,
         can_publish_sources=[_PERMISSION_SOURCES[name] for name in names],
     )
+
+
+def _allowed(participant: Any, source: str) -> bool:
+    """Whether the person may publish this source now. An empty list means anything, as
+    LiveKit reads it."""
+    permission = getattr(participant, "permission", None)
+    sources = list(getattr(permission, "can_publish_sources", None) or [])
+    return not sources or _PERMISSION_SOURCES[source] in sources
 
 
 def _role_of(participant: Any) -> OrgRole:
@@ -137,28 +153,64 @@ async def set_policy(
     for participant in _guests(session, await _participants(livekit, room)):
         if not allow:
             await _mute_tracks(livekit, room, participant.identity, participant)
+        screen = _allowed(participant, "screen_share")
         await livekit.room.update_participant(
             api.UpdateParticipantRequest(
-                room=room, identity=participant.identity, permission=_permission(allow)
+                room=room, identity=participant.identity, permission=_permission(allow, screen)
             )
         )
 
 
+async def _get(livekit: Any, room: str, identity: str) -> Any:
+    try:
+        return await livekit.room.get_participant(
+            api.RoomParticipantIdentity(room=room, identity=identity)
+        )
+    except api.TwirpError as exc:
+        raise AppError(404, "That person is not in the room") from exc
+
+
 async def allow_speaking(
-    livekit: Any, session: dict[str, Any], profile_id: UUID, allowed: bool
+    livekit: Any, session: dict[str, Any], profile_id: UUID | str, allowed: bool
 ) -> None:
     """Lets one guest use their microphone (for example after raising a hand), or takes
     it away again and mutes them. Lasts until they leave the room."""
     room = session["room_name"]
     identity = str(profile_id)
-    try:
-        participant = await livekit.room.get_participant(
-            api.RoomParticipantIdentity(room=room, identity=identity)
-        )
-    except api.TwirpError as exc:
-        raise AppError(404, "That person is not in the room") from exc
+    participant = await _get(livekit, room, identity)
     if not allowed:
         await _mute_tracks(livekit, room, identity, participant)
+    screen = _allowed(participant, "screen_share")
     await livekit.room.update_participant(
-        api.UpdateParticipantRequest(room=room, identity=identity, permission=_permission(allowed))
+        api.UpdateParticipantRequest(
+            room=room, identity=identity, permission=_permission(allowed, screen)
+        )
+    )
+
+
+async def allow_screen(
+    livekit: Any, session: dict[str, Any], identity: str, allowed: bool
+) -> None:
+    """Lets one member or guest share their screen, or stops them (their screen leaves
+    everyone's view at once). Lasts until they leave the room. Their microphone stays as
+    it was."""
+    if session["kind"] == "livestream":
+        raise AppError(409, "In a livestream only leaders can share their screen")
+    room = session["room_name"]
+    participant = await _get(livekit, room, identity)
+    if is_host(_role_of(participant), session["kind"], session["host_id"], identity):
+        raise AppError(409, "Hosts can always share their screen")
+    if not allowed:
+        for track in participant.tracks:
+            if getattr(track, "source", None) in _SCREEN_SOURCES and not track.muted:
+                await livekit.room.mute_published_track(
+                    api.MuteRoomTrackRequest(
+                        room=room, identity=identity, track_sid=track.sid, muted=True
+                    )
+                )
+    mic = _allowed(participant, "microphone")
+    await livekit.room.update_participant(
+        api.UpdateParticipantRequest(
+            room=room, identity=identity, permission=_permission(mic, allowed)
+        )
     )

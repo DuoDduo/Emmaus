@@ -30,6 +30,13 @@ class SpeakUpdate(ApiModel):
     allowed: bool
 
 
+class ScreenUpdate(ApiModel):
+    """POST /room/participants/{id}/screen (leaders): let one person share their screen,
+    or stop them."""
+
+    allowed: bool
+
+
 class WaitingPerson(ApiModel):
     # A member's profile id, or "guest_<id>" for a guest (see app/core/identity.py).
     profile_id: str

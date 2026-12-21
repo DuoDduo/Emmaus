@@ -167,6 +167,51 @@ async def get_recording(
 # --- Live recording ------------------------------------------------------------------------
 
 
+# Recordings are kept small so a church's storage lasts (the Free plan has 5 GB):
+# - voice sessions record sound only, AAC at 64 kbps (about 30 MB an hour);
+# - Bible studies and livestreams stay 720p, so shared screens and scripture stay
+#   readable, at 15 frames a second and 1.1 Mbps (about 0.55 GB an hour, against about
+#   1.4 GB at LiveKit's default 720p, 30 frames a second, 3 Mbps).
+AUDIO_KBPS = 64
+VIDEO_KBPS = 1100
+VIDEO_FPS = 15
+
+
+def recording_content_type(session: dict[str, Any]) -> str:
+    return "audio/mp4" if session["kind"] == "voice" else "video/mp4"
+
+
+def egress_request(
+    session: dict[str, Any], storage_key: str, upload: Any
+) -> api.RoomCompositeEgressRequest:
+    """What LiveKit records for this session, and how small (see the sizes above)."""
+    output = api.EncodedFileOutput(
+        file_type=api.EncodedFileType.MP4, filepath=storage_key, s3=upload
+    )
+    if session["kind"] == "voice":
+        return api.RoomCompositeEgressRequest(
+            room_name=session["room_name"],
+            audio_only=True,
+            file_outputs=[output],
+            advanced=api.EncodingOptions(audio_codec=api.AudioCodec.AAC, audio_bitrate=AUDIO_KBPS),
+        )
+    return api.RoomCompositeEgressRequest(
+        room_name=session["room_name"],
+        layout="speaker",
+        file_outputs=[output],
+        advanced=api.EncodingOptions(
+            width=1280,
+            height=720,
+            framerate=VIDEO_FPS,
+            video_codec=api.VideoCodec.H264_MAIN,
+            video_bitrate=VIDEO_KBPS,
+            key_frame_interval=4,
+            audio_codec=api.AudioCodec.AAC,
+            audio_bitrate=AUDIO_KBPS,
+        ),
+    )
+
+
 async def start_recording(
     db: AsyncClient,
     livekit: api.LiveKitAPI,
@@ -185,13 +230,7 @@ async def start_recording(
 
     # Keys are grouped by church, so a church's files can be listed or removed together.
     storage_key = f"recordings/{org_id}/{session_id}/{int(time.time() * 1000)}.mp4"
-    request = api.RoomCompositeEgressRequest(
-        room_name=session["room_name"],
-        layout="speaker",
-        file_outputs=[
-            api.EncodedFileOutput(filepath=storage_key, s3=recording_upload_target(settings))
-        ],
-    )
+    request = egress_request(session, storage_key, recording_upload_target(settings))
     egress = await livekit.egress.start_room_composite_egress(request)
 
     row = {
@@ -200,7 +239,7 @@ async def start_recording(
         "egress_id": egress.egress_id,
         "storage_key": storage_key,
         "started_by": str(started_by),
-        "content_type": "video/mp4",
+        "content_type": recording_content_type(session),
     }
     try:
         result = await db.table("recordings").insert(row).execute()

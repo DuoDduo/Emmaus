@@ -8,7 +8,7 @@ import { Button, CardEyebrow } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
 import { MIC_LABELS } from "@/features/sessions/mic-labels";
 import { cn } from "@/lib/cn";
-import { canUseMic } from "../mic-access";
+import { canShareScreen, canUseMic } from "../mic-access";
 import { useMuteAll, useSetMicPolicy } from "../room-api";
 import { useRoomMessages } from "../use-room-messages";
 
@@ -95,6 +95,19 @@ export function MicNotice({ session }: { session: Session }) {
   return (
     <p role="status" className="rounded-input bg-chip px-3 py-2 text-small">
       Only hosts can talk right now. Raise your hand, and a host can let you speak.
+    </p>
+  );
+}
+
+/** What a member or guest sees once a host has let them share their screen. Screen
+ * sharing works from a computer; phone browsers cannot share a screen. */
+export function ScreenNotice({ kind }: { kind: string }) {
+  const permissions = useLocalParticipantPermissions();
+  if (kind !== "study" || !canShareScreen(permissions)) return null;
+  return (
+    <p role="status" className="rounded-input bg-chip px-3 py-2 text-small">
+      A host has let you share your screen. Use the share button at the bottom of the room, from a
+      computer.
     </p>
   );
 }

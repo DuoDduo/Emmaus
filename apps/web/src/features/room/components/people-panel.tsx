@@ -5,8 +5,9 @@ import { useLocalParticipant, useParticipants } from "@livekit/components-react"
 import { Button, Card, CardEyebrow } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
 import { useSession } from "@/features/sessions/api";
-import { canUseMic, isHost } from "../mic-access";
+import { canShareScreen, canUseMic, isHost } from "../mic-access";
 import {
+  useAllowScreen,
   useAllowSpeaking,
   useDecide,
   useHands,
@@ -17,12 +18,12 @@ import {
 } from "../room-api";
 import { useIsLeader } from "../use-is-leader";
 import { useRoomMessages } from "../use-room-messages";
-import { MicControls, MicNotice } from "./mic-controls";
+import { MicControls, MicNotice, ScreenNotice } from "./mic-controls";
 
 /**
  * Who is here: microphone controls (leaders), the waiting room (leaders), the
- * raised-hand queue, and everyone in the room, with mute, "let speak" and remove for
- * leaders. Identities are profile ids, or "guest_<id>" for guests (who show as "Name
+ * raised-hand queue, and everyone in the room, with mute, "let speak", "let share
+ * screen" and remove for leaders. Identities are profile ids, or "guest_<id>" for guests (who show as "Name
  * (guest)").
  */
 export function PeoplePanel({ sessionId }: { sessionId: string }) {
@@ -38,16 +39,25 @@ export function PeoplePanel({ sessionId }: { sessionId: string }) {
   const confirm = useConfirm();
   const act = useParticipantAction(sessionId);
   const speak = useAllowSpeaking(sessionId);
+  const screen = useAllowScreen(sessionId);
   const session = useSession(sessionId).data;
   const hostsOnly = session?.micPolicy === "hosts_only";
+  // Screen sharing is for video Bible studies; in a livestream only leaders publish.
+  const screens = session?.kind === "study";
 
   const myHandUp = hands.data?.some((hand) => hand.profileId === localParticipant.identity);
-  const error = decide.error ?? setHand.error ?? act.error ?? lowerHand.error ?? speak.error;
+  const error =
+    decide.error ?? setHand.error ?? act.error ?? lowerHand.error ?? speak.error ?? screen.error;
 
   /** Whether this person in the room may use their mic now (for "Let speak" / "Stop"). */
   function micAllowed(identity: string): boolean {
     const person = participants.find((p) => p.identity === identity);
     return canUseMic(person?.permissions);
+  }
+
+  function screenAllowed(identity: string): boolean {
+    const person = participants.find((p) => p.identity === identity);
+    return canShareScreen(person?.permissions);
   }
 
   function guest(identity: string): boolean {
@@ -80,6 +90,7 @@ export function PeoplePanel({ sessionId }: { sessionId: string }) {
   return (
     <Card className="flex flex-col gap-4">
       {session && (isLeader ? <MicControls session={session} /> : <MicNotice session={session} />)}
+      {session && !isLeader && <ScreenNotice kind={session.kind} />}
 
       {isLeader && (waiting.data?.length ?? 0) > 0 && (
         <section className="flex flex-col gap-2">
@@ -147,6 +158,20 @@ export function PeoplePanel({ sessionId }: { sessionId: string }) {
                       Let speak
                     </Button>
                   )}
+                  {screens && guest(hand.profileId) && !screenAllowed(hand.profileId) && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        screen.mutate(
+                          { profileId: hand.profileId, allowed: true },
+                          { onSuccess: () => lower(hand.profileId) },
+                        )
+                      }
+                    >
+                      Let share screen
+                    </Button>
+                  )}
                   <Button size="sm" variant="ghost" onClick={() => lower(hand.profileId)}>
                     Lower
                   </Button>
@@ -184,6 +209,22 @@ export function PeoplePanel({ sessionId }: { sessionId: string }) {
                         }
                       >
                         {canUseMic(person.permissions) ? "Stop speaking" : "Let speak"}
+                      </Button>
+                    )}
+                    {screens && guest(person.identity) && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          screen.mutate({
+                            profileId: person.identity,
+                            allowed: !canShareScreen(person.permissions),
+                          })
+                        }
+                      >
+                        {canShareScreen(person.permissions)
+                          ? "Stop screen share"
+                          : "Let share screen"}
                       </Button>
                     )}
                     <Button

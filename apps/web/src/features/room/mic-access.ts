@@ -1,7 +1,8 @@
 import type { Session } from "@emmaus/shared";
 
-/** LiveKit's TrackSource.MICROPHONE, as it appears in participant permissions. */
+/** LiveKit's TrackSource values, as they appear in participant permissions. */
 const MICROPHONE = 2;
+const SCREEN_SHARE = 3;
 
 interface Permissions {
   canPublish?: boolean;
@@ -15,6 +16,14 @@ export function canUseMic(permissions: Permissions | undefined): boolean {
   if (permissions.canPublish === false) return false;
   const sources = permissions.canPublishSources ?? [];
   return sources.length === 0 || sources.includes(MICROPHONE);
+}
+
+/** Whether these permissions let the person share their screen. Hosts always can;
+ * members and guests only after a host lets them (services/mics.py). */
+export function canShareScreen(permissions: Permissions | undefined): boolean {
+  if (!permissions || permissions.canPublish === false) return false;
+  const sources = permissions.canPublishSources ?? [];
+  return sources.length === 0 || sources.includes(SCREEN_SHARE);
 }
 
 const HOST_ROLES = new Set(["leader", "pastor", "admin", "owner"]);

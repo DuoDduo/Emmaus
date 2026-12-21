@@ -15,6 +15,7 @@ from app.schemas.room import (
     HandUpdate,
     MicPolicyUpdate,
     RaisedHand,
+    ScreenUpdate,
     SpeakUpdate,
     WaitingPerson,
 )
@@ -169,6 +170,22 @@ async def allow_speaking(
     session = await get_session_row(db, ctx.org_id, session_id)
     await mics.allow_speaking(livekit, session, profile_id, body.allowed)
     action = "room.allowed_to_speak" if body.allowed else "room.stopped_speaking"
+    await _audit(db, ctx, action, session_id, profile_id)
+
+
+@router.post("/participants/{profile_id}/screen", status_code=204)
+async def allow_screen(
+    session_id: UUID,
+    profile_id: Identity,
+    body: ScreenUpdate,
+    ctx: OrgLeader,
+    db: Db,
+    livekit: LiveKit,
+) -> None:
+    """Let one member or guest share their screen, or stop them. Hosts always can."""
+    session = await get_session_row(db, ctx.org_id, session_id)
+    await mics.allow_screen(livekit, session, profile_id, body.allowed)
+    action = "room.allowed_screen_share" if body.allowed else "room.stopped_screen_share"
     await _audit(db, ctx, action, session_id, profile_id)
 
 

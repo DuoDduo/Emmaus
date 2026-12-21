@@ -1,5 +1,6 @@
 """Stand-ins for every outside service, so tests never touch the network."""
 
+from types import SimpleNamespace
 from typing import Any
 
 from app.clients.bible import BibleError, Passage, Translation
@@ -93,6 +94,8 @@ class FakeLiveKit:
         self.calls: list[tuple[str, Any]] = []
         self.room = self
         self.tracks: list[Any] = []
+        # What get_participant's person may publish now (empty means anything).
+        self.sources: list[int] = []
         # People in the room, for list_participants (identity, metadata, tracks).
         self.participants: list[Any] = []
 
@@ -110,7 +113,7 @@ class FakeLiveKit:
 
     async def get_participant(self, request: Any) -> Any:
         self.calls.append(("get_participant", request))
-        return _Participant(self.tracks)
+        return _Participant(self.tracks, self.sources, getattr(request, "identity", ""))
 
     async def list_participants(self, request: Any) -> Any:
         self.calls.append(("list_participants", request))
@@ -121,8 +124,11 @@ class FakeLiveKit:
 
 
 class _Participant:
-    def __init__(self, tracks: list[Any]) -> None:
+    def __init__(self, tracks: list[Any], sources: list[int], identity: str) -> None:
         self.tracks = tracks
+        self.identity = identity
+        self.metadata = '{"role": "member"}'
+        self.permission = SimpleNamespace(can_publish_sources=list(sources))
 
 
 class _ParticipantList:
