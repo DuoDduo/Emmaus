@@ -14,6 +14,7 @@ export function ChurchHeader() {
     { href: href(), label: "Home", wideOnly: true },
     { href: href("schedule"), label: "Schedule" },
     { href: href("library"), label: "Library" },
+    { href: href("bible"), label: "Bible" },
     { href: href("directory"), label: "People", wideOnly: true },
   ];
   if (can("leader")) links.push({ href: href("admin"), label: "Manage" });

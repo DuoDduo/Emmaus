@@ -253,4 +253,6 @@ class FakeDb:
         base = {"id": new_id, "created_at": now, "joined_at": now}
         if table == "recordings":
             base["started_at"] = now
+        if table == "bible_notes":
+            base["updated_at"] = now
         return {**base, **TABLE_DEFAULTS.get(table, {}), **row}

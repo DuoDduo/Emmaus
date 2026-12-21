@@ -7,3 +7,13 @@ export interface BiblePassage {
   copyright: string;
   cached: boolean;
 }
+
+/** A personal note on a passage (GET /orgs/:slug/bible/notes). No body: a bookmark. */
+export interface BibleNote {
+  id: string;
+  reference: string;
+  passageId: string;
+  body: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
