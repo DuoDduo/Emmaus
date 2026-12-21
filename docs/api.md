@@ -133,9 +133,11 @@ in that church. Ids from another church answer 404.
 | POST, PATCH, DELETE | `/campuses[/:id]` | Admin | Limited by the plan's `campuses` |
 | GET | `/groups`, `/groups/:id/members` | Member | |
 | POST, PATCH, DELETE | `/groups[/:id]`, `/groups/:id/members[/:profileId]` | Pastor | Audited |
-| GET, POST | `/sessions/:id/attendance` | Leader | List; mark present by hand (audited) |
+| GET, POST | `/sessions/:id/attendance` | Leader | Who came (members and guests, joined, time in the room, still in the room) and expected members who did not; mark present by hand (audited) |
 | DELETE | `/sessions/:id/attendance/:profileId` | Leader | Audited |
-| GET | `/reports/attendance?since&until` | Pastor | Counts from attendance rows (default 30 days) |
+| GET | `/reports/attendance?since&until` | Pastor | Counts from attendance rows, guest visits included (default 30 days) |
+| GET | `/reports/attendance/people?since&until` | Pastor | Each active member: came, of how many held for them, rate, missed in a row, last came; and every guest who came |
+| GET | `/reports/attendance/people/:profileId?since&until` | Pastor | One member's sessions over the period and whether they came |
 | GET | `/billing` | Admin | Plan, status, limits in force, usage, providers |
 | POST | `/billing/checkout` | Owner | `{ planId, provider, currency }` gives `{ reference, url }` |
 | POST | `/billing/checkout/:reference/confirm` | Admin | Asks the provider; only then changes the plan |

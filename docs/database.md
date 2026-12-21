@@ -155,6 +155,7 @@ Every church table carries `org_id`; the API filters on it in every query.
 | `room_messages` | Saved room chat | 1 to 500 characters; leaders can remove |
 | `hand_raises` | The raised-hand queue | One row per person per session |
 | `attendance.source`, `duration_seconds`, `marked_by`, `note` | Online (LiveKit) or marked by a leader | Manual marks are audited |
+| `attendance.last_joined_at`, `visits`; `session_guests.joined_at`, `left_at`, `last_joined_at`, `duration_seconds`, `visits` | Time in the room across visits, for members and guests | `last_joined_at` is set only while someone is in the room; the session ending closes everyone out |
 | `group_members.role` | Member or leader of a group | |
 | `profiles.suspended_at`, `suspended_reason` | Platform staff suspend an account | The API refuses suspended accounts |
 | `job_runs` | Each background job run and its result | For the platform health page |

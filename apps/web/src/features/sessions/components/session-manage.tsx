@@ -140,7 +140,9 @@ export function SessionManage({ sessionId }: { sessionId: string }) {
       </Card>
 
       {session.status !== "cancelled" && <Registrants sessionId={session.id} />}
-      {session.status !== "cancelled" && <AttendancePanel sessionId={session.id} />}
+      {session.status !== "cancelled" && (
+        <AttendancePanel sessionId={session.id} title={session.title} />
+      )}
       <SessionQuizzes sessionId={session.id} />
       <SessionRecordings sessionId={session.id} />
     </div>

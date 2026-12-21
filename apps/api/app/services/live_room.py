@@ -19,6 +19,7 @@ from supabase import AsyncClient
 from app.core.errors import AppError, not_found
 from app.core.identity import guest_identity, parse_identity
 from app.schemas.room import ChatMessage, RaisedHand, WaitingPerson
+from app.services import attendance
 
 # Chat rate limit: at most CHAT_BURST messages per person in CHAT_WINDOW.
 CHAT_BURST = 5
@@ -418,3 +419,4 @@ async def end_room(db: AsyncClient, livekit: Any, org_id: UUID, session: dict[st
         .eq("id", str(session["id"]))
         .execute()
     )
+    await attendance.close_open(db, session["id"])

@@ -28,7 +28,7 @@ from app.core.errors import AppError, not_found
 from app.core.identity import guest_identity
 from app.schemas.guest import GuestJoinResult, GuestPass, GuestRequest
 from app.schemas.room import ChatMessage, RaisedHand
-from app.services import live_room, mics
+from app.services import attendance, live_room, mics
 
 # Guests one session can hold, so a shared link cannot be used to flood the room.
 MAX_GUESTS = 300
@@ -184,6 +184,7 @@ async def join(
     if guest["status"] == "waiting":
         return GuestJoinResult(status="waiting", identity=identity)
     _require_in_room(guest)
+    await attendance.guest_arrived(db, guest, datetime.now(UTC))
     policy = session.get("mic_policy") or "open"
     return GuestJoinResult(
         status="admitted",

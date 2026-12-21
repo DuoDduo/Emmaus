@@ -125,12 +125,12 @@ def test_leaders_mark_people_present_by_hand(as_user, db) -> None:
     body = {"profileId": str(MEMBER.id), "note": "In the hall"}
     assert as_user(PASTOR).post(path, json=body).status_code == 204
     assert as_user(PASTOR).post(path, json=body).status_code == 409
-    records = as_user(PASTOR).get(path).json()
+    records = as_user(PASTOR).get(path).json()["present"]
     assert records[0]["source"] == "manual" and records[0]["note"] == "In the hall"
     assert db.tables["attendance"][0]["marked_by"] == str(PASTOR.id)
     assert db.tables["audit_logs"][-1]["action"] == "attendance.marked"
     assert as_user(PASTOR).delete(f"{path}/{MEMBER.id}").status_code == 204
-    assert as_user(PASTOR).get(path).json() == []
+    assert as_user(PASTOR).get(path).json()["present"] == []
 
 
 def test_members_cannot_take_attendance(as_user) -> None:
