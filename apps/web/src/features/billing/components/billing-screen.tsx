@@ -3,7 +3,8 @@
 import type { PaymentProviderName, Plan } from "@emmaus/shared";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Button, Card, CardEyebrow, Select } from "@/components/ui";
+import { Button, Card, CardEyebrow, Notice, Select } from "@/components/ui";
+import { cn } from "@/lib/cn";
 import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
 import { useChurch } from "@/features/church/church-context";
 import { useBilling, useConfirmCheckout, usePlans, useStartCheckout } from "../api";
@@ -36,29 +37,27 @@ export function BillingScreen() {
   return (
     <div className="flex flex-col gap-6">
       {reference && <PaymentReturn reference={reference} />}
-      <Card className="flex flex-col gap-2">
-        <CardEyebrow>Current plan</CardEyebrow>
-        <p className="font-display text-title">{data.planName}</p>
-        <p className="text-small text-text-2">
-          Status: {data.status}
-          {data.currentPeriodEnd &&
-            ` · paid until ${new Date(data.currentPeriodEnd).toLocaleDateString()}`}
-        </p>
-        {data.lapsed && (
-          <p className="text-small text-error">
-            This plan has lapsed, so the free plan's limits apply until it is renewed.
+      {data.lapsed && (
+        <Notice tone="warning" title="This plan has lapsed">
+          The free plan&apos;s limits apply until it is renewed.
+        </Notice>
+      )}
+      <Card className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <CardEyebrow>Current plan</CardEyebrow>
+            <p className="font-display text-h2">{data.planName}</p>
+          </div>
+          <p className="text-small text-text-2">
+            Status: {data.status}
+            {data.currentPeriodEnd &&
+              ` · paid until ${new Date(data.currentPeriodEnd).toLocaleDateString()}`}
           </p>
-        )}
-        <ul className="mt-2 grid gap-1 text-small sm:grid-cols-3">
-          <li>
-            Members: {data.usage.members} of {limit(data.limits.members)}
-          </li>
-          <li>
-            Leaders: {data.usage.leaders} of {limit(data.limits.leaders)}
-          </li>
-          <li>
-            Campuses: {data.usage.campuses} of {limit(data.limits.campuses)}
-          </li>
+        </div>
+        <ul className="grid gap-5 border-t border-line pt-5 sm:grid-cols-3">
+          <Usage label="Members" used={data.usage.members} max={data.limits.members} />
+          <Usage label="Leaders" used={data.usage.leaders} max={data.limits.leaders} />
+          <Usage label="Campuses" used={data.usage.campuses} max={data.limits.campuses} />
         </ul>
       </Card>
       <UpgradeHint
@@ -93,6 +92,48 @@ export function BillingScreen() {
   );
 }
 
+/** One limit as a figure and a bar: how much of the plan is in use. */
+function Usage({
+  label,
+  used,
+  max,
+}: {
+  label: string;
+  used: number;
+  max: number | boolean | null | undefined;
+}) {
+  const bounded = typeof max === "number" && max > 0;
+  const share = bounded ? Math.min(used / max, 1) : 0;
+  return (
+    <li className="flex flex-col gap-2">
+      <span className="flex items-baseline justify-between gap-2 text-small">
+        <span className="font-semibold">{label}</span>
+        <span className="tabular-nums text-text-2">
+          {used} of {limit(max)}
+        </span>
+      </span>
+      {bounded && (
+        <span
+          role="meter"
+          aria-label={`${label} used`}
+          aria-valuemin={0}
+          aria-valuemax={max}
+          aria-valuenow={used}
+          className="h-1.5 overflow-hidden rounded-pill bg-chip"
+        >
+          <span
+            className={cn(
+              "block h-full rounded-pill",
+              share >= 1 ? "bg-error" : share >= 0.8 ? "bg-warning" : "bg-action",
+            )}
+            style={{ width: `${share * 100}%` }}
+          />
+        </span>
+      )}
+    </li>
+  );
+}
+
 /** Why upgrade: the plan they chose, the member limit drawing near, and the keep-time. */
 function UpgradeHint({
   members,
@@ -122,14 +163,13 @@ function UpgradeHint({
   }
   if (lines.length === 0) return null;
   return (
-    <Card className="flex flex-col gap-2 border-action">
-      <CardEyebrow>Upgrade</CardEyebrow>
-      {lines.map((line) => (
-        <p key={line} className="text-small">
-          {line}
-        </p>
-      ))}
-    </Card>
+    <Notice title="Upgrade">
+      <ul className="flex flex-col gap-1">
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </Notice>
   );
 }
 
@@ -213,15 +253,14 @@ function PaymentReturn({ reference }: { reference: string }) {
   const result = useConfirmCheckout(reference);
   if (result.isError) return <ErrorText>{result.error.message}</ErrorText>;
   const status = result.data?.status;
-  return (
-    <Card>
-      <p role="status" className="text-body">
-        {status === "paid"
-          ? "Payment confirmed. Your new plan is active."
-          : status === "failed"
-            ? "This payment could not be confirmed. Contact Emmaus support."
-            : "Checking your payment with the provider…"}
-      </p>
-    </Card>
-  );
+  // Only the provider's answer, as the API reports it, decides what is shown.
+  if (status === "paid") {
+    return <Notice tone="success">Payment confirmed. Your new plan is active.</Notice>;
+  }
+  if (status === "failed") {
+    return (
+      <Notice tone="error">This payment could not be confirmed. Contact Emmaus support.</Notice>
+    );
+  }
+  return <Notice>Checking your payment with the provider…</Notice>;
 }
