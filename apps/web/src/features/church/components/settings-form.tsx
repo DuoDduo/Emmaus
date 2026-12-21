@@ -16,6 +16,9 @@ function timezones(current: string): string[] {
 }
 
 /** Admins: the church's name, description, contact details, time zone and visibility. */
+const JOIN_HELP =
+  "Signed-in people can request to join; an admin approves them. Invitations work either way.";
+
 export function SettingsForm() {
   const { church, slug } = useChurch();
   const update = useUpdateChurch(slug);
@@ -113,7 +116,7 @@ export function SettingsForm() {
         />
         <Checkbox
           label="Let people ask to join"
-          description="Signed-in people can request to join; an admin approves them."
+          description={JOIN_HELP}
           checked={allowJoin}
           onChange={(event) => setAllowJoin(event.target.checked)}
         />

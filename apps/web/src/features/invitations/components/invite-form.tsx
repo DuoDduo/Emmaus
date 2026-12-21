@@ -41,6 +41,11 @@ export function InviteForm() {
   return (
     <Card className="flex flex-col gap-4">
       <CardEyebrow>Invite someone</CardEyebrow>
+      <p className="text-small text-text-2">
+        An invitation lets one person in straight away, with the role you choose. They sign in with
+        the email you type here. People who use “Ask to join” on your church&apos;s page wait until
+        an admin approves them under Members.
+      </p>
       <form
         onSubmit={handleSubmit}
         className="grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end"

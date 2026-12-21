@@ -54,7 +54,10 @@ function NotAMember({ slug }: { slug: string }) {
           <Button onClick={() => join.mutate()} disabled={join.isPending}>
             {join.isPending ? "Sending…" : "Ask to join"}
           </Button>
-          <p className="text-small text-text-2">A church admin will approve your request.</p>
+          <p className="text-small text-text-2">
+            A church admin will approve your request. Have an invitation link from this church?
+            Open it instead: it lets you in straight away.
+          </p>
         </>
       ) : (
         <p className="text-body text-text-2">

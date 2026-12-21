@@ -22,8 +22,10 @@ const QUESTIONS: { question: string; answer: string }[] = [
   {
     question: "How do I join my church?",
     answer:
-      "Open the invitation link your church sent you, or open the church's page and ask to " +
-      "join. An admin approves the request, then the church appears under Your churches.",
+      "There are two ways in. An invitation link from your church lets you in straight " +
+      "away: sign in with the email it was sent to. Or open the church's page and choose " +
+      "Ask to join, if the church allows it: an admin approves the request, then the " +
+      "church appears under Your churches.",
   },
   {
     question: "Why am I waiting to be let in to a session?",
