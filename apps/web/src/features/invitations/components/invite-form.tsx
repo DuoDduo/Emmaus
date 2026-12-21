@@ -48,7 +48,7 @@ export function InviteForm() {
       </p>
       <form
         onSubmit={handleSubmit}
-        className="grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
+        className="grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end 2xl:grid-cols-1"
       >
         <Input
           label="Their email"

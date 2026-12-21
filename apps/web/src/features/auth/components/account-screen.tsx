@@ -46,65 +46,74 @@ export function AccountScreen() {
           Open the platform admin area
         </Link>
       )}
-      <Card className="flex max-w-md flex-col gap-4">
-        <CardEyebrow>Your details</CardEyebrow>
-        <p className="text-small text-text-2">Signed in as {me.email}</p>
-        <form onSubmit={handleSave} className="flex flex-col gap-3">
-          <Input
-            label="Your name"
-            required
-            maxLength={60}
-            value={value}
-            onChange={(event) => setName(event.target.value)}
-            error={update.isError ? update.error.message : undefined}
-          />
-          <Button
-            type="submit"
-            variant="secondary"
-            disabled={update.isPending || value.trim() === me.displayName}
-          >
-            Save name
-          </Button>
-        </form>
-        {update.isSuccess && name === undefined && (
-          <p role="status" className="text-small text-success">
-            Saved.
-          </p>
-        )}
-      </Card>
+      {/* Who you are on the left; where you belong on the right. */}
+      <div className="grid items-start gap-8 lg:grid-cols-2">
+        <div className="flex flex-col gap-6">
+          <Card className="flex flex-col gap-4">
+            <CardEyebrow>Your details</CardEyebrow>
+            <p className="text-small text-text-2">Signed in as {me.email}</p>
+            <form onSubmit={handleSave} className="flex flex-col gap-3">
+              <Input
+                label="Your name"
+                required
+                maxLength={60}
+                value={value}
+                onChange={(event) => setName(event.target.value)}
+                error={update.isError ? update.error.message : undefined}
+              />
+              <Button
+                type="submit"
+                variant="secondary"
+                disabled={update.isPending || value.trim() === me.displayName}
+              >
+                Save name
+              </Button>
+            </form>
+            {update.isSuccess && name === undefined && (
+              <p role="status" className="text-small text-success">
+                Saved.
+              </p>
+            )}
+          </Card>
 
-      <Card className="flex max-w-md flex-col gap-4">
-        <CardEyebrow>Password</CardEyebrow>
-        <p className="text-small text-text-2">
-          Set or change the password you sign in with. If you joined with an email link, this adds
-          a password; sign-in links keep working too.
-        </p>
-        <SetPasswordForm />
-      </Card>
+          <Card className="flex flex-col gap-4">
+            <CardEyebrow>Password</CardEyebrow>
+            <p className="text-small text-text-2">
+              Set or change the password you sign in with. If you joined with an email link, this
+              adds a password; sign-in links keep working too.
+            </p>
+            <SetPasswordForm />
+          </Card>
+        </div>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-title">Your churches</h2>
-        {me.churches.length === 0 && (
-          <p className="text-body text-text-2">You have not joined a church yet.</p>
-        )}
-        <ul className="flex flex-col gap-2">
-          {me.churches.map((church) => (
-            <li key={church.id}>
-              <Link href={churchHref(church.slug)} className={CHURCH_ROW}>
-                <ChurchMark
-                  name={church.name}
-                  logoUrl={church.logoUrl}
-                  brandColor={church.brandColor}
-                />
-                <span className="flex-1 font-semibold">{church.name}</span>
-                <Badge>{church.status === "pending" ? "Waiting" : ROLE_LABELS[church.role]}</Badge>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+        <section className="flex flex-col gap-3">
+          <h2 className="text-title">Your churches</h2>
+          {me.churches.length === 0 && (
+            <p className="text-body text-text-2">You have not joined a church yet.</p>
+          )}
+          <ul className="flex flex-col gap-2">
+            {me.churches.map((church) => (
+              <li key={church.id}>
+                <Link href={churchHref(church.slug)} className={CHURCH_ROW}>
+                  <ChurchMark
+                    name={church.name}
+                    logoUrl={church.logoUrl}
+                    brandColor={church.brandColor}
+                  />
+                  <span className="flex-1 font-semibold">{church.name}</span>
+                  <Badge>
+                    {church.status === "pending" ? "Waiting" : ROLE_LABELS[church.role]}
+                  </Badge>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
 
-      <DeleteAccount />
+      <div className="max-w-xl">
+        <DeleteAccount />
+      </div>
 
       <Button variant="secondary" className="self-start" onClick={handleSignOut}>
         <LogOut size={16} aria-hidden /> Sign out

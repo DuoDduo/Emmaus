@@ -13,7 +13,8 @@ export default function Page() {
       intro="Ministries, departments and small groups, and the places your church meets."
     >
       <RequireChurchRole minimum="pastor">
-        <div className="flex flex-col gap-6">
+        {/* Groups are the main work; campuses are fewer and change rarely. */}
+        <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
           <GroupManager />
           <CampusManager />
         </div>

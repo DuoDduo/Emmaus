@@ -10,7 +10,7 @@ export default function Page() {
   return (
     <AdminSection title="Settings" intro="Your church's details and who can find it.">
       <RequireChurchRole minimum="admin">
-        <div className="flex flex-col gap-8">
+        <div className="flex max-w-3xl flex-col gap-10">
           <SettingsForm />
           <DangerZone />
         </div>
