@@ -24,7 +24,11 @@ function findProblem(title: string, questions: DraftQuestion[]): string | undefi
 }
 
 /** Leaders write a quiz for a session. It is run live from the room. */
-export function QuizBuilder({ sessionId }: { sessionId: string }) {
+/**
+ * `onSaved` keeps the leader where they are (the room's Quiz tab); without it, saving
+ * goes back to the session's admin page.
+ */
+export function QuizBuilder({ sessionId, onSaved }: { sessionId: string; onSaved?: () => void }) {
   const router = useRouter();
   const { href } = useChurch();
   const create = useCreateQuiz();
@@ -56,7 +60,9 @@ export function QuizBuilder({ sessionId }: { sessionId: string }) {
           options: q.options.map((option) => option.trim()),
         })),
       },
-      { onSuccess: () => router.push(href(`admin/sessions/${sessionId}`)) },
+      {
+        onSuccess: () => (onSaved ? onSaved() : router.push(href(`admin/sessions/${sessionId}`))),
+      },
     );
   }
 

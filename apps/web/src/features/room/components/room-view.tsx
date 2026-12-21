@@ -16,6 +16,7 @@ import { useChurch } from "@/features/church/church-context";
 import { KIND_LABELS } from "@/features/sessions/kind-labels";
 import { cn } from "@/lib/cn";
 import { Reactions } from "./reactions";
+import { RaiseHandButton } from "./raise-hand-button";
 import { RoomSidebar } from "./room-sidebar";
 
 interface RoomViewProps {
@@ -119,6 +120,7 @@ export function RoomView({ session, join }: RoomViewProps) {
               {session.passage && ` · ${session.passage}`}
             </p>
           </div>
+          <RaiseHandButton sessionId={session.id} />
           {session.status === "live" && <Badge tone="live">Live</Badge>}
         </header>
 

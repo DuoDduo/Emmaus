@@ -5,6 +5,7 @@ import { Button, Card, CardEyebrow } from "@/components/ui";
 import { useRoomMessages } from "@/features/room/use-room-messages";
 import { useCloseQuiz, useOpenQuestion, useSessionQuizzes } from "../api";
 import { Leaderboard } from "./leaderboard";
+import { QuizBuilder } from "./quiz-builder";
 
 /**
  * The leader's side of a live quiz, inside the room: pick a quiz, show each
@@ -17,8 +18,23 @@ export function QuizHostPanel({ sessionId }: { sessionId: string }) {
   const { broadcast } = useRoomMessages();
   const [activeId, setActiveId] = useState<string>();
   const [resultsFor, setResultsFor] = useState<string>();
+  const [writing, setWriting] = useState(false);
 
   if (isPending) return null;
+
+  if (writing) {
+    return (
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <CardEyebrow>New quiz</CardEyebrow>
+          <Button size="sm" variant="ghost" onClick={() => setWriting(false)}>
+            Back
+          </Button>
+        </div>
+        <QuizBuilder sessionId={sessionId} onSaved={() => setWriting(false)} />
+      </div>
+    );
+  }
 
   if (resultsFor) {
     return (
@@ -47,9 +63,7 @@ export function QuizHostPanel({ sessionId }: { sessionId: string }) {
       <Card className="flex flex-col gap-3">
         <CardEyebrow>Run a quiz</CardEyebrow>
         {ready.length === 0 && (
-          <p className="text-small text-text-2">
-            No quizzes ready. Add one under Manage, on this session&apos;s page.
-          </p>
+          <p className="text-small text-text-2">No quizzes ready yet. Write one here.</p>
         )}
         {ready.map((q) => (
           <Button
@@ -63,6 +77,9 @@ export function QuizHostPanel({ sessionId }: { sessionId: string }) {
             <span className="text-text-2">{q.questions.length} questions</span>
           </Button>
         ))}
+        <Button size="sm" variant="ghost" className="self-start" onClick={() => setWriting(true)}>
+          Write a new quiz
+        </Button>
       </Card>
     );
   }
