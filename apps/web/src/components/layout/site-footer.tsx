@@ -6,50 +6,54 @@ import { GUTTER } from "./gutter";
 
 const COLUMNS = [
   {
-    title: "Emmaus",
+    title: "Product",
     links: [
       { href: "/#features", label: "Features" },
       { href: "/#how", label: "How it works" },
+      { href: "/register", label: "Register a church" },
     ],
   },
   {
-    title: "Get started",
+    title: "Members",
     links: [
-      { href: "/register", label: "Register a church" },
       { href: "/sign-up", label: "Join Emmaus" },
       { href: "/sign-in", label: "Sign in" },
+      { href: "/churches", label: "Your churches" },
     ],
   },
   {
-    title: "Your account",
+    title: "Company",
+    links: [{ href: "/contact", label: "Contact us" }],
+  },
+  {
+    title: "Legal",
     links: [
-      { href: "/churches", label: "Your churches" },
-      { href: "/account", label: "Account" },
+      { href: "/terms", label: "Terms of service" },
+      { href: "/privacy", label: "Privacy policy" },
     ],
   },
 ];
 
-// A tight line height plus bottom padding keeps the letters inside the footer
-// (a negative margin with overflow-hidden cut them off entirely).
 const WORDMARK =
-  "pointer-events-none mt-8 select-none whitespace-nowrap pb-[0.14em] text-center " +
+  "pointer-events-none mt-4 select-none whitespace-nowrap pb-[0.14em] text-center " +
   "font-display text-[22vw] font-semibold leading-[0.8] text-action opacity-[0.14]";
 
-/** Footer: link columns, photo credits, and the Emmaus name very large at the bottom. */
+/** Footer: brand, link columns, a bottom bar with legal links, and the large wordmark. */
 export function SiteFooter() {
+  const year = new Date().getFullYear();
   return (
     <footer className="overflow-hidden border-t border-line bg-bg">
       <div className={cn("flex w-full flex-col gap-12 pt-16", GUTTER)}>
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
-          <div className="flex flex-col gap-3">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.6fr_repeat(4,1fr)]">
+          <div className="flex flex-col gap-4">
             <span className="flex items-center gap-2 text-logo-ink">
-              <EmmausSymbol size={28} />
-              <span className="font-display text-title font-semibold">emmaus</span>
+              <EmmausSymbol size={30} />
+              <span className="font-display text-h2 font-semibold">emmaus</span>
             </span>
             <p className="max-w-xs text-small text-text-2">
-              Bible study, prayer and Sunday service for your church, in one place. Walk the Word
-              together.
+              Bible study, prayer and Sunday service for your church, in one place.
             </p>
+            <p className="font-display text-body italic text-text">Walk the Word together.</p>
           </div>
           {COLUMNS.map((column) => (
             <nav key={column.title} aria-label={column.title} className="flex flex-col gap-3">
@@ -65,6 +69,27 @@ export function SiteFooter() {
               ))}
             </nav>
           ))}
+        </div>
+
+        <div
+          className={cn(
+            "flex flex-col gap-3 border-t border-line pt-6 text-small",
+            "text-text-2 sm:flex-row sm:items-center",
+            "sm:justify-between",
+          )}
+        >
+          <p>© {year} Emmaus. All rights reserved.</p>
+          <nav aria-label="Legal" className="flex flex-wrap gap-5">
+            <Link href="/terms" className="text-text-2 no-underline hover:underline">
+              Terms
+            </Link>
+            <Link href="/privacy" className={cn("text-text-2 no-underline hover:underline")}>
+              Privacy
+            </Link>
+            <Link href="/contact" className={cn("text-text-2 no-underline hover:underline")}>
+              Contact
+            </Link>
+          </nav>
         </div>
 
         <p className="text-label text-text-2">

@@ -45,8 +45,11 @@ def create_app() -> FastAPI:
         allow_headers=["Authorization", "Content-Type"],
     )
     register_error_handlers(app)
+    # Accept "api", "/api" or "/api/"; empty means routes sit at the root.
+    cleaned = settings.api_prefix.strip().strip("/")
+    prefix = f"/{cleaned}" if cleaned else ""
     for router in ROUTERS:
-        app.include_router(router)
+        app.include_router(router, prefix=prefix)
 
     return app
 

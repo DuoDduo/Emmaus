@@ -14,6 +14,9 @@ class Settings(BaseSettings):
 
     environment: Literal["development", "test", "production"] = "development"
     web_origin: str = "http://localhost:3000"
+    # Path every route sits under. Empty locally; "/api" on Vercel, where the
+    # website and the API share one domain (see vercel.json).
+    api_prefix: str = ""
 
     # Supabase (local values are printed by `pnpm db:start`)
     supabase_url: str
