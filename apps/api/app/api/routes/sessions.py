@@ -9,7 +9,8 @@ from app.core.errors import AppError
 from app.schemas.registration import Registrant, RegistrationStatus
 from app.schemas.room import JoinResult
 from app.schemas.session import Session, SessionCreate, SessionUpdate
-from app.services import live_room, registrations, reminders
+from app.schemas.session_link import SessionShareLink
+from app.services import audit, live_room, registrations, reminders, session_links
 from app.services import sessions as service
 from app.services.room import create_room_token
 
@@ -75,6 +76,50 @@ async def cancel_session(
 async def end_session(session_id: UUID, ctx: OrgLeader, db: Db) -> None:
     """End a live session (leaders)."""
     await service.end_session(db, ctx.org_id, session_id)
+
+
+@router.post("/{session_id}/complete", status_code=204)
+async def complete_session(session_id: UUID, ctx: OrgLeader, db: Db) -> None:
+    """Mark a session as done (leaders), before it starts or while it is live.
+    It leaves the schedule, and reminders that have not gone out are dropped."""
+    session = await service.complete_session(db, ctx.org_id, session_id)
+    if session["status"] == "scheduled":
+        await reminders.drop_for_session(db, ctx.org_id, session_id)
+    await audit.record(
+        db,
+        org_id=ctx.org_id,
+        actor_id=ctx.user.id,
+        action="session.completed",
+        target_type="session",
+        target_id=session_id,
+    )
+
+
+@router.delete("/{session_id}", status_code=204)
+async def delete_session(session_id: UUID, ctx: OrgLeader, db: Db, settings: AppSettings) -> None:
+    """Delete a session for good (leaders). People with a reminder for an upcoming
+    session are told it is off. Live sessions, and ones with recordings, are refused."""
+    session = await service.deletable_session(db, ctx.org_id, session_id)
+    if session["status"] == "scheduled":
+        # Tell people first: their reminders go with the session.
+        await reminders.cancel_for_session(db, ctx.org, session, settings.web_origin)
+    await service.delete_session(db, ctx.org_id, session_id)
+    await audit.record(
+        db,
+        org_id=ctx.org_id,
+        actor_id=ctx.user.id,
+        action="session.deleted",
+        target_type="session",
+        target_id=session_id,
+        metadata={"title": session["title"]},
+    )
+
+
+@router.get("/{session_id}/share-link", response_model=SessionShareLink)
+async def get_share_link(session_id: UUID, ctx: OrgLeader, db: Db, settings: AppSettings):
+    """The session's share link (leaders). Whoever accepts it says they are coming, and
+    joins the church as a member if they are not one yet."""
+    return await session_links.share_link(db, settings, ctx.org_id, session_id)
 
 
 @router.post("/{session_id}/join", response_model=JoinResult)

@@ -18,6 +18,7 @@ from app.schemas.audit import AuditEntry
 from app.schemas.lifecycle import ChurchClose, OwnershipTransfer
 from app.schemas.messages import MessageSettings
 from app.schemas.organization import (
+    ChurchSearchResult,
     Onboarding,
     Organization,
     OrganizationView,
@@ -30,6 +31,13 @@ from app.services import audit, church_messages, lifecycle, organizations
 
 public_router = APIRouter(tags=["Public"])
 router = APIRouter(prefix="/orgs", tags=["Churches"], dependencies=[Depends(get_current_user)])
+
+
+@public_router.get("/public/orgs", response_model=list[ChurchSearchResult])
+async def search_churches(db: Db, q: Annotated[str, Query(max_length=80)] = ""):
+    """Find a church to join by its name. No sign-in needed. Only churches with a
+    public page are listed; at least two letters are needed."""
+    return await organizations.search_public(db, q)
 
 
 @public_router.get("/public/orgs/{slug}", response_model=PublicOrganization)

@@ -4,6 +4,7 @@ Every query is filtered by org_id, so a session id from another church is simply
 "not found" (no cross-church reads, even with a guessed id).
 """
 
+import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -15,10 +16,12 @@ from app.core.constants import SessionStatus
 from app.core.errors import AppError, not_found
 from app.schemas.session import Session, SessionCreate, SessionUpdate
 
-# room_name is read for internal use only; the Session model leaves it out.
+# room_name and share_token are read for internal use only; the Session model leaves
+# them out (the share link is given to leaders by its own route).
 COLUMNS = (
     "id, org_id, group_id, host_id, title, description, kind, status, "
-    "starts_at, ends_at, passage, waiting_room, room_name, capacity, recurrence_id"
+    "starts_at, ends_at, passage, waiting_room, room_name, capacity, recurrence_id, "
+    "share_token"
 )
 
 # Sessions that started up to this long ago still show, so live ones are listed.
@@ -28,14 +31,15 @@ LOOK_BACK = timedelta(hours=6)
 async def list_sessions(
     db: AsyncClient, org_id: UUID, start: datetime | None = None, end: datetime | None = None
 ) -> list[Session]:
-    """Upcoming and live sessions, soonest first. Cancelled sessions are left out."""
+    """Upcoming and live sessions, soonest first. Cancelled and finished ones are left out,
+    so a session a leader marks complete leaves the schedule."""
     since = start or datetime.now(UTC) - LOOK_BACK
     query = (
         db.table("sessions")
         .select(COLUMNS)
         .eq("org_id", str(org_id))
         .gte("starts_at", since.isoformat())
-        .neq("status", "cancelled")
+        .in_("status", ["scheduled", "live"])
         .order("starts_at")
         .limit(100)
     )
@@ -86,15 +90,20 @@ async def create_session(
         "host_id": str(host_id),
         **data.model_dump(mode="json", exclude={"repeat_weekly"}),
     }
-    rows = [base]
     if data.repeat_weekly:
         base["recurrence_id"] = str(uuid.uuid4())
-        for week in range(1, data.repeat_weekly + 1):
-            shift = timedelta(weeks=week)
-            copy = {**base, "starts_at": (data.starts_at + shift).isoformat()}
-            if data.ends_at:
-                copy["ends_at"] = (data.ends_at + shift).isoformat()
-            rows.append(copy)
+    rows = [{**base, "share_token": secrets.token_urlsafe(16)}]
+    for week in range(1, data.repeat_weekly + 1):
+        shift = timedelta(weeks=week)
+        copy = {
+            **base,
+            "starts_at": (data.starts_at + shift).isoformat(),
+            # Each week has its own share link.
+            "share_token": secrets.token_urlsafe(16),
+        }
+        if data.ends_at:
+            copy["ends_at"] = (data.ends_at + shift).isoformat()
+        rows.append(copy)
     result = await db.table("sessions").insert(rows).execute()
     return Session.model_validate(result.data[0])
 
@@ -181,6 +190,49 @@ async def end_session(db: AsyncClient, org_id: UUID, session_id: UUID) -> None:
         .eq("org_id", str(org_id))
         .eq("id", str(session_id))
         .execute()
+    )
+
+
+async def complete_session(db: AsyncClient, org_id: UUID, session_id: UUID) -> dict[str, Any]:
+    """A leader marks a session done. Works before it starts (it happened elsewhere, or
+    was held without the room) and while it is live. Returns the row as it was."""
+    session = await get_session_row(db, org_id, session_id)
+    if session["status"] not in ("scheduled", "live"):
+        raise AppError(409, "This session is already finished or cancelled")
+    await (
+        db.table("sessions")
+        .update({"status": "ended"})
+        .eq("org_id", str(org_id))
+        .eq("id", str(session_id))
+        .execute()
+    )
+    return session
+
+
+async def deletable_session(db: AsyncClient, org_id: UUID, session_id: UUID) -> dict[str, Any]:
+    """The row, if the session may be deleted. A live session must be ended first, and
+    one with recordings keeps them safe: the recordings go from the library first."""
+    session = await get_session_row(db, org_id, session_id)
+    if session["status"] == "live":
+        raise AppError(409, "This session is live. End it first, then delete it.")
+    recordings = await (
+        db.table("recordings")
+        .select("id")
+        .eq("org_id", str(org_id))
+        .eq("session_id", str(session_id))
+        .limit(1)
+        .execute()
+    )
+    if recordings.data:
+        raise AppError(409, "This session has recordings. Delete them from the library first.")
+    return session
+
+
+async def delete_session(db: AsyncClient, org_id: UUID, session_id: UUID) -> None:
+    """Removes a session for good, with its registrations, reminders and quizzes.
+    Call `deletable_session` first."""
+    await (
+        db.table("sessions").delete().eq("org_id", str(org_id)).eq("id", str(session_id)).execute()
     )
 
 

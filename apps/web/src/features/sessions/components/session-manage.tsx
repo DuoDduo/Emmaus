@@ -14,6 +14,7 @@ import { formatSessionTime } from "@/lib/format";
 import { useCancelSession, useEndSession, useSession } from "../api";
 import { KIND_LABELS } from "../kind-labels";
 import { Registrants } from "./registration-panel";
+import { SessionActions } from "./session-actions";
 import { SessionReschedule } from "./session-reschedule";
 
 const STATUS_BADGES: Record<SessionStatus, { label: string; tone: "neutral" | "live" }> = {
@@ -23,7 +24,8 @@ const STATUS_BADGES: Record<SessionStatus, { label: string; tone: "neutral" | "l
   cancelled: { label: "Cancelled", tone: "neutral" },
 };
 
-/** A leader's page for one session: open the room, prepare quizzes, see recordings. */
+/** A leader's page for one session: open the room, share it, mark it complete or delete
+ * it, prepare quizzes, see recordings. */
 export function SessionManage({ sessionId }: { sessionId: string }) {
   const router = useRouter();
   const { href } = useChurch();
@@ -110,6 +112,13 @@ export function SessionManage({ sessionId }: { sessionId: string }) {
           )}
         </div>
         {actionError && <ErrorText>{actionError.message}</ErrorText>}
+        <div className="border-t border-line pt-4">
+          <SessionActions
+            session={session}
+            size="md"
+            onDeleted={() => router.push(href("admin/sessions"))}
+          />
+        </div>
         {session.status === "scheduled" && <SessionReschedule session={session} />}
       </Card>
 

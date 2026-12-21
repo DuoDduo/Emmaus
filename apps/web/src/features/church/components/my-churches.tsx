@@ -20,11 +20,19 @@ export function MyChurches() {
     return (
       <EmptyState
         title="You are not in a church on Emmaus yet"
-        description="Open the invitation link your church sent you, or register your church."
+        description={
+          "Find your church by name and ask to join, or open the invitation link your " +
+          "church sent you. Leading a church? Register it."
+        }
         action={
-          <Link href="/register" className={buttonStyles("primary")}>
-            Register a church
-          </Link>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Link href="/join" className={buttonStyles("primary")}>
+              Find your church
+            </Link>
+            <Link href="/register" className={buttonStyles("secondary")}>
+              Register a church
+            </Link>
+          </div>
         }
       />
     );
@@ -80,11 +88,16 @@ export function MyChurches() {
           </li>
         ))}
       </ul>
-      {runsAChurch && (
-        <Link href="/register" className={`${buttonStyles("secondary")} self-start`}>
-          Bring another church
+      <div className="flex flex-wrap gap-2">
+        <Link href="/join" className={buttonStyles("secondary")}>
+          Join another church
         </Link>
-      )}
+        {runsAChurch && (
+          <Link href="/register" className={buttonStyles("secondary")}>
+            Bring another church
+          </Link>
+        )}
+      </div>
     </div>
   );
 }

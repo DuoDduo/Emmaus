@@ -19,7 +19,7 @@ const PATHS: { value: Path; title: string; body: string }[] = [
     title: "Join as an individual",
     body:
       "Attend your church's Bible studies, prayer and services. " +
-      "Your church invites you, or you ask to join.",
+      "Next you search for your church by name and ask to join.",
   },
   {
     value: "church",
@@ -43,13 +43,16 @@ const PATHS: { value: Path; title: string; body: string }[] = [
 export function SignUpForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const requested = safeNext(params.get("next"));
+  const asked = params.get("next");
+  // An individual with nowhere else to go is taken to find their church.
+  const requested = safeNext(asked, "/join");
   const invited = requested.startsWith("/invite/");
   const [path, setPath] = useState<Path>(
     params.get("as") === "church" || requested.startsWith("/register") ? "church" : "person",
   );
   const church = !invited && path === "church";
   const next = church ? (requested.startsWith("/register") ? requested : "/register") : requested;
+  const findsChurchNext = !church && !invited && !asked;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -92,7 +95,9 @@ export function SignUpForm() {
           ? "The link brings you back here to add your church's details."
           : invited
             ? "The link brings you back to your invitation."
-            : "After that you can sign in with your email and password."}
+            : findsChurchNext
+              ? "The link brings you back here to find your church and ask to join."
+              : "After that you can sign in with your email and password."}
       </CheckEmailCard>
     );
   }

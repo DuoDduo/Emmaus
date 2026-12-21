@@ -152,6 +152,22 @@ async def cancel_for_session(
     return len(rows)
 
 
+async def drop_for_session(db: AsyncClient, org_id: UUID | str, session_id: UUID | str) -> int:
+    """A session was marked complete before its time: its reminders are not sent. Nobody
+    is told, because nothing was taken away from them."""
+    rows = await _pending_for_session(db, org_id, session_id)
+    now = datetime.now(UTC).isoformat()
+    for row in rows:
+        await (
+            db.table("reminders")
+            .update({"cancelled_at": now})
+            .eq("org_id", str(org_id))
+            .eq("id", row["id"])
+            .execute()
+        )
+    return len(rows)
+
+
 def _values(
     org: dict[str, Any], session: dict[str, Any], recipient: dict[str, Any]
 ) -> dict[str, str]:

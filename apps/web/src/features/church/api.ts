@@ -2,6 +2,7 @@
 
 import type {
   AuditEntry,
+  ChurchSearchResult,
   CreateOrganizationInput,
   Onboarding,
   Organization,
@@ -38,6 +39,17 @@ export function usePublicChurch(slug: string, enabled = true) {
     queryFn: () => api<PublicOrganization>(`/public/orgs/${encodeURIComponent(slug)}`),
     enabled,
     retry: false,
+  });
+}
+
+/** Churches with a public page whose name matches. Waits for two letters. */
+export function useChurchSearch(query: string) {
+  const q = query.trim();
+  return useQuery({
+    queryKey: ["church-search", q.toLowerCase()],
+    queryFn: () => api<ChurchSearchResult[]>(`/public/orgs?q=${encodeURIComponent(q)}`),
+    enabled: q.length >= 2,
+    staleTime: 60_000,
   });
 }
 

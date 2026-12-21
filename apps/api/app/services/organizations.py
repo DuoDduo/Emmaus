@@ -13,6 +13,7 @@ from app.core.errors import AppError, not_found
 from app.core.slugs import slug_problem
 from app.schemas.common import AuthUser
 from app.schemas.organization import (
+    ChurchSearchResult,
     MyChurch,
     Onboarding,
     OnboardingStep,
@@ -42,6 +43,38 @@ async def get_public(db: AsyncClient, slug: str) -> PublicOrganization:
     if not org or org["status"] != "active" or not org["is_public"]:
         raise not_found("Church")
     return PublicOrganization.model_validate(org)
+
+
+SEARCH_LIMIT = 20
+_LIKE_SPECIALS = str.maketrans({"%": " ", "_": " ", "*": " ", ",": " ", "\\": " "})
+
+
+def search_pattern(query: str) -> str | None:
+    """'grace  chapel' -> '%grace%chapel%'. None when there is too little to search for.
+    Wildcards typed by the person are treated as spaces."""
+    words = query.translate(_LIKE_SPECIALS).split()
+    if len("".join(words)) < 2:
+        return None
+    return "%" + "%".join(words) + "%"
+
+
+async def search_public(db: AsyncClient, query: str) -> list[ChurchSearchResult]:
+    """Open churches with a public page whose name matches, A to Z. Private churches
+    never show: people join those by invitation."""
+    pattern = search_pattern(query)
+    if not pattern:
+        return []
+    result = await (
+        db.table("organizations")
+        .select(COLUMNS)
+        .eq("status", "active")
+        .eq("is_public", True)
+        .ilike("name", pattern)
+        .order("name")
+        .limit(SEARCH_LIMIT)
+        .execute()
+    )
+    return [ChurchSearchResult.model_validate(row) for row in result.data]
 
 
 async def check_slug(db: AsyncClient, slug: str) -> SlugCheck:

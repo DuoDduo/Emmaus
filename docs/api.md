@@ -206,3 +206,20 @@ pending or declined churches with `churchStatus` and `reviewNote`.
 | --- | --- | --- | --- |
 | POST | `/platform/churches/:id/approve` | Staff | Opens the church; emails the owner |
 | POST | `/platform/churches/:id/decline` | Staff | `{ reason }`; emailed to the applicant |
+
+### Joining as an individual, and session share links
+
+`GET /orgs/:slug/sessions` now leaves out finished (`ended`) sessions as well as
+cancelled ones, so a session marked complete leaves the schedule.
+
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| GET | `/public/orgs?q=` | Anyone | Churches with a public page whose name matches (two letters at least, 20 at most) |
+| POST | `/sessions/:id/complete` | Leader | Before it starts or while live; drops unsent reminders quietly (audited) |
+| DELETE | `/sessions/:id` | Leader | For good; 409 while live or if it has recordings; tells people with a reminder (audited) |
+| GET | `/sessions/:id/share-link` | Leader | `{ url, token }`; each session, and each week of a series, has its own |
+| GET | `/public/session-links/:token` | Anyone | The church's public card and the session (no room name) |
+| POST | `/session-links/:token/accept` | Signed in | Joins the church as a member if needed (plan limit applies, suspended people refused), then registers for the session; a full session still lets them into the church |
+
+The share link opens `/invite/session/:token` in the web app. `sessions.share_token`
+is added by `supabase/migrations/20261221001500_session_share_links.sql`.
