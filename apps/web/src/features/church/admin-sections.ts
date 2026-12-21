@@ -92,10 +92,10 @@ export const ADMIN_GROUPS: { title: string; sections: AdminSectionLink[] }[] = [
       },
       {
         path: "admin/messages",
-        label: "Messages",
+        label: "Email wording",
         minimum: "pastor",
         icon: MessageSquareText,
-        hint: "Wording of emails and notices",
+        hint: "How your emails and notices read",
       },
       {
         path: "admin/billing",

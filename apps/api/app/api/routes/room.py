@@ -3,9 +3,10 @@
 Members must be admitted to chat or raise a hand; every leader action is audited.
 """
 
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Path
 
 from app.api.deps import Db, LiveKit, OrgLeader, OrgMember, get_current_user
 from app.schemas.room import (
@@ -21,6 +22,9 @@ from app.services import audit, mics
 from app.services import live_room as service
 from app.services.sessions import get_session_row
 
+# A member's profile id, or "guest_<id>" for a guest (see app/core/identity.py).
+Identity = Annotated[str, Path(min_length=36, max_length=48)]
+
 router = APIRouter(
     prefix="/orgs/{org_slug}/sessions/{session_id}/room",
     tags=["Live room"],
@@ -28,7 +32,7 @@ router = APIRouter(
 )
 
 
-async def _audit(db, ctx, action: str, session_id: UUID, person: UUID | None = None) -> None:
+async def _audit(db, ctx, action: str, session_id: UUID, person: str | None = None) -> None:
     await audit.record(
         db,
         org_id=ctx.org_id,
@@ -58,14 +62,14 @@ async def admit_all(session_id: UUID, ctx: OrgLeader, db: Db) -> dict[str, int]:
 
 
 @router.post("/waiting/{profile_id}/admit", status_code=204)
-async def admit(session_id: UUID, profile_id: UUID, ctx: OrgLeader, db: Db) -> None:
+async def admit(session_id: UUID, profile_id: Identity, ctx: OrgLeader, db: Db) -> None:
     await get_session_row(db, ctx.org_id, session_id)
     await service.decide(db, ctx.org_id, session_id, profile_id, "admitted", ctx.user.id)
     await _audit(db, ctx, "room.admitted", session_id, profile_id)
 
 
 @router.post("/waiting/{profile_id}/deny", status_code=204)
-async def deny(session_id: UUID, profile_id: UUID, ctx: OrgLeader, db: Db) -> None:
+async def deny(session_id: UUID, profile_id: Identity, ctx: OrgLeader, db: Db) -> None:
     await get_session_row(db, ctx.org_id, session_id)
     await service.decide(db, ctx.org_id, session_id, profile_id, "denied", ctx.user.id)
     await _audit(db, ctx, "room.denied", session_id, profile_id)
@@ -114,9 +118,10 @@ async def set_my_hand(session_id: UUID, body: HandUpdate, ctx: OrgMember, db: Db
 
 
 @router.post("/hands/{profile_id}/lower", status_code=204)
-async def lower_hand(session_id: UUID, profile_id: UUID, ctx: OrgLeader, db: Db) -> None:
+async def lower_hand(session_id: UUID, profile_id: Identity, ctx: OrgLeader, db: Db) -> None:
+    """Lower someone's hand: a member's profile id or a guest's "guest_<id>"."""
     await get_session_row(db, ctx.org_id, session_id)
-    await service.set_hand(db, ctx.org_id, session_id, profile_id, False)
+    await service.lower_hand(db, ctx.org_id, session_id, profile_id)
 
 
 # --- Leader controls (LiveKit server API) ---------------------------------------------
@@ -124,7 +129,7 @@ async def lower_hand(session_id: UUID, profile_id: UUID, ctx: OrgLeader, db: Db)
 
 @router.post("/participants/{profile_id}/mute")
 async def mute(
-    session_id: UUID, profile_id: UUID, ctx: OrgLeader, db: Db, livekit: LiveKit
+    session_id: UUID, profile_id: Identity, ctx: OrgLeader, db: Db, livekit: LiveKit
 ) -> dict[str, int]:
     session = await get_session_row(db, ctx.org_id, session_id)
     muted = await service.mute(livekit, session["room_name"], profile_id)
@@ -154,7 +159,7 @@ async def set_mic_policy(
 @router.post("/participants/{profile_id}/speak", status_code=204)
 async def allow_speaking(
     session_id: UUID,
-    profile_id: UUID,
+    profile_id: Identity,
     body: SpeakUpdate,
     ctx: OrgLeader,
     db: Db,
@@ -169,10 +174,11 @@ async def allow_speaking(
 
 @router.post("/participants/{profile_id}/remove", status_code=204)
 async def remove(
-    session_id: UUID, profile_id: UUID, ctx: OrgLeader, db: Db, livekit: LiveKit
+    session_id: UUID, profile_id: Identity, ctx: OrgLeader, db: Db, livekit: LiveKit
 ) -> None:
+    """Take someone out of the room. They can ask to come back, and wait to be let in."""
     session = await get_session_row(db, ctx.org_id, session_id)
-    await service.remove(db, livekit, ctx.org_id, session, profile_id)
+    await service.remove(db, livekit, ctx.org_id, session, profile_id, ctx.user.id)
     await _audit(db, ctx, "room.removed", session_id, profile_id)
 
 

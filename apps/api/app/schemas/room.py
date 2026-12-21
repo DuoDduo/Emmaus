@@ -31,14 +31,17 @@ class SpeakUpdate(ApiModel):
 
 
 class WaitingPerson(ApiModel):
-    profile_id: UUID
+    # A member's profile id, or "guest_<id>" for a guest (see app/core/identity.py).
+    profile_id: str
     display_name: str
     requested_at: datetime
+    is_guest: bool = False
 
 
 class ChatMessage(ApiModel):
     id: UUID
-    profile_id: UUID | None
+    # The sender's room identity: profile id, or "guest_<id>" for a guest.
+    profile_id: str | None
     display_name: str
     body: str
     created_at: datetime
@@ -49,9 +52,10 @@ class ChatCreate(ApiModel):
 
 
 class RaisedHand(ApiModel):
-    profile_id: UUID
+    profile_id: str
     display_name: str
     raised_at: datetime
+    is_guest: bool = False
 
 
 class HandUpdate(ApiModel):
