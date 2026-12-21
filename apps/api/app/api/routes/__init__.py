@@ -5,6 +5,7 @@ dependencies in app/api/deps.py.
 """
 
 from app.api.routes import (
+    bible,
     health,
     invitations,
     jobs,
@@ -32,6 +33,7 @@ ROUTERS = [
     recordings.router,
     reminders.router,
     notifications.router,
+    bible.router,
     webhooks.router,
     jobs.router,
 ]
