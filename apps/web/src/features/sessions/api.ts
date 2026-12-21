@@ -6,10 +6,11 @@ import type {
   JoinToken,
   Reminder,
   Session,
+  UpdateSessionInput,
 } from "@emmaus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useChurch } from "@/features/church/church-context";
-import { api, del, post } from "@/lib/api-client";
+import { api, del, patch, post } from "@/lib/api-client";
 
 /** Query keys in one place, so caches are easy to find and refresh. Scoped by church. */
 export const sessionKeys = {
@@ -59,6 +60,20 @@ export function useCreateSession() {
   return useMutation({
     mutationFn: (input: CreateSessionInput) => post<Session>(church.api("/sessions"), input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: sessionKeys.all(church.slug) }),
+  });
+}
+
+/** Leaders: change a session. Moving it moves members' reminders on the server. */
+export function useUpdateSession(id: string) {
+  const church = useChurch();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateSessionInput) =>
+      patch<Session>(church.api(`/sessions/${id}`), input),
+    onSuccess: (session) => {
+      queryClient.setQueryData(sessionKeys.detail(church.slug, id), session);
+      queryClient.invalidateQueries({ queryKey: sessionKeys.all(church.slug) });
+    },
   });
 }
 

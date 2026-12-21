@@ -47,6 +47,17 @@ class SessionCreate(ApiModel):
         return self
 
 
+class SessionUpdate(ApiModel):
+    """Body of PATCH /sessions/{id} (leaders). Only the fields sent are changed."""
+
+    title: Title | None = None
+    description: Description | None = None
+    starts_at: AwareDatetime | None = None
+    ends_at: AwareDatetime | None = None
+    passage: Passage | None = None
+    waiting_room: bool | None = None
+
+
 class JoinToken(ApiModel):
     """Response of POST /sessions/{id}/join: what the browser needs to enter the room."""
 

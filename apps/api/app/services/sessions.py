@@ -12,7 +12,7 @@ from supabase import AsyncClient
 
 from app.core.constants import SessionStatus
 from app.core.errors import AppError, not_found
-from app.schemas.session import Session, SessionCreate
+from app.schemas.session import Session, SessionCreate, SessionUpdate
 
 # room_name is read for internal use only; the Session model leaves it out.
 COLUMNS = (
@@ -85,7 +85,34 @@ async def create_session(
     return Session.model_validate(result.data[0])
 
 
-async def cancel_session(db: AsyncClient, org_id: UUID, session_id: UUID) -> None:
+async def update_session(
+    db: AsyncClient, org_id: UUID, session_id: UUID, data: SessionUpdate
+) -> tuple[Session, bool]:
+    """Changes a scheduled session. Returns the session and whether its start moved."""
+    session = await get_session_row(db, org_id, session_id)
+    if session["status"] in ("ended", "cancelled"):
+        raise AppError(409, "This session is no longer on the schedule")
+    changes = data.model_dump(mode="json", exclude_none=True)
+    starts = data.starts_at or datetime.fromisoformat(session["starts_at"])
+    ends = data.ends_at or (
+        datetime.fromisoformat(session["ends_at"]) if session.get("ends_at") else None
+    )
+    if ends and ends <= starts:
+        raise AppError(422, "The end time must be after the start time")
+    if not changes:
+        return Session.model_validate(session), False
+    moved = data.starts_at is not None and starts != datetime.fromisoformat(session["starts_at"])
+    result = await (
+        db.table("sessions")
+        .update(changes)
+        .eq("org_id", str(org_id))
+        .eq("id", str(session_id))
+        .execute()
+    )
+    return Session.model_validate({**session, **result.data[0]}), moved
+
+
+async def cancel_session(db: AsyncClient, org_id: UUID, session_id: UUID) -> dict[str, Any]:
     """Takes a session off the schedule. Live or finished sessions cannot be cancelled."""
     session = await get_session_row(db, org_id, session_id)
     if session["status"] != "scheduled":
@@ -97,6 +124,7 @@ async def cancel_session(db: AsyncClient, org_id: UUID, session_id: UUID) -> Non
         .eq("id", str(session_id))
         .execute()
     )
+    return session
 
 
 async def end_session(db: AsyncClient, org_id: UUID, session_id: UUID) -> None:

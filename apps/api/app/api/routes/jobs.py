@@ -7,8 +7,8 @@ so running a job twice at once, or late, is safe.
 
 from fastapi import APIRouter, Depends
 
-from app.api.deps import Db, Email, require_cron
-from app.services import email_outbox
+from app.api.deps import AppSettings, Db, Email, require_cron
+from app.services import email_outbox, reminders
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"], dependencies=[Depends(require_cron)])
 
@@ -19,7 +19,16 @@ async def send_emails(db: Db, email: Email) -> dict[str, int]:
     return await email_outbox.send_due(db, email)
 
 
+@router.api_route("/reminders", methods=["GET", "POST"])
+async def deliver_reminders(db: Db, settings: AppSettings) -> dict[str, int]:
+    """Turns due reminders into notifications and queued emails."""
+    return await reminders.deliver_due(db, settings.web_origin)
+
+
 @router.api_route("/tick", methods=["GET", "POST"])
-async def tick(db: Db, email: Email) -> dict[str, dict[str, int]]:
-    """Every job in order. This is what the schedulers call."""
-    return {"emails": await email_outbox.send_due(db, email)}
+async def tick(db: Db, email: Email, settings: AppSettings) -> dict[str, dict[str, int]]:
+    """Every job in order (reminders first, so their emails go out in the same run)."""
+    return {
+        "reminders": await reminders.deliver_due(db, settings.web_origin),
+        "emails": await email_outbox.send_due(db, email),
+    }

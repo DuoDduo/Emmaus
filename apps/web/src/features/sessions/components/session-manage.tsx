@@ -11,6 +11,7 @@ import { SessionRecordings } from "@/features/recordings/components/session-reco
 import { formatSessionTime } from "@/lib/format";
 import { useCancelSession, useEndSession, useSession } from "../api";
 import { KIND_LABELS } from "../kind-labels";
+import { SessionReschedule } from "./session-reschedule";
 
 const STATUS_BADGES: Record<SessionStatus, { label: string; tone: "neutral" | "live" }> = {
   scheduled: { label: "Scheduled", tone: "neutral" },
@@ -75,6 +76,7 @@ export function SessionManage({ sessionId }: { sessionId: string }) {
           )}
         </div>
         {actionError && <ErrorText>{actionError.message}</ErrorText>}
+        {session.status === "scheduled" && <SessionReschedule session={session} />}
       </Card>
 
       <SessionQuizzes sessionId={session.id} />

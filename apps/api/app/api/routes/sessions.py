@@ -5,7 +5,8 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import AwareDatetime
 
 from app.api.deps import AppSettings, Db, OrgLeader, OrgMember, get_current_user
-from app.schemas.session import JoinToken, Session, SessionCreate
+from app.schemas.session import JoinToken, Session, SessionCreate, SessionUpdate
+from app.services import reminders
 from app.services import sessions as service
 from app.services.room import create_room_token
 
@@ -38,10 +39,20 @@ async def get_session(session_id: UUID, ctx: OrgMember, db: Db):
     return await service.get_session(db, ctx.org_id, session_id)
 
 
+@router.patch("/{session_id}", response_model=Session)
+async def update_session(session_id: UUID, body: SessionUpdate, ctx: OrgLeader, db: Db):
+    """Change a scheduled session (leaders). Moving it moves members' reminders."""
+    session, moved = await service.update_session(db, ctx.org_id, session_id, body)
+    if moved:
+        await reminders.reschedule_for_session(db, ctx.org_id, session_id, session.starts_at)
+    return session
+
+
 @router.post("/{session_id}/cancel", status_code=204)
-async def cancel_session(session_id: UUID, ctx: OrgLeader, db: Db) -> None:
-    """Take a session off the schedule (leaders)."""
-    await service.cancel_session(db, ctx.org_id, session_id)
+async def cancel_session(session_id: UUID, ctx: OrgLeader, db: Db, settings: AppSettings) -> None:
+    """Take a session off the schedule (leaders). Reminders are cancelled."""
+    session = await service.cancel_session(db, ctx.org_id, session_id)
+    await reminders.cancel_for_session(db, ctx.org, session, settings.web_origin)
 
 
 @router.post("/{session_id}/end", status_code=204)

@@ -38,6 +38,16 @@ export const CreateSessionSchema = z
 
 export type CreateSessionInput = z.infer<typeof CreateSessionSchema>;
 
+/** Body of PATCH /sessions/:id (leaders). Only the fields sent change. */
+export interface UpdateSessionInput {
+  title?: string;
+  description?: string;
+  startsAt?: string;
+  endsAt?: string;
+  passage?: string;
+  waitingRoom?: boolean;
+}
+
 /** Query of GET /sessions. Both ends are optional; the default is "from now". */
 export const SessionRangeQuerySchema = z.object({
   from: DateTimeSchema.optional(),
