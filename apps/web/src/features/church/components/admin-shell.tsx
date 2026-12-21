@@ -11,12 +11,21 @@ import { RequireChurchRole } from "./require-church-role";
 export function AdminShell({ children }: { children: ReactNode }) {
   const { church } = useChurch();
   return (
-    <main className={cn("flex w-full flex-col gap-6 py-8 sm:py-10", GUTTER)}>
-      <div className="flex flex-col gap-3">
-        <p className="text-label font-semibold uppercase text-text-2">Manage {church.name}</p>
+    <main
+      className={cn(
+        "grid w-full gap-6 py-8 sm:py-10 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12",
+        GUTTER,
+      )}
+    >
+      <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-24 lg:self-start">
+        <p className="truncate text-small font-semibold text-text lg:px-3">
+          Manage {church.name}
+        </p>
         <AdminNav />
       </div>
-      <RequireChurchRole minimum="leader">{children}</RequireChurchRole>
+      <div className="min-w-0">
+        <RequireChurchRole minimum="leader">{children}</RequireChurchRole>
+      </div>
     </main>
   );
 }
@@ -33,9 +42,9 @@ export function AdminSection({
 }) {
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1.5 border-b border-line pb-5">
         <h1 className="text-h2">{title}</h1>
-        {intro && <p className="text-body text-text-2">{intro}</p>}
+        {intro && <p className="max-w-2xl text-body text-text-2">{intro}</p>}
       </div>
       {children}
     </section>

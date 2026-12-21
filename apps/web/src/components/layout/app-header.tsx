@@ -2,20 +2,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { GUTTER } from "./gutter";
+import { HeaderNav } from "./header-nav";
+import type { NavLink } from "./nav-link";
 import { ThemeToggle } from "./theme-toggle";
 
-export interface NavLink {
-  href: string;
-  label: string;
-  /** Hidden on phones, where space is short. */
-  wideOnly?: boolean;
-}
-
-/** Shared by header links and the account links next to them. */
-export const NAV_LINK_CLASSES = cn(
-  "shrink-0 rounded-pill px-3 py-2 text-small font-semibold",
-  "text-text no-underline hover:bg-panel",
-);
+export { NAV_LINK_CLASSES, type NavLink } from "./nav-link";
 
 interface AppHeaderProps {
   /** Where the logo goes. */
@@ -32,7 +23,10 @@ interface AppHeaderProps {
   cta?: ReactNode;
 }
 
-/** Top bar: identity, main navigation, account links and the theme switch. */
+/**
+ * Top bar: identity, main navigation, account links and the theme switch.
+ * A solid bar (no see-through blur), so text under it never muddies the links.
+ */
 export function AppHeader({
   homeHref,
   identity,
@@ -43,30 +37,19 @@ export function AppHeader({
   cta,
 }: AppHeaderProps) {
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-line bg-surface">
       {accentColor && <div aria-hidden className="h-1" style={{ background: accentColor }} />}
       <div className={cn("flex h-16 w-full items-center justify-between gap-2 sm:gap-4", GUTTER)}>
         <Link href={homeHref} aria-label={identityLabel} className="min-w-0 shrink-0 no-underline">
           {identity}
         </Link>
 
-        <nav
-          aria-label="Main"
-          className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none]"
-        >
-          {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={cn(NAV_LINK_CLASSES, link.wideOnly && "hidden sm:inline-block")}
-            >
-              {link.label}
-            </Link>
-          ))}
+        <div className="flex min-w-0 items-center gap-1">
+          <HeaderNav links={links} />
           {account}
           {cta}
           <ThemeToggle />
-        </nav>
+        </div>
       </div>
     </header>
   );

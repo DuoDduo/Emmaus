@@ -15,7 +15,7 @@ export function RegisterCta() {
   return (
     <Link
       href="/register"
-      className={cn(buttonStyles("primary", "sm"), "hidden shrink-0 md:inline-flex")}
+      className={cn(buttonStyles("primary", "sm"), "shrink-0 max-md:hidden")}
     >
       Bring your church
     </Link>

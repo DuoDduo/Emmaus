@@ -36,7 +36,7 @@ export function AccountNav({ compact = false }: { compact?: boolean }) {
       <Link
         href="/account"
         aria-label="Your account"
-        className={cn(NAV_LINK_CLASSES, "inline-flex size-9 items-center justify-center p-0")}
+        className={cn(NAV_LINK_CLASSES, "w-10 justify-center p-0")}
       >
         <UserRound size={18} aria-hidden />
       </Link>
