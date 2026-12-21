@@ -33,8 +33,8 @@ export function RoomScreen({ sessionId }: { sessionId: string }) {
         <Card className="flex flex-col gap-4">
           <p className="font-display text-title">Waiting for a leader to let you in</p>
           <p role="status" className="text-body text-text-2">
-            {session.data?.title ?? "This session"} has a waiting room. This page opens the room by
-            itself as soon as you are admitted.
+            A leader of {session.data?.title ?? "this session"} lets people in from the waiting
+            room. This page opens the room by itself as soon as you are admitted.
           </p>
           <Link href={href("schedule")} className={buttonStyles("secondary")}>
             Back to the schedule

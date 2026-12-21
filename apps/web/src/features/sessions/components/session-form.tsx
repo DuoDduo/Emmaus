@@ -3,7 +3,7 @@
 import { MIC_POLICIES, SESSION_KINDS, type MicPolicy, type SessionKind } from "@emmaus/shared";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Button, Card, Input, Select, Textarea } from "@/components/ui";
+import { Button, Card, Checkbox, Input, Select, Textarea } from "@/components/ui";
 import { useChurch } from "@/features/church/church-context";
 import { useCreateSession } from "../api";
 import { KIND_LABELS } from "../kind-labels";
@@ -37,6 +37,7 @@ export function SessionForm() {
   const [repeatWeekly, setRepeatWeekly] = useState(0);
   const [capacity, setCapacity] = useState("");
   const [micPolicy, setMicPolicy] = useState<MicPolicy>("open");
+  const [allowGuests, setAllowGuests] = useState(false);
   const [problem, setProblem] = useState<string>();
 
   function handleSubmit(event: FormEvent) {
@@ -54,6 +55,7 @@ export function SessionForm() {
         passage: passage.trim() || undefined,
         waitingRoom: true,
         micPolicy,
+        allowGuests,
         repeatWeekly,
         ...(Number(capacity) > 0 ? { capacity: Number(capacity) } : {}),
         ...(description.trim() ? { description: description.trim() } : {}),
@@ -99,6 +101,12 @@ export function SessionForm() {
             ))}
           </Select>
         )}
+        <Checkbox
+          label="Let guests join without an account"
+          description="People who are not members can join from the share link with just their name and email. You still let them in from the waiting room. To become members, they create an account."
+          checked={allowGuests}
+          onChange={(event) => setAllowGuests(event.target.checked)}
+        />
         <Input
           label="Starts"
           type="datetime-local"

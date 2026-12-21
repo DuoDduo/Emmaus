@@ -7,10 +7,12 @@ export interface JoinResult {
   startMuted?: boolean;
 }
 
+/** `profileId` is the room identity: a member's profile id, or "guest_<id>" for a guest. */
 export interface WaitingPerson {
   profileId: string;
   displayName: string;
   requestedAt: string;
+  isGuest?: boolean;
 }
 
 export interface ChatMessage {
@@ -25,4 +27,5 @@ export interface RaisedHand {
   profileId: string;
   displayName: string;
   raisedAt: string;
+  isGuest?: boolean;
 }

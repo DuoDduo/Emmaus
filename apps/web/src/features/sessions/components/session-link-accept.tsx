@@ -141,6 +141,17 @@ export function SessionLinkAccept({ token }: { token: string }) {
           <p className="text-small text-text-2">
             New people join {church.name} as members and are added to this session.
           </p>
+          {session.allowGuests && (
+            <>
+              <Link href={`/guest/${encodeURIComponent(token)}`} className={buttonStyles("ghost")}>
+                Join as a guest, without an account
+              </Link>
+              <p className="text-small text-text-2">
+                Guests give their name and email and are not members. To become a member, create an
+                account.
+              </p>
+            </>
+          )}
         </div>
       )}
     </Card>

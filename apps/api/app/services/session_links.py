@@ -29,7 +29,9 @@ from app.services.sessions import get_session_row
 ORG_COLUMNS = (
     "id, slug, name, tagline, description, logo_url, brand_color, allow_join_requests, status"
 )
-SESSION_COLUMNS = "id, org_id, title, kind, status, starts_at, ends_at, passage, share_token"
+SESSION_COLUMNS = (
+    "id, org_id, title, kind, status, starts_at, ends_at, passage, share_token, allow_guests"
+)
 
 
 def new_token() -> str:

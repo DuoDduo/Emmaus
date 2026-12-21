@@ -25,6 +25,8 @@ class SharedSession(ApiModel):
     starts_at: datetime
     ends_at: datetime | None
     passage: str | None
+    # Whether people may join without an account, with a name and email.
+    allow_guests: bool = False
 
 
 class SessionLinkPreview(ApiModel):

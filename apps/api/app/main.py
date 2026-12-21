@@ -42,7 +42,7 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=[settings.web_origin],
         allow_methods=["*"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", "X-Guest-Key"],
     )
     register_error_handlers(app)
     # Accept "api", "/api" or "/api/"; empty means routes sit at the root.

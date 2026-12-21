@@ -4,14 +4,14 @@ import { useConfirm } from "@/components/ui/dialog-provider";
 import type { SessionStatus } from "@emmaus/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Badge, Button, buttonStyles, Card, CardEyebrow } from "@/components/ui";
+import { Badge, Button, buttonStyles, Card, CardEyebrow, Checkbox } from "@/components/ui";
 import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
 import { useChurch } from "@/features/church/church-context";
 import { SessionQuizzes } from "@/features/quiz/components/session-quizzes";
 import { SessionRecordings } from "@/features/recordings/components/session-recordings";
 import { AttendancePanel } from "@/features/structure/components/attendance-panel";
 import { formatSessionTime } from "@/lib/format";
-import { useCancelSession, useEndSession, useSession } from "../api";
+import { useCancelSession, useEndSession, useSession, useUpdateSession } from "../api";
 import { KIND_LABELS } from "../kind-labels";
 import { Registrants } from "./registration-panel";
 import { SessionActions } from "./session-actions";
@@ -33,12 +33,13 @@ export function SessionManage({ sessionId }: { sessionId: string }) {
   const cancel = useCancelSession(sessionId);
   const confirm = useConfirm();
   const end = useEndSession(sessionId);
+  const update = useUpdateSession(sessionId);
 
   if (isPending) return <LoadingText />;
   if (isError) return <ErrorText>{error.message}</ErrorText>;
 
   const badge = STATUS_BADGES[session.status];
-  const actionError = cancel.error ?? end.error;
+  const actionError = cancel.error ?? end.error ?? update.error;
 
   async function handleCancel() {
     const ok = await confirm({
@@ -111,6 +112,15 @@ export function SessionManage({ sessionId }: { sessionId: string }) {
             </Button>
           )}
         </div>
+        {session.status !== "cancelled" && session.status !== "ended" && (
+          <Checkbox
+            label="Let guests join without an account"
+            description="People who are not members can join from the share link with their name and email. You let them in from the waiting room. They are not members unless they create an account."
+            checked={session.allowGuests}
+            disabled={update.isPending}
+            onChange={(event) => update.mutate({ allowGuests: event.target.checked })}
+          />
+        )}
         {actionError && <ErrorText>{actionError.message}</ErrorText>}
         <div className="border-t border-line pt-4">
           <SessionActions

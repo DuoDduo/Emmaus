@@ -50,7 +50,7 @@ jobs:
 
       # These routes need a server (live data per church, invitation tokens).
       - name: Leave out server-only pages
-        run: rm -rf "apps/web/src/app/c" "apps/web/src/app/(site)/invite"
+        run: rm -rf "apps/web/src/app/c" "apps/web/src/app/(site)/invite" "apps/web/src/app/guest"
 
       - name: Build static site
         working-directory: apps/web
