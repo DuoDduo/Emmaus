@@ -86,6 +86,7 @@ schemas in [`packages/shared/src/schemas`](../packages/shared/src/schemas).
 | POST | `/recordings` | Leader | `{ sessionId }` | `Recording` (201); 503 if R2 is not set up |
 | POST | `/recordings/:id/stop` | Leader | | 204 |
 | GET | `/recordings/:id/playback` | Member | | `{ url, expiresAt }` (1 hour) |
+| GET | `/recordings/:id/download` | Member | | `{ url, expiresAt }` (1 hour). The link saves the file as "Title YYYY-MM-DD.mp4" |
 
 ### Reminders
 

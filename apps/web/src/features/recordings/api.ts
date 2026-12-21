@@ -190,3 +190,15 @@ export function useUploadMedia(onProgress: (share: number) => void) {
     },
   );
 }
+
+/** Members save a recording to their device: fetches a private download link (it names
+ * the file) and starts the download. */
+export function useDownloadRecording(recordingId: string) {
+  const church = useChurch();
+  return useMutation({
+    mutationFn: () => api<PlaybackLink>(church.api(`/recordings/${recordingId}/download`)),
+    onSuccess: (link) => {
+      window.location.assign(link.url);
+    },
+  });
+}

@@ -237,3 +237,19 @@ def test_another_churchs_series_cannot_be_used(as_user, db, media) -> None:
     assert response.status_code == 404
     assert as_user(PASTOR).get(f"{BASE}/series").json() == []
     assert as_user(PASTOR).delete(f"{BASE}/series/{hope_series}").status_code == 404
+
+
+def test_members_download_a_recording_under_its_title_and_day(as_user, db, media) -> None:
+    item = next(r for r in db.tables["recordings"] if r["id"] == REC_GRACE)
+    item["title"] = "Friday study: Luke 24!"
+    link = as_user(MEMBER).get(f"{BASE}/recordings/{REC_GRACE}/download")
+    assert link.status_code == 200
+    assert 'attachment; filename="Friday study Luke 24 2026-12-20.mp4"' in link.json()["url"]
+    # Playing stays a plain link (no download prompt).
+    play = as_user(MEMBER).get(f"{BASE}/recordings/{REC_GRACE}/playback").json()["url"]
+    assert "disposition" not in play
+
+
+def test_hidden_items_cannot_be_downloaded_by_members(as_user, db, media) -> None:
+    next(r for r in db.tables["recordings"] if r["id"] == REC_GRACE)["published"] = False
+    assert as_user(MEMBER).get(f"{BASE}/recordings/{REC_GRACE}/download").status_code == 404
