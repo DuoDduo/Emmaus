@@ -23,6 +23,8 @@ export interface Invitation {
 /** Returned once, when the invitation is made: the link to send. */
 export interface InvitationCreated extends Invitation {
   link: string;
+  /** True when Emmaus also emailed the link to the invited person. */
+  emailed?: boolean;
 }
 
 /** GET /invitations/:token, before accepting. The email is masked. */

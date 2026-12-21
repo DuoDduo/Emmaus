@@ -1,7 +1,8 @@
 """Invitation links.
 
-The admin gets a link to send however the church communicates (email, WhatsApp,
-the church notice sheet). Only a SHA-256 hash of the token is stored, so a
+Emmaus emails the invited person a link, in the church's own style, and the admin
+also gets the link to send however the church communicates (WhatsApp, the church
+notice sheet). Only a SHA-256 hash of the token is stored, so a
 database leak does not leak working links.
 """
 
@@ -27,7 +28,14 @@ from app.schemas.invitation import (
     InvitationState,
 )
 from app.schemas.organization import PublicOrganization
-from app.services import audit, entitlements, members
+from app.services import (
+    audit,
+    church_messages,
+    email_outbox,
+    email_templates,
+    entitlements,
+    members,
+)
 
 COLUMNS = "id, org_id, email, role, created_at, expires_at, accepted_at, revoked_at"
 
@@ -89,7 +97,63 @@ async def create(
         metadata={"role": data.role},
     )
     link = f"{settings.web_origin.rstrip('/')}/invite/{token}"
-    return InvitationCreated.model_validate({**created, "state": "open", "link": link})
+    emailed = await _email_invitation(db, org_id, actor, created, link)
+    return InvitationCreated.model_validate(
+        {**created, "state": "open", "link": link, "emailed": emailed}
+    )
+
+
+ROLE_NAMES = {"member": "member", "leader": "leader", "pastor": "pastor", "admin": "admin"}
+
+
+async def _email_invitation(
+    db: AsyncClient, org_id: UUID, actor: AuthUser, invitation: dict[str, Any], link: str
+) -> bool:
+    """Queues the invitation email. Returns False if the church could not be read."""
+    org_rows = await (
+        db.table("organizations").select("id, name").eq("id", str(org_id)).limit(1).execute()
+    )
+    if not org_rows.data:
+        return False
+    org = await church_messages.with_style(db, org_rows.data[0])
+    messages = org["_messages"]
+    inviter = await (
+        db.table("profiles").select("display_name").eq("id", str(actor.id)).limit(1).execute()
+    )
+    inviter_name = (inviter.data[0].get("display_name") if inviter.data else None) or "Someone"
+    values = {"name": "friend", "church": org["name"]}
+    role = ROLE_NAMES.get(invitation["role"], invitation["role"])
+    html, text = email_templates.render(
+        church=org["name"],
+        heading=f"You are invited to {org['name']}",
+        lines=[
+            f"{inviter_name} invited you to join {org['name']} on Emmaus as a {role}.",
+            "Open the link to accept. New to Emmaus? You can create your account there: "
+            "use this email address.",
+            f"The link works for {INVITATION_TTL_DAYS} days.",
+        ],
+        button="Accept the invitation",
+        url=link,
+        brand_color=org.get("brand_color"),
+        logo_url=org.get("logo_url"),
+        greeting=church_messages.fill(messages.greeting, values) if messages.greeting else None,
+        signature=(
+            church_messages.fill(messages.signature, values) if messages.signature else None
+        ),
+    )
+    await email_outbox.enqueue(
+        db,
+        to_email=invitation["email"],
+        subject=f"You are invited to join {org['name']} on Emmaus",
+        html=html,
+        text=text,
+        kind="invitation",
+        idempotency_key=f"invitation:{invitation['id']}",
+        org_id=org_id,
+        from_name=messages.sender_name,
+        reply_to=messages.reply_to,
+    )
+    return True
 
 
 async def list_open(db: AsyncClient, org_id: UUID) -> list[Invitation]:

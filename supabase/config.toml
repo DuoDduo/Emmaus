@@ -11,7 +11,10 @@ sql_paths = ["./seed.sql"]
 
 [auth]
 site_url = "http://localhost:3000"
-additional_redirect_urls = ["http://localhost:3000/auth/callback", "http://localhost:3000/reset-password"]
+# Sign-up and sign-in links return to the page the person came from (an invitation,
+# the church form, a session), so every page on the site is allowed. In the hosted
+# project, add the same pattern for the real address: https://your-site/**
+additional_redirect_urls = ["http://localhost:3000/**"]
 
 [auth.email]
 enable_signup = true

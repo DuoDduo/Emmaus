@@ -328,3 +328,26 @@ def test_reserved_church_addresses_are_refused(as_user) -> None:
         "/orgs", json={**APPLICATION, "name": "Admin", "slug": "admin"}
     )
     assert response.status_code == 422
+
+
+def test_the_invited_person_is_emailed_the_link(as_user, db) -> None:
+    created = as_user(ADMIN).post(
+        "/orgs/grace/invitations", json={"email": "New.Person@Example.com", "role": "member"}
+    )
+    assert created.status_code == 201
+    body = created.json()
+    assert body["emailed"] is True
+
+    email = db.tables["email_outbox"][-1]
+    assert email["to_email"] == "new.person@example.com"
+    assert email["kind"] == "invitation"
+    assert "invited" in email["subject"]
+    assert body["link"] in email["html_body"] and body["link"] in email["text_body"]
+
+
+def test_a_new_person_signs_up_with_the_invited_email_and_joins(as_user, db) -> None:
+    token = invite(as_user)
+    assert as_user(OUTSIDER).get("/orgs/grace").status_code == 403
+    assert as_user(OUTSIDER).post(f"/invitations/{token}/accept").status_code == 200
+    members = [m for m in db.tables["organization_members"] if m["profile_id"] == str(OUTSIDER.id)]
+    assert members and members[0]["status"] == "active"

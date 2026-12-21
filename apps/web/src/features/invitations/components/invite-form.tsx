@@ -10,8 +10,8 @@ import { useChurch } from "@/features/church/church-context";
 import { useCreateInvitation } from "../api";
 
 /**
- * Admins invite someone by email and get a link to send. Emmaus does not send email
- * yet, so the link is shown here to copy into email, WhatsApp or a text message.
+ * Admins invite someone by email. Emmaus emails them the link, and it is also shown
+ * here to copy into WhatsApp or a text message.
  */
 export function InviteForm() {
   const { role: myRole } = useChurch();
@@ -69,7 +69,7 @@ export function InviteForm() {
           ))}
         </Select>
         <Button type="submit" disabled={create.isPending}>
-          {create.isPending ? "Creating…" : "Create link"}
+          {create.isPending ? "Sending…" : "Send invitation"}
         </Button>
       </form>
       <p className="text-small text-text-2">{ROLE_DESCRIPTIONS[role]}</p>
@@ -78,8 +78,13 @@ export function InviteForm() {
       {create.data && (
         <div className="flex flex-col gap-2 rounded-input border border-line bg-panel p-3">
           <p className="text-small font-semibold">
-            Send this link to {create.data.email}. It works once, for 14 days, and only for that
-            email address. It is shown only now.
+            {create.data.emailed
+              ? `We emailed the invitation to ${create.data.email}. You can also send them this link.`
+              : `Send this link to ${create.data.email}.`}
+          </p>
+          <p className="text-small text-text-2">
+            It works once, for 14 days, and only for that email address. New people create their
+            account from the link. The link is shown only now.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <code className="min-w-0 flex-1 break-all text-small">{create.data.link}</code>

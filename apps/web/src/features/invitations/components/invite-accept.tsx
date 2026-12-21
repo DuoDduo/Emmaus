@@ -8,6 +8,7 @@ import { ROLE_LABELS } from "@/features/auth/role-labels";
 import { useAuth } from "@/features/auth/use-auth";
 import { ChurchMark } from "@/features/church/components/church-mark";
 import { churchHref } from "@/lib/church-path";
+import { supabase } from "@/lib/supabase";
 import { useAcceptInvitation, useInvitationPreview } from "../api";
 
 const STATE_MESSAGES = {
@@ -71,6 +72,19 @@ export function InviteAccept({ token }: { token: string }) {
             {accept.isPending ? "Joining…" : `Join ${church.name}`}
           </Button>
           {accept.isError && <ErrorText>{accept.error.message}</ErrorText>}
+          <p className="text-small text-text-2">
+            Signed in as {session.user.email}.{" "}
+            <button
+              type="button"
+              className="font-semibold text-text underline underline-offset-2"
+              onClick={async () => {
+                await supabase.auth.signOut();
+                accept.reset();
+              }}
+            >
+              Use another account
+            </button>
+          </p>
         </>
       ) : (
         <div className="flex flex-col gap-2">

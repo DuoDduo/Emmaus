@@ -33,6 +33,8 @@ class InvitationCreated(Invitation):
     """
 
     link: str
+    # True when Emmaus also emailed the link to the invited person.
+    emailed: bool = False
 
 
 class InvitationPreview(ApiModel):
