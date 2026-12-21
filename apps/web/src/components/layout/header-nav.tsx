@@ -16,8 +16,17 @@ function isCurrent(pathname: string, href: string, all: NavLink[]): boolean {
   return !isHome && pathname.startsWith(`${href}/`);
 }
 
-/** The main links: inline on wide screens, behind a Menu button on phones and tablets. */
-export function HeaderNav({ links }: { links: NavLink[] }) {
+/**
+ * The main links: inline on wide screens, behind a Menu button on phones and tablets,
+ * unless the page has its own bar for them there (`mobileMenu={false}`).
+ */
+export function HeaderNav({
+  links,
+  mobileMenu = true,
+}: {
+  links: NavLink[];
+  mobileMenu?: boolean;
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -55,19 +64,21 @@ export function HeaderNav({ links }: { links: NavLink[] }) {
         ))}
       </nav>
 
-      <button
-        ref={button}
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((value) => !value)}
-        className={cn(NAV_LINK_CLASSES, "inline-flex items-center gap-1.5 lg:hidden")}
-      >
-        {open ? <X size={18} aria-hidden /> : <Menu size={18} aria-hidden />}
-        Menu
-      </button>
+      {mobileMenu && (
+        <button
+          ref={button}
+          type="button"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((value) => !value)}
+          className={cn(NAV_LINK_CLASSES, "inline-flex items-center gap-1.5 lg:hidden")}
+        >
+          {open ? <X size={18} aria-hidden /> : <Menu size={18} aria-hidden />}
+          Menu
+        </button>
+      )}
 
-      {open && (
+      {mobileMenu && open && (
         <nav
           id={panelId}
           aria-label="Main"

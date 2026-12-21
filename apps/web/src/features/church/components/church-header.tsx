@@ -6,7 +6,8 @@ import { NotificationBell } from "@/features/notifications/components/notificati
 import { useChurch } from "../church-context";
 import { ChurchMark } from "./church-mark";
 
-/** The header inside a church: its own name and mark, and links by role. */
+/** The header inside a church: its own name and mark, and links by role (on phones the
+ * same links are in the tab bar along the bottom, so there is no Menu button). */
 export function ChurchHeader() {
   const { church, href, can } = useChurch();
 
@@ -33,6 +34,7 @@ export function ChurchHeader() {
         </span>
       }
       links={links}
+      mobileMenu={false}
       account={
         <>
           <NotificationBell />
