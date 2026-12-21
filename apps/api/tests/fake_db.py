@@ -170,6 +170,25 @@ class Query:
         )
         return self
 
+    def ilike(self, column: str, pattern: str) -> "Query":
+        import re
+
+        parts, i = [], 0
+        while i < len(pattern):
+            ch = pattern[i]
+            if ch == "\\" and i + 1 < len(pattern):
+                parts.append(re.escape(pattern[i + 1]))
+                i += 2
+                continue
+            parts.append(".*" if ch == "%" else "." if ch == "_" else re.escape(ch))
+            i += 1
+        regex = re.compile("^" + "".join(parts) + "$", re.IGNORECASE | re.DOTALL)
+        self.filters.append(
+            lambda row: _value(row, column) is not None
+            and bool(regex.match(str(_value(row, column))))
+        )
+        return self
+
     def in_(self, column: str, values: list[Any]) -> "Query":
         wanted = {str(v) for v in values}
         self.filters.append(lambda row: str(_value(row, column)) in wanted)

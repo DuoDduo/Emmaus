@@ -10,7 +10,7 @@ import type {
   SlugCheck,
   UpdateOrganizationInput,
 } from "@emmaus/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { meKey } from "@/features/auth/api";
 import { api, patch, post } from "@/lib/api-client";
 import { churchApi } from "@/lib/church-path";
@@ -19,7 +19,7 @@ export const churchKeys = {
   view: (slug: string) => ["church", slug] as const,
   public: (slug: string) => ["church", slug, "public"] as const,
   onboarding: (slug: string) => ["church", slug, "onboarding"] as const,
-  audit: (slug: string) => ["church", slug, "audit"] as const,
+  audit: (slug: string, action = "") => ["church", slug, "audit", action] as const,
 };
 
 /** The church and the caller's role in it. Errors (403, 404) are shown, not retried. */
@@ -48,10 +48,21 @@ export function useOnboarding(slug: string) {
   });
 }
 
-export function useAuditLog(slug: string) {
-  return useQuery({
-    queryKey: churchKeys.audit(slug),
-    queryFn: () => api<AuditEntry[]>(churchApi(slug, "/audit")),
+export const AUDIT_PAGE = 50;
+
+/** The church's audit log, newest first, a page at a time; `action` filters by text. */
+export function useAuditLog(slug: string, action = "") {
+  return useInfiniteQuery({
+    queryKey: churchKeys.audit(slug, action),
+    initialPageParam: "",
+    queryFn: ({ pageParam }) => {
+      const query = new URLSearchParams({ limit: String(AUDIT_PAGE) });
+      if (pageParam) query.set("before", pageParam);
+      if (action.trim()) query.set("action", action.trim());
+      return api<AuditEntry[]>(churchApi(slug, `/audit?${query}`));
+    },
+    getNextPageParam: (last: AuditEntry[]) =>
+      last.length < AUDIT_PAGE ? undefined : last[last.length - 1]?.createdAt,
   });
 }
 

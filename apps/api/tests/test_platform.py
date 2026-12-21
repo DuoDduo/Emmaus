@@ -140,3 +140,29 @@ def test_provider_status_never_reveals_secrets(staff) -> None:
     assert secret not in text and "xkeysib" not in text and "whsec" not in text
     status = {p["name"]: p["configured"] for p in response.json()}
     assert status["Stripe"] is True and status["Brevo"] is True and status["Paystack"] is False
+
+
+def test_audit_logs_filter_by_action_and_page_back_in_time(staff, as_user, db) -> None:
+    grace = GRACE
+    db.tables["audit_logs"] = [
+        {
+            "id": 100 + i,
+            "org_id": grace,
+            "actor_id": str(OWNER.id),
+            "action": "member.removed" if i % 2 else "session.created",
+            "target_type": None,
+            "target_id": None,
+            "metadata": {},
+            "created_at": f"2026-12-0{i + 1}T10:00:00+00:00",
+        }
+        for i in range(6)
+    ]
+    newest = staff.get("/platform/audit?limit=2").json()
+    assert [e["id"] for e in newest] == [105, 104]
+    older = staff.get("/platform/audit", params={"limit": 2, "before": newest[-1]["createdAt"]})
+    assert [e["id"] for e in older.json()] == [103, 102]
+    removed = staff.get("/platform/audit?action=MEMBER").json()
+    assert [e["id"] for e in removed] == [105, 103, 101]
+
+    church = as_user(OWNER).get("/orgs/grace/audit", params={"action": "session", "limit": 2})
+    assert [e["id"] for e in church.json()] == [104, 102]

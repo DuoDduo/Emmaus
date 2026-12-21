@@ -75,6 +75,9 @@ def test_staff_approve_and_the_church_opens(as_user, db, staff) -> None:
     told = db.tables["email_outbox"][-1]
     assert told["to_email"] == APPLICANT.email and "approved" in told["subject"]
     assert db.tables["audit_logs"][-1]["action"] == "platform.church_approved"
+    bell = as_user(APPLICANT).get("/orgs/calvary/notifications").json()
+    assert bell[0]["title"] == "Calvary Chapel is approved"
+    assert bell[0]["link"] == "/c/calvary/admin"
 
     twice = as_user(STAFF).post(f"/platform/churches/{org_id}/approve")
     assert twice.status_code == 409

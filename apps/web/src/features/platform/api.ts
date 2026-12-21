@@ -8,7 +8,7 @@ import type {
   PlatformUser,
   ProviderStatus,
 } from "@emmaus/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, del, patch, post } from "@/lib/api-client";
 
 const key = (...parts: string[]) => ["platform", ...parts] as const;
@@ -42,10 +42,21 @@ export function usePlatformUsers(search: string) {
   });
 }
 
-export function usePlatformAudit() {
-  return useQuery({
-    queryKey: key("audit"),
-    queryFn: () => api<PlatformAuditEntry[]>("/platform/audit?limit=100"),
+export const AUDIT_PAGE = 100;
+
+/** The whole audit log, newest first, a page at a time; `action` filters by text. */
+export function usePlatformAudit(action = "") {
+  return useInfiniteQuery({
+    queryKey: key("audit", action),
+    initialPageParam: "",
+    queryFn: ({ pageParam }) => {
+      const query = new URLSearchParams({ limit: String(AUDIT_PAGE) });
+      if (pageParam) query.set("before", pageParam);
+      if (action.trim()) query.set("action", action.trim());
+      return api<PlatformAuditEntry[]>(`/platform/audit?${query}`);
+    },
+    getNextPageParam: (last: PlatformAuditEntry[]) =>
+      last.length < AUDIT_PAGE ? undefined : last[last.length - 1]?.createdAt,
   });
 }
 

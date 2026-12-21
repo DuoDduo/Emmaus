@@ -15,6 +15,7 @@ import {
   useDeleteUser,
   useSetUserSuspended,
 } from "../api";
+import { useDebounced } from "@/lib/use-debounced";
 import { ApplicationsPanel } from "./applications-panel";
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "Never");
@@ -391,11 +392,26 @@ function UsersPanel() {
 }
 
 function AuditPanel() {
-  const audit = usePlatformAudit();
+  const [filter, setFilter] = useState("");
+  const action = useDebounced(filter);
+  const audit = usePlatformAudit(action);
+  const entries = audit.data?.pages.flat() ?? [];
   return (
-    <Panel id="audit" title="Audit log (latest 100)">
+    <Panel id="audit" title="Audit log">
+      <Input
+        label="Filter by action"
+        hint="For example church_approved, suspended or member."
+        type="search"
+        value={filter}
+        onChange={(event) => setFilter(event.target.value)}
+        className="max-w-sm"
+      />
+      {audit.isPending && <LoadingRows rows={3} />}
       {audit.isError && <ErrorText>{audit.error.message}</ErrorText>}
-      {audit.data && (
+      {audit.isSuccess && entries.length === 0 && (
+        <p className="text-small text-text-2">Nothing matches that filter.</p>
+      )}
+      {entries.length > 0 && (
         <Table>
           <thead>
             <tr>
@@ -406,7 +422,7 @@ function AuditPanel() {
             </tr>
           </thead>
           <tbody>
-            {audit.data.map((entry) => (
+            {entries.map((entry) => (
               <tr key={entry.id}>
                 <Td className="whitespace-nowrap text-text-2">{when(entry.createdAt)}</Td>
                 <Td className="font-semibold">{entry.action}</Td>
@@ -418,6 +434,16 @@ function AuditPanel() {
             ))}
           </tbody>
         </Table>
+      )}
+      {audit.hasNextPage && (
+        <Button
+          variant="secondary"
+          className="self-start"
+          disabled={audit.isFetchingNextPage}
+          onClick={() => audit.fetchNextPage()}
+        >
+          {audit.isFetchingNextPage ? "Loading…" : "Load older"}
+        </Button>
       )}
     </Panel>
   );

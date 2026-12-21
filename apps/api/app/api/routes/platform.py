@@ -3,6 +3,7 @@
 Who is staff is kept in the platform_admins table, changed only with SQL.
 """
 
+from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -75,8 +76,11 @@ async def audit_log(
     db: Db,
     org_id: Annotated[UUID | None, Query(alias="orgId")] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 200,
+    before: datetime | None = None,
+    action: Annotated[str | None, Query(max_length=80)] = None,
 ):
-    return await service.list_audit(db, org_id, limit)
+    """Newest first. `before` pages back in time; `action` filters by text in the action."""
+    return await service.list_audit(db, org_id, limit, before, action)
 
 
 @router.get("/health", response_model=Health)

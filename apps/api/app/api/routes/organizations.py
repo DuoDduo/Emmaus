@@ -1,5 +1,6 @@
 """Churches: register one, read its public page, manage its profile and setup."""
 
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
@@ -67,9 +68,15 @@ async def get_onboarding(ctx: OrgAdmin, db: Db):
 
 
 @router.get("/{org_slug}/audit", response_model=list[AuditEntry])
-async def get_audit_log(ctx: OrgAdmin, db: Db):
-    """The latest 100 actions in this church (admins)."""
-    return await audit.list_entries(db, ctx.org_id)
+async def get_audit_log(
+    ctx: OrgAdmin,
+    db: Db,
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+    before: datetime | None = None,
+    action: Annotated[str | None, Query(max_length=80)] = None,
+):
+    """Actions in this church, newest first (admins). `before` pages back in time."""
+    return await audit.list_entries(db, ctx.org_id, limit, before, action)
 
 
 @router.post("/{org_slug}/transfer-ownership", status_code=204)

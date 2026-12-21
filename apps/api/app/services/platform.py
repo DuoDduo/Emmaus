@@ -221,13 +221,21 @@ async def set_user_suspended(
 
 
 async def list_audit(
-    db: AsyncClient, org_id: UUID | None = None, limit: int = 200
+    db: AsyncClient,
+    org_id: UUID | None = None,
+    limit: int = 200,
+    before: datetime | None = None,
+    action: str | None = None,
 ) -> list[PlatformAuditEntry]:
     query = db.table("audit_logs").select(
         "id, org_id, actor_id, action, target_type, target_id, metadata, created_at"
     )
     if org_id:
         query = query.eq("org_id", str(org_id))
+    if before:
+        query = query.lt("created_at", before.isoformat())
+    if action and action.strip():
+        query = query.ilike("action", audit.action_pattern(action))
     result = await query.order("created_at", desc=True).limit(limit).execute()
     return [PlatformAuditEntry.model_validate(row) for row in result.data]
 
