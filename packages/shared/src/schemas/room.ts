@@ -3,6 +3,8 @@ export interface JoinResult {
   status: "admitted" | "waiting";
   token: string | null;
   url: string | null;
+  /** Join with the microphone off (the session's microphone setting). */
+  startMuted?: boolean;
 }
 
 export interface WaitingPerson {

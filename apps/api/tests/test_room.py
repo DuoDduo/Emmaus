@@ -10,7 +10,7 @@ JOIN = f"/orgs/grace/sessions/{SESSION_GRACE}/join"
 
 
 def admit_member(as_user) -> None:
-    assert as_user(MEMBER).post(JOIN).json() == {"status": "waiting", "token": None, "url": None}
+    assert as_user(MEMBER).post(JOIN).json()["status"] == "waiting"
     assert as_user(PASTOR).post(f"{ROOM}/waiting/{MEMBER.id}/admit").status_code == 204
 
 

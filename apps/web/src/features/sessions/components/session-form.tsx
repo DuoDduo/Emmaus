@@ -1,12 +1,13 @@
 "use client";
 
-import { SESSION_KINDS, type SessionKind } from "@emmaus/shared";
+import { MIC_POLICIES, SESSION_KINDS, type MicPolicy, type SessionKind } from "@emmaus/shared";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button, Card, Input, Select, Textarea } from "@/components/ui";
 import { useChurch } from "@/features/church/church-context";
 import { useCreateSession } from "../api";
 import { KIND_LABELS } from "../kind-labels";
+import { MIC_LABELS } from "../mic-labels";
 
 /** "2026-12-20T19:00", the value a datetime-local field expects, for now. */
 function nowForInput(): string {
@@ -22,7 +23,8 @@ function findProblem(title: string, startsAt: string): string | undefined {
   return undefined;
 }
 
-/** Leaders plan a session: title, kind, start time, passage and a short description. */
+/** Leaders plan a session: title, kind, who may use their microphone, start time,
+ * passage and a short description. */
 export function SessionForm() {
   const router = useRouter();
   const { href } = useChurch();
@@ -34,6 +36,7 @@ export function SessionForm() {
   const [description, setDescription] = useState("");
   const [repeatWeekly, setRepeatWeekly] = useState(0);
   const [capacity, setCapacity] = useState("");
+  const [micPolicy, setMicPolicy] = useState<MicPolicy>("open");
   const [problem, setProblem] = useState<string>();
 
   function handleSubmit(event: FormEvent) {
@@ -50,6 +53,7 @@ export function SessionForm() {
         startsAt: new Date(startsAt).toISOString(),
         passage: passage.trim() || undefined,
         waitingRoom: true,
+        micPolicy,
         repeatWeekly,
         ...(Number(capacity) > 0 ? { capacity: Number(capacity) } : {}),
         ...(description.trim() ? { description: description.trim() } : {}),
@@ -81,6 +85,20 @@ export function SessionForm() {
             </option>
           ))}
         </Select>
+        {kind !== "livestream" && (
+          <Select
+            label="Microphones"
+            hint={MIC_LABELS[micPolicy].help}
+            value={micPolicy}
+            onChange={(event) => setMicPolicy(event.target.value as MicPolicy)}
+          >
+            {MIC_POLICIES.map((option) => (
+              <option key={option} value={option}>
+                {MIC_LABELS[option].label}
+              </option>
+            ))}
+          </Select>
+        )}
         <Input
           label="Starts"
           type="datetime-local"

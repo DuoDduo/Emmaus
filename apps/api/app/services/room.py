@@ -13,13 +13,20 @@ from app.schemas.session import JoinToken
 
 
 def create_room_token(
-    settings: Settings, user: AuthUser, role: OrgRole, room_name: str, kind: SessionKind
+    settings: Settings,
+    user: AuthUser,
+    role: OrgRole,
+    room_name: str,
+    kind: SessionKind,
+    sources: list[str] | None = None,
 ) -> JoinToken:
     """A signed token that lets one member join one room for 2 hours.
 
     - Leaders (and above, in this church) can manage the room.
     - In a livestream, members watch and listen but cannot publish.
     - Everyone can send data messages (hand raise, reactions, Bible moves).
+    - `sources`, when given, limits what they may publish (the session's microphone
+      setting leaves out the microphone for guests; see services/mics.py).
     """
     is_leader = has_role(role, "leader")
     grants = api.VideoGrants(
@@ -29,6 +36,7 @@ def create_room_token(
         can_publish=is_leader or kind != "livestream",
         can_publish_data=True,
         can_subscribe=True,
+        can_publish_sources=sources,
     )
     token = (
         api.AccessToken(settings.livekit_api_key, settings.livekit_api_secret)

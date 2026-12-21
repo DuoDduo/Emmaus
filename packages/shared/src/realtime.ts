@@ -32,7 +32,7 @@ export const RealtimeMessageSchema = z.discriminatedUnion("type", [
   // Something saved on the server changed; others reload that part of the room.
   z.object({
     type: z.literal("room.refresh"),
-    what: z.enum(["chat", "hands", "waiting"]),
+    what: z.enum(["chat", "hands", "waiting", "session"]),
   }),
 ]);
 

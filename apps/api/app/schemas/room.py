@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import StringConstraints
 
+from app.core.constants import MicPolicy
 from app.schemas.common import ApiModel
 
 
@@ -13,6 +14,20 @@ class JoinResult(ApiModel):
     status: Literal["admitted", "waiting"]
     token: str | None = None
     url: str | None = None
+    # Join with the microphone off (the session's microphone setting, for non-hosts).
+    start_muted: bool = False
+
+
+class MicPolicyUpdate(ApiModel):
+    """PUT /room/mic-policy (leaders): change the session's microphone setting live."""
+
+    mic_policy: MicPolicy
+
+
+class SpeakUpdate(ApiModel):
+    """POST /room/participants/{id}/speak (leaders): let one person use their mic, or not."""
+
+    allowed: bool
 
 
 class WaitingPerson(ApiModel):

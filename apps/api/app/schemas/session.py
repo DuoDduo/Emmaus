@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 
-from app.core.constants import SessionKind, SessionStatus
+from app.core.constants import MicPolicy, SessionKind, SessionStatus
 from app.schemas.common import ApiModel
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)]
@@ -29,6 +29,7 @@ class Session(ApiModel):
     waiting_room: bool
     capacity: int | None = None
     recurrence_id: UUID | None = None
+    mic_policy: MicPolicy = "open"
 
 
 class SessionCreate(ApiModel):
@@ -43,6 +44,7 @@ class SessionCreate(ApiModel):
     passage: Passage | None = None
     waiting_room: bool = True
     capacity: Capacity | None = None
+    mic_policy: MicPolicy = "open"
     # Extra weekly copies after the first, e.g. 3 makes four sessions in a row.
     repeat_weekly: int = Field(default=0, ge=0, le=26)
 
@@ -63,6 +65,7 @@ class SessionUpdate(ApiModel):
     passage: Passage | None = None
     waiting_room: bool | None = None
     capacity: Capacity | None = None
+    mic_policy: MicPolicy | None = None
 
 
 class JoinToken(ApiModel):

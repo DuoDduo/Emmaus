@@ -93,6 +93,8 @@ class FakeLiveKit:
         self.calls: list[tuple[str, Any]] = []
         self.room = self
         self.tracks: list[Any] = []
+        # People in the room, for list_participants (identity, metadata, tracks).
+        self.participants: list[Any] = []
 
     async def mute_published_track(self, request: Any) -> None:
         self.calls.append(("mute", request))
@@ -110,6 +112,10 @@ class FakeLiveKit:
         self.calls.append(("get_participant", request))
         return _Participant(self.tracks)
 
+    async def list_participants(self, request: Any) -> Any:
+        self.calls.append(("list_participants", request))
+        return _ParticipantList(self.participants)
+
     async def send_data(self, request: Any) -> None:
         self.calls.append(("send_data", request))
 
@@ -117,6 +123,11 @@ class FakeLiveKit:
 class _Participant:
     def __init__(self, tracks: list[Any]) -> None:
         self.tracks = tracks
+
+
+class _ParticipantList:
+    def __init__(self, participants: list[Any]) -> None:
+        self.participants = participants
 
 
 class FakeR2:

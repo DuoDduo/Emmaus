@@ -2,6 +2,7 @@
 
 import { useConfirm } from "@/components/ui/dialog-provider";
 import type { Session } from "@emmaus/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui";
@@ -10,6 +11,7 @@ import { useMe } from "@/features/auth/api";
 import { useChurch } from "@/features/church/church-context";
 import { QuizHostPanel } from "@/features/quiz/components/quiz-host-panel";
 import { QuizPanel } from "@/features/quiz/components/quiz-panel";
+import { sessionKeys } from "@/features/sessions/api";
 import { RecordingControl } from "@/features/recordings/components/recording-control";
 import { cn } from "@/lib/cn";
 import { useChat, useEndRoom, useHands, useRefreshRoom, useWaiting } from "../room-api";
@@ -73,7 +75,8 @@ const QUIZ_PLACEHOLDER =
 export function RoomSidebar({ session }: { session: Session }) {
   const isLeader = useIsLeader();
   const router = useRouter();
-  const { href } = useChurch();
+  const { href, slug } = useChurch();
+  const queryClient = useQueryClient();
   const refresh = useRefreshRoom(session.id);
   const confirm = useConfirm();
   const end = useEndRoom(session.id);
@@ -110,6 +113,11 @@ export function RoomSidebar({ session }: { session: Session }) {
   // Another person changed chat, hands or the waiting room: reload that part.
   useRoomMessages((message) => {
     if (message.type === "room.refresh") {
+      if (message.what === "session") {
+        // A leader changed a setting such as who may use their microphone.
+        void queryClient.invalidateQueries({ queryKey: sessionKeys.detail(slug, session.id) });
+        return;
+      }
       refresh(message.what);
       flag(message.what === "chat" ? "chat" : "people");
     }

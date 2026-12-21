@@ -17,6 +17,11 @@ GroupKind = Literal["ministry", "department", "small_group"]
 
 SessionKind = Literal["study", "voice", "livestream"]
 SessionStatus = Literal["scheduled", "live", "ended", "cancelled"]
+# Who may use their microphone in a session (hosts always may):
+#   open           everyone joins with the mic on and can mute or unmute
+#   muted_on_join  everyone joins muted and can unmute themselves
+#   hosts_only     everyone joins muted and stays muted until a host lets them speak
+MicPolicy = Literal["open", "muted_on_join", "hosts_only"]
 RecordingStatus = Literal["recording", "processing", "ready", "failed"]
 QuizStatus = Literal["draft", "open", "closed"]
 ReminderChannel = Literal["email", "push"]

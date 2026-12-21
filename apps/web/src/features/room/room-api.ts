@@ -1,9 +1,10 @@
 "use client";
 
-import type { ChatMessage, RaisedHand, WaitingPerson } from "@emmaus/shared";
+import type { ChatMessage, MicPolicy, RaisedHand, WaitingPerson } from "@emmaus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useChurch } from "@/features/church/church-context";
-import { api, del, post } from "@/lib/api-client";
+import { sessionKeys } from "@/features/sessions/api";
+import { api, del, post, put } from "@/lib/api-client";
 
 type Part = "chat" | "hands" | "waiting";
 
@@ -110,6 +111,32 @@ export function useParticipantAction(sessionId: string) {
   return useMutation({
     mutationFn: ({ profileId, action }: { profileId: string; action: "mute" | "remove" }) =>
       post<unknown>(path(`/participants/${profileId}/${action}`)),
+  });
+}
+
+/** Leaders: mute every guest's microphone at once (hosts keep theirs). */
+export function useMuteAll(sessionId: string) {
+  const { path } = useRoomPath(sessionId);
+  return useMutation({ mutationFn: () => post<{ muted: number }>(path("/mute-all")) });
+}
+
+/** Leaders: change who may use their microphone, for everyone here and joining later. */
+export function useSetMicPolicy(sessionId: string) {
+  const { slug, path } = useRoomPath(sessionId);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (micPolicy: MicPolicy) => put<void>(path("/mic-policy"), { micPolicy }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: sessionKeys.detail(slug, sessionId) }),
+  });
+}
+
+/** Leaders: let one person use their microphone while only hosts can talk, or stop them. */
+export function useAllowSpeaking(sessionId: string) {
+  const { path } = useRoomPath(sessionId);
+  return useMutation({
+    mutationFn: ({ profileId, allowed }: { profileId: string; allowed: boolean }) =>
+      post<void>(path(`/participants/${profileId}/speak`), { allowed }),
   });
 }
 
