@@ -8,7 +8,9 @@ import { safeNext } from "@/lib/church-path";
 import { cn } from "@/lib/cn";
 import { supabase } from "@/lib/supabase";
 import { CheckEmailCard } from "./check-email-card";
+import { meetsPasswordRules, PASSWORD_RULES_SUMMARY } from "../password-rules";
 import { MIN_PASSWORD, PasswordInput, passwordError } from "./password-input";
+import { PasswordRulesList } from "./password-rules-list";
 
 type Status = "idle" | "sending" | "sent";
 type Path = "person" | "church";
@@ -61,6 +63,10 @@ export function SignUpForm() {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (!meetsPasswordRules(password)) {
+      setError(`Your password needs a little more. ${PASSWORD_RULES_SUMMARY}`);
+      return;
+    }
     setStatus("sending");
     setError(undefined);
 
@@ -157,14 +163,15 @@ export function SignUpForm() {
         />
         <PasswordInput
           label="Choose a password"
-          hint={`At least ${MIN_PASSWORD} characters.`}
           autoComplete="new-password"
           required
           minLength={MIN_PASSWORD}
+          aria-describedby="sign-up-password-rules"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           error={error}
         />
+        <PasswordRulesList id="sign-up-password-rules" password={password} />
         <Button type="submit" disabled={status === "sending"}>
           {status === "sending"
             ? "Please wait…"

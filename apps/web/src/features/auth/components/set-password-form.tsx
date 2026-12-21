@@ -3,7 +3,9 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
+import { meetsPasswordRules, PASSWORD_RULES_SUMMARY } from "../password-rules";
 import { MIN_PASSWORD, PasswordInput, passwordError } from "./password-input";
+import { PasswordRulesList } from "./password-rules-list";
 
 /**
  * Choose a new password for the signed-in account: after a reset link, or from the
@@ -26,6 +28,10 @@ export function SetPasswordForm({
     event.preventDefault();
     setError(undefined);
     setSaved(false);
+    if (!meetsPasswordRules(password)) {
+      setError(`Your password needs a little more. ${PASSWORD_RULES_SUMMARY}`);
+      return;
+    }
     if (password !== again) {
       setError("The two passwords do not match.");
       return;
@@ -47,13 +53,14 @@ export function SetPasswordForm({
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
       <PasswordInput
         label="New password"
-        hint={`At least ${MIN_PASSWORD} characters.`}
         autoComplete="new-password"
         required
         minLength={MIN_PASSWORD}
+        aria-describedby="new-password-rules"
         value={password}
         onChange={(event) => setPassword(event.target.value)}
       />
+      <PasswordRulesList id="new-password-rules" password={password} />
       <PasswordInput
         label="Type it again"
         autoComplete="new-password"
