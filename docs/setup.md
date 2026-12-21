@@ -1,6 +1,7 @@
 # Setting up Emmaus
 
 This guide takes you from nothing to a working Emmaus that you can sign up to.
+To put it online, follow [go-live.md](go-live.md) step by step.
 It uses the hosted services' free plans, so you do not need Docker.
 
 **Time:** about 30 minutes. **Cost:** free to start.
