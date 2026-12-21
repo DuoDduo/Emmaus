@@ -13,11 +13,13 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Badge, buttonStyles } from "@/components/ui";
 import { useChurch } from "@/features/church/church-context";
+import { RecordingControl } from "@/features/recordings/components/recording-control";
 import { KIND_LABELS } from "@/features/sessions/kind-labels";
 import { cn } from "@/lib/cn";
 import { Reactions } from "./reactions";
 import { RaiseHandButton } from "./raise-hand-button";
 import { RoomSidebar } from "./room-sidebar";
+import { useIsLeader } from "../use-is-leader";
 
 interface RoomViewProps {
   session: Session;
@@ -121,6 +123,11 @@ export function RoomView({ session, join }: RoomViewProps) {
             </p>
           </div>
           <RaiseHandButton sessionId={session.id} />
+          {/* Phones: recording lives here, always in view (the side panel has it on wide
+              screens). */}
+          <div className="lg:hidden">
+            <HeaderRecording sessionId={session.id} />
+          </div>
           {session.status === "live" && <Badge tone="live">Live</Badge>}
         </header>
 
@@ -131,12 +138,15 @@ export function RoomView({ session, join }: RoomViewProps) {
             "lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-1",
           )}
         >
-          <div className="relative min-h-0">
+          {/* overflow-hidden keeps the video's controls from spilling over the tools below. */}
+          <div className="relative min-h-0 overflow-hidden">
             {isStudy || isLivestream ? <VideoConference /> : <AudioConference />}
             <Reactions />
           </div>
 
-          <RoomSidebar session={session} />
+          <div className="relative z-10 grid min-h-0">
+            <RoomSidebar session={session} />
+          </div>
         </div>
       </div>
 
@@ -144,4 +154,11 @@ export function RoomView({ session, join }: RoomViewProps) {
       {!isStudy && !isLivestream && <RoomAudioRenderer />}
     </LiveKitRoom>
   );
+}
+
+/** The record button (leaders) or "Recording" badge (members) for the top bar. Must be
+ * inside <LiveKitRoom>, which is why it is its own component. */
+function HeaderRecording({ sessionId }: { sessionId: string }) {
+  const isLeader = useIsLeader();
+  return <RecordingControl sessionId={sessionId} isLeader={isLeader} compact />;
 }
