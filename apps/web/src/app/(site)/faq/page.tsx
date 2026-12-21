@@ -73,7 +73,7 @@ export default function Page() {
       title="Questions and help"
       intro="Short answers to what people ask most."
     >
-      <div className="flex max-w-3xl flex-col border-t border-line">
+      <div className="-mt-4 flex max-w-3xl flex-col">
         {QUESTIONS.map(({ question, answer }) => (
           <details key={question} className="group border-b border-line">
             <summary

@@ -99,7 +99,7 @@ export default function Page() {
       title="Everything your church does together, online"
       intro="One place for services, Bible study, media and the people who run them."
     >
-      <ul className="grid border-t border-line xl:grid-cols-2 xl:gap-x-16">
+      <ul className="-mt-8 grid xl:grid-cols-2 xl:gap-x-16">
         {FEATURES.map(({ icon: Icon, title, points }) => (
           <li
             key={title}
