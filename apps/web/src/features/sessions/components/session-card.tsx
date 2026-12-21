@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Badge, buttonStyles, Card, CardEyebrow, CardTitle } from "@/components/ui";
 import { useChurch } from "@/features/church/church-context";
 import { cn } from "@/lib/cn";
-import { formatSessionTime } from "@/lib/format";
+import { formatSessionTime, startedLine } from "@/lib/format";
 import { KIND_LABELS } from "../kind-labels";
 import { AddToCalendar } from "./add-to-calendar";
 import { RegisterButton } from "./registration-panel";
@@ -57,6 +57,11 @@ export function SessionCard({ session }: { session: Session }) {
               {formatSessionTime(session.startsAt)}
               {session.passage && ` · ${session.passage}`}
             </p>
+            {live && (
+              <p className="text-small font-semibold text-text">
+                {startedLine(session.startedByName, session.startedAt)}
+              </p>
+            )}
           </div>
         </div>
 
@@ -73,7 +78,7 @@ export function SessionCard({ session }: { session: Session }) {
           )}
           {joinable ? (
             <Link href={href(`sessions/${session.id}`)} className={buttonStyles("primary")}>
-              Join
+              {live ? "Join live" : isLeader && session.status === "scheduled" ? "Start" : "Join"}
             </Link>
           ) : (
             <ReminderButton sessionId={session.id} />

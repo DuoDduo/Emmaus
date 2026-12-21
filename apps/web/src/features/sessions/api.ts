@@ -27,12 +27,17 @@ export const sessionKeys = {
 
 export const reminderKeys = { mine: (slug: string) => ["reminders", slug] as const };
 
+/** How often open schedule pages look again, so a session that goes live shows as Live
+ * without anyone reloading (and another leader sees it has already started). */
+const LIVE_CHECK_MS = 30_000;
+
 /** This church's upcoming and live sessions, soonest first. */
 export function useSessions() {
   const church = useChurch();
   return useQuery({
     queryKey: sessionKeys.all(church.slug),
     queryFn: () => api<Session[]>(church.api("/sessions")),
+    refetchInterval: LIVE_CHECK_MS,
   });
 }
 
@@ -41,6 +46,10 @@ export function useSession(id: string) {
   return useQuery({
     queryKey: sessionKeys.detail(church.slug, id),
     queryFn: () => api<Session>(church.api(`/sessions/${id}`)),
+    refetchInterval: (query) =>
+      query.state.data?.status === "scheduled" || query.state.data?.status === "live"
+        ? LIVE_CHECK_MS
+        : false,
   });
 }
 

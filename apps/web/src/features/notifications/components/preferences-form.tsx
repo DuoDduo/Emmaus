@@ -9,7 +9,8 @@ const CHOICES: { key: keyof NotificationPreferences; label: string; description:
   {
     key: "emailReminders",
     label: "Email me session reminders",
-    description: "Sent at the time you chose when you asked to be reminded.",
+    description:
+      "Sent at the time you chose when you asked to be reminded, and when a session goes live.",
   },
   {
     key: "emailAnnouncements",

@@ -207,6 +207,7 @@ one leader (`leader@emmaus.test`), one group and three upcoming sessions.
 | `sessions.capacity`, `recurrence_id` | Places, and weekly series | |
 | `sessions.share_token` | The secret part of a session's share link | Unique; one per session, shown to leaders only by the API |
 | `sessions.mic_policy` | Who may use their microphone: `open`, `muted_on_join` or `hosts_only` | Hosts are never held back |
+| `sessions.started_by`, `started_by_name`, `started_at` | Who opened a live session first, and when | Set once, when it goes live; shown on schedule cards |
 | `sessions.allow_guests`, `session_guests` | Guests: people who join one session from its share link with a name and email, no account | Never members; the API keeps only a hash of each guest's key; same waiting room, chat (`room_messages.guest_id`, `guest_name`) and raised hands (`hand_raised_at`) |
 | `session_registrations` | Who said they are coming | One per person per session |
 | `profiles.deletion_requested_at` | Account deletion requests | Staff delete from `/platform` |

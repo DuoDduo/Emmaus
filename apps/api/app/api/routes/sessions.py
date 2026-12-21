@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from pydantic import AwareDatetime
 
 from app.api.deps import AppSettings, Db, OrgLeader, OrgMember, get_current_user
@@ -10,7 +10,15 @@ from app.schemas.registration import Registrant, RegistrationStatus
 from app.schemas.room import JoinResult
 from app.schemas.session import Session, SessionCreate, SessionUpdate
 from app.schemas.session_link import SessionShareLink
-from app.services import audit, live_room, mics, registrations, reminders, session_links
+from app.services import (
+    audit,
+    live_notices,
+    live_room,
+    mics,
+    registrations,
+    reminders,
+    session_links,
+)
 from app.services import sessions as service
 from app.services.room import create_room_token
 
@@ -123,10 +131,17 @@ async def get_share_link(session_id: UUID, ctx: OrgLeader, db: Db, settings: App
 
 
 @router.post("/{session_id}/join", response_model=JoinResult)
-async def join_session(session_id: UUID, ctx: OrgMember, db: Db, settings: AppSettings):
+async def join_session(
+    session_id: UUID,
+    ctx: OrgMember,
+    db: Db,
+    settings: AppSettings,
+    background: BackgroundTasks,
+):
     """A LiveKit token for this member, or `waiting` until a leader admits them.
 
-    The waiting room is enforced here: no token is issued before admission.
+    The waiting room is enforced here: no token is issued before admission. The leader
+    who turns it live sets off the "live now" notice to the church (after the reply).
     """
     is_leader = ctx.at_least("leader")
     session = await service.get_session_row(db, ctx.org_id, session_id)
@@ -134,7 +149,13 @@ async def join_session(session_id: UUID, ctx: OrgMember, db: Db, settings: AppSe
         raise AppError(409, "This session is no longer running")
     if await live_room.admit_or_wait(db, ctx.org_id, session, ctx.user.id, is_leader) == "waiting":
         return JoinResult(status="waiting")
-    session = await service.join_session(db, ctx.org_id, session_id, ctx.user.id, is_leader)
+    session, started = await service.join_session(
+        db, ctx.org_id, session_id, ctx.user.id, is_leader, ctx.user.display_name
+    )
+    if started:
+        background.add_task(
+            live_notices.notify_live, db, session, ctx.user.id, settings.web_origin
+        )
     host = mics.is_host(ctx.role, session["kind"], session["host_id"], ctx.user.id)
     policy = session.get("mic_policy") or "open"
     token = create_room_token(

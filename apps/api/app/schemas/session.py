@@ -30,6 +30,9 @@ class Session(ApiModel):
     capacity: int | None = None
     recurrence_id: UUID | None = None
     mic_policy: MicPolicy = "open"
+    # Set when the session goes live, so others see it is running and who opened it.
+    started_at: datetime | None = None
+    started_by_name: str | None = None
     # People may join from the share link with a name and email, without an account.
     allow_guests: bool = False
 
