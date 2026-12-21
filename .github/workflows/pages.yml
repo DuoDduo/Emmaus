@@ -1,0 +1,79 @@
+# Publishes the public Emmaus site to GitHub Pages: https://duodduo.github.io/Emmaus/
+#
+# GitHub Pages only serves plain files, so this builds a static export of the
+# public pages (home, sign in, join, register, your churches, account).
+# Church pages, live rooms, invitations and the Python API need a server and
+# are not part of this build; host those on Vercel and Render (docs/setup.md).
+#
+# Optional repository variables (Settings > Secrets and variables > Actions >
+# Variables) make sign-in work from the Pages site:
+#   NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY  (public values)
+#   NEXT_PUBLIC_API_URL                                       (your hosted API)
+
+name: Deploy site to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - "packages/shared/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a newer push replaces a waiting one.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # These routes need a server (live data per church, invitation tokens).
+      - name: Leave out server-only pages
+        run: rm -rf "apps/web/src/app/c" "apps/web/src/app/(site)/invite"
+
+      - name: Build static site
+        working-directory: apps/web
+        env:
+          NEXT_OUTPUT: export
+          PAGES_BASE_PATH: /Emmaus
+          NEXT_TELEMETRY_DISABLED: "1"
+          # Placeholders keep the build working until real values are set as
+          # repository variables; the home page does not need them.
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || 'https://not-configured.invalid' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'not-configured' }}
+          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'https://not-configured.invalid' }}
+        run: pnpm exec next build
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

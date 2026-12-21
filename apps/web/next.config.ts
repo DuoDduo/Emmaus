@@ -1,20 +1,41 @@
 import type { NextConfig } from "next";
 
+/**
+ * Two ways to build the web app:
+ * - Normal (pnpm dev / pnpm build): the full app, served by Next.js.
+ * - Static export (NEXT_OUTPUT=export): plain files for GitHub Pages, used by
+ *   .github/workflows/pages.yml. Only the public site works there; pages that
+ *   need a server (church pages, rooms, invitations) are left out of that build.
+ */
+const isStaticExport = process.env.NEXT_OUTPUT === "export";
+
 const config: NextConfig = {
   reactStrictMode: true,
   // The shared package ships TypeScript source, so Next compiles it too.
   transpilePackages: ["@emmaus/shared"],
-  // Pages from before Emmaus served many churches now live under /c/{slug}.
-  async redirects() {
-    return [
-      { source: "/schedule", destination: "/churches", permanent: false },
-      { source: "/library", destination: "/churches", permanent: false },
-      { source: "/members", destination: "/churches", permanent: false },
-      { source: "/sessions/:id", destination: "/churches", permanent: false },
-      { source: "/schedule/:path*", destination: "/churches", permanent: false },
-      { source: "/profile", destination: "/account", permanent: false },
-    ];
-  },
+  ...(isStaticExport
+    ? {
+        output: "export",
+        // GitHub Pages serves the repository at /Emmaus/.
+        basePath: process.env.PAGES_BASE_PATH || undefined,
+        // /sign-in/ becomes sign-in/index.html, which Pages serves directly.
+        trailingSlash: true,
+        // A separate build folder, so an export never disturbs a running `pnpm dev`.
+        distDir: ".next-export",
+      }
+    : {
+        // Pages from before Emmaus served many churches now live under /c/{slug}.
+        async redirects() {
+          return [
+            { source: "/schedule", destination: "/churches", permanent: false },
+            { source: "/library", destination: "/churches", permanent: false },
+            { source: "/members", destination: "/churches", permanent: false },
+            { source: "/sessions/:id", destination: "/churches", permanent: false },
+            { source: "/schedule/:path*", destination: "/churches", permanent: false },
+            { source: "/profile", destination: "/account", permanent: false },
+          ];
+        },
+      }),
 };
 
 export default config;
