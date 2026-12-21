@@ -60,10 +60,15 @@ async def get_current_user(
         raise AppError(401, "Your sign-in has expired")
 
     result = await (
-        db.table("profiles").select("id, display_name, email").eq("id", auth.user.id).execute()
+        db.table("profiles")
+        .select("id, display_name, email, suspended_at")
+        .eq("id", auth.user.id)
+        .execute()
     )
     if not result.data:
         raise AppError(403, "No profile found for this account")
+    if result.data[0].get("suspended_at"):
+        raise AppError(403, "This account is suspended. Contact Emmaus support.")
     return AuthUser.model_validate(result.data[0])
 
 

@@ -9,6 +9,7 @@ nested data (e.g. "profiles(...)") is stored on rows by the tests themselves.
 Filters on "table.column" read nested dicts.
 """
 
+import itertools
 import re
 import uuid
 from dataclasses import dataclass
@@ -49,6 +50,9 @@ TABLE_DEFAULTS: dict[str, dict[str, Any]] = {
     "room_messages": {"deleted_at": None},
     "hand_raises": {"lowered_at": None},
 }
+
+SERIAL_TABLES = {"audit_logs", "job_runs", "billing_events"}
+_SERIAL = itertools.count(1)
 
 # Embedded selects the fake can resolve: name -> (table, foreign key column).
 RELATIONS: dict[str, tuple[str, str]] = {
@@ -227,5 +231,7 @@ class FakeDb:
     @staticmethod
     def new_row(row: dict[str, Any], table: str = "") -> dict[str, Any]:
         now = datetime.now(UTC).isoformat()
-        base = {"id": str(uuid.uuid4()), "created_at": now, "joined_at": now}
+        # Tables whose id is `bigint generated always as identity` get whole numbers.
+        new_id: Any = next(_SERIAL) if table in SERIAL_TABLES else str(uuid.uuid4())
+        base = {"id": new_id, "created_at": now, "joined_at": now}
         return {**base, **TABLE_DEFAULTS.get(table, {}), **row}

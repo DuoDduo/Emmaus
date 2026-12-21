@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends
 
 from app.api.deps import AppSettings, Db, Email, require_cron
 from app.services import email_outbox, reminders
+from app.services.platform import track_run
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"], dependencies=[Depends(require_cron)])
 
@@ -16,19 +17,25 @@ router = APIRouter(prefix="/jobs", tags=["Jobs"], dependencies=[Depends(require_
 @router.api_route("/emails", methods=["GET", "POST"])
 async def send_emails(db: Db, email: Email) -> dict[str, int]:
     """Sends due emails from the outbox, with retries."""
-    return await email_outbox.send_due(db, email)
+    async with track_run(db, "emails") as run:
+        run.result = await email_outbox.send_due(db, email)
+    return run.result
 
 
 @router.api_route("/reminders", methods=["GET", "POST"])
 async def deliver_reminders(db: Db, settings: AppSettings) -> dict[str, int]:
     """Turns due reminders into notifications and queued emails."""
-    return await reminders.deliver_due(db, settings.web_origin)
+    async with track_run(db, "reminders") as run:
+        run.result = await reminders.deliver_due(db, settings.web_origin)
+    return run.result
 
 
 @router.api_route("/tick", methods=["GET", "POST"])
 async def tick(db: Db, email: Email, settings: AppSettings) -> dict[str, dict[str, int]]:
     """Every job in order (reminders first, so their emails go out in the same run)."""
-    return {
-        "reminders": await reminders.deliver_due(db, settings.web_origin),
-        "emails": await email_outbox.send_due(db, email),
-    }
+    async with track_run(db, "tick") as run:
+        run.result = {
+            "reminders": await reminders.deliver_due(db, settings.web_origin),
+            "emails": await email_outbox.send_due(db, email),
+        }
+    return run.result

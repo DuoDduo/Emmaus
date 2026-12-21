@@ -39,6 +39,11 @@ export function AccountScreen() {
 
   return (
     <div className="flex flex-col gap-8">
+      {me.isPlatformAdmin && (
+        <Link href="/platform" className="self-start text-small font-semibold">
+          Open the platform admin area
+        </Link>
+      )}
       <Card className="flex max-w-md flex-col gap-4">
         <CardEyebrow>Your details</CardEyebrow>
         <p className="text-small text-text-2">Signed in as {me.email}</p>
