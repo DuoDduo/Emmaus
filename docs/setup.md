@@ -272,3 +272,17 @@ select id, 'Founder' from profiles where email = 'you@example.com';
 | The Bible panel says Scripture is not set up | Add `API_BIBLE_KEY` and restart the API |
 | "Payments are not set up on this server" | Add that provider's secret key |
 | "No NGN price is set for the Growth plan yet" | Set `plans.prices` (see "Taking payments") |
+
+**Uploads from the Library page** go from the browser straight to R2, so the bucket
+needs a CORS rule. In the bucket's **Settings > CORS policy**, add (your own address):
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://<your address>", "http://localhost:3000"],
+    "AllowedMethods": ["GET", "PUT", "HEAD"],
+    "AllowedHeaders": ["Content-Type"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```

@@ -160,3 +160,26 @@ Suggested order (each finished end-to-end before the next):
 6. Platform admin area (platform_admins table exists).
 7. Billing: Paystack then Stripe, webhooks into billing_events (exists),
    entitlements from plans.limits (exists).
+
+## After the enterprise phases
+
+| Step | Commit | What |
+| --- | --- | --- |
+| Go-live guide | `da0dd2c` | [go-live.md](go-live.md): steps and checks to go live |
+| Media | `b663edb` | Uploads to R2, series, chapters, publishing, delete, storage limits |
+| Bible notes | `40463fd` | Bible reader page, private notes and bookmarks |
+| Events | `af89434` | Weekly repeats, cancel later weeks, registration with places |
+| Lifecycle | `37002ca` | Hand on or close a church; account deletion carried out by staff |
+| Public pages | `ed24dc5` | Features, pricing from the live plans, questions and help |
+
+Run migrations up to `20261221001000_account_lifecycle.sql`.
+
+Limits of this work:
+
+- Uploads need a CORS rule on the R2 bucket (see [go-live.md](go-live.md)). An upload
+  abandoned half-way leaves an item in "processing" that a leader can delete.
+- Registration is a headcount: it does not limit who can join the room.
+- Account deletion is done by staff from `/platform`; nothing deletes accounts
+  automatically. Closing a church keeps its data.
+- Not built: the quiz library and question formats beyond multiple choice, the HLS
+  broadcast mode, an About page (it needs the owner's own story), custom domains.

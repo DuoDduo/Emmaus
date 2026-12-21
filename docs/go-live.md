@@ -40,6 +40,10 @@ If your Supabase project already holds real members, back it up first
    | 8 | `20261221000400_attendance.sql` |
    | 9 | `20261221000500_platform_admin.sql` |
    | 10 | `20261221000600_billing.sql` |
+   | 11 | `20261221000700_media_library.sql` |
+   | 12 | `20261221000800_bible_notes.sql` |
+   | 13 | `20261221000900_events.sql` |
+   | 14 | `20261221001000_account_lifecycle.sql` |
 
    Skip files you already ran before (the first three may be done). If one fails,
    stop and keep the error text: do not edit the file and run it again half-done.
@@ -193,3 +197,17 @@ If every row matches, Emmaus is live.
 | Jobs answer 401 | `CRON_SECRET` differs between Vercel and GitHub |
 | A session never goes live or ends | The LiveKit webhook URL is missing or wrong (step 6) |
 | A migration fails | Keep the error, run nothing more, and share that text |
+
+**Uploads from the Library page** go from the browser straight to R2, so the bucket
+needs a CORS rule. In the bucket's **Settings > CORS policy**, add (your own address):
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://<your address>", "http://localhost:3000"],
+    "AllowedMethods": ["GET", "PUT", "HEAD"],
+    "AllowedHeaders": ["Content-Type"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```

@@ -167,3 +167,28 @@ Each is checked with Zod when it arrives; anything invalid is ignored.
 | `quiz.results` | Leader | `quizId` | Shows the results board |
 | `recording.state` | Leader | `recording` | Shows or hides the recording indicator |
 | `room.refresh` | Anyone | `what`: `chat`, `hands` or `waiting` | Others reload that part from the API |
+
+### Added after the enterprise phases
+
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| GET | `/recordings?sessionId&seriesId` | Member | Members see ready, published items only |
+| GET | `/recordings/:id` | Member | With its chapters |
+| PATCH | `/recordings/:id` | Leader | Title, speaker, description, series, published (audited) |
+| DELETE | `/recordings/:id` | Leader | Deletes the R2 file, then the item (audited) |
+| POST | `/recordings/uploads` | Leader | Title, file name, type and size; gives `uploadUrl` |
+| POST | `/recordings/:id/complete` | Leader | Checks the file is in R2, then marks it ready |
+| POST, DELETE | `/recordings/:id/chapters[/:chapterId]` | Leader | Chapter markers |
+| GET | `/series` | Member | With item counts |
+| POST, PATCH, DELETE | `/series[/:id]` | Leader | Deleting a series keeps its items |
+| GET, POST | `/bible/notes` | Member | Your own notes; no `body` makes a bookmark |
+| PATCH, DELETE | `/bible/notes/:id` | Member (own) | Private, even from leaders |
+| POST | `/sessions` | Leader | Also `capacity` and `repeatWeekly` (0 to 26 extra weeks) |
+| POST | `/sessions/:id/cancel?following=true` | Leader | Also cancels the later weeks |
+| GET, PUT, DELETE | `/sessions/:id/registration` | Member | Places; PUT answers 409 when full |
+| GET | `/sessions/:id/registrations` | Leader | Who is coming |
+| POST | `/transfer-ownership` | Owner | `{ profileId, confirmName }`; you become admin |
+| POST | `/close` | Owner | `{ confirmName, reason }`; deactivates the church |
+
+Outside a church: `GET, POST, DELETE /me/deletion-request` (your own account) and
+`DELETE /platform/users/:id` (staff, only after the person asked).

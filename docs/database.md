@@ -195,3 +195,15 @@ protect the data if someone uses the public key directly.
 
 `pnpm db:reset` rebuilds the database and loads [`supabase/seed.sql`](../supabase/seed.sql):
 one leader (`leader@emmaus.test`), one group and three upcoming sessions.
+
+
+### Added after the enterprise phases (`20261221000700` to `20261221001000`)
+
+| Table or change | Purpose | Notable rules |
+| --- | --- | --- |
+| `media_series` | Named series in the library | Unique title per church (any case) |
+| `recordings` + title, speaker, series, published | Recorded or uploaded | Published, ready only |
+| `bible_notes` | Personal notes and bookmarks | Readable only by their writer |
+| `sessions.capacity`, `recurrence_id` | Places, and weekly series | |
+| `session_registrations` | Who said they are coming | One per person per session |
+| `profiles.deletion_requested_at` | Account deletion requests | Staff delete from `/platform` |
