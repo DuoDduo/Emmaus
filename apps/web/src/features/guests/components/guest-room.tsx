@@ -1,0 +1,280 @@
+"use client";
+
+import "@livekit/components-styles";
+import type { GuestPass, SessionLinkPreview } from "@emmaus/shared";
+import {
+  AudioConference,
+  LiveKitRoom,
+  RoomAudioRenderer,
+  VideoConference,
+  useRoomContext,
+} from "@livekit/components-react";
+import { decodeMessage, encodeMessage } from "@emmaus/shared";
+import { useDataChannel } from "@livekit/components-react";
+import { Hand } from "lucide-react";
+import { DisconnectReason } from "livekit-client";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Badge, Button, Card, CardEyebrow } from "@/components/ui";
+import { ErrorText } from "@/components/ui/spinner-text";
+import { HandsQueue } from "@/features/room/components/hands-queue";
+import { cn } from "@/lib/cn";
+import {
+  useGuestChat,
+  useGuestHands,
+  useGuestRefresh,
+  useGuestSendChat,
+  useGuestSetHand,
+} from "../api";
+
+const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+
+interface GuestRoomProps {
+  token: string;
+  preview: SessionLinkPreview;
+  pass: GuestPass;
+  join: { token: string; url: string; startMuted: boolean; identity: string };
+  /** The host took the guest out (they can ask again), or they left. */
+  onLeft: (removed: boolean) => void;
+}
+
+/** Room messages from others ("reload the chat", "reload the hands"). */
+function useRefreshFromRoom(token: string) {
+  const refresh = useGuestRefresh(token);
+  const { send } = useDataChannel((received) => {
+    const message = decodeMessage(received.payload);
+    if (
+      message?.type === "room.refresh" &&
+      (message.what === "chat" || message.what === "hands")
+    ) {
+      void refresh(message.what);
+    }
+  });
+  return (what: "chat" | "hands") =>
+    send(encodeMessage({ type: "room.refresh", what }), { reliable: true });
+}
+
+function GuestChat({
+  token,
+  pass,
+  identity,
+}: {
+  token: string;
+  pass: GuestPass;
+  identity: string;
+}) {
+  const chat = useGuestChat(token, pass);
+  const send = useGuestSendChat(token, pass);
+  const tell = useRefreshFromRoom(token);
+  const [draft, setDraft] = useState("");
+  const listRef = useRef<HTMLOListElement>(null);
+  const messages = chat.data ?? [];
+
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+  }, [messages.length]);
+
+  function submit() {
+    const body = draft.trim();
+    if (!body || send.isPending) return;
+    send.mutate(body, {
+      onSuccess: () => {
+        setDraft("");
+        tell("chat");
+      },
+    });
+  }
+
+  function onKey(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      submit();
+    }
+  }
+
+  return (
+    <Card className="flex min-h-0 flex-col gap-3">
+      <CardEyebrow>Chat</CardEyebrow>
+      <ol
+        ref={listRef}
+        aria-live="polite"
+        className="flex max-h-[40dvh] flex-col gap-2 overflow-y-auto"
+      >
+        {messages.length === 0 && chat.isSuccess && (
+          <li className="text-small text-text-2">No messages yet.</li>
+        )}
+        {messages.map((message) => {
+          const mine = message.profileId === identity;
+          return (
+            <li
+              key={message.id}
+              className={cn("flex flex-col", mine ? "items-end" : "items-start")}
+            >
+              <span className="flex gap-2 px-1 text-label text-text-2">
+                <span className="font-semibold text-text">
+                  {mine ? "You" : message.displayName}
+                </span>
+                <time dateTime={message.createdAt}>
+                  {clock.format(new Date(message.createdAt))}
+                </time>
+              </span>
+              <p
+                className={cn(
+                  "max-w-[85%] whitespace-pre-wrap break-words rounded-card px-3 py-2 text-small",
+                  mine ? "bg-chip" : "bg-panel",
+                )}
+              >
+                {message.body}
+              </p>
+            </li>
+          );
+        })}
+      </ol>
+      {chat.isError && <ErrorText>{chat.error.message}</ErrorText>}
+      <form
+        className="flex items-end gap-2"
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        <label className="sr-only" htmlFor="guest-chat">
+          Message
+        </label>
+        <textarea
+          id="guest-chat"
+          rows={1}
+          maxLength={500}
+          placeholder="Write a message"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={onKey}
+          className="min-h-11 flex-1 resize-none rounded-input border border-line bg-surface px-3 py-2.5 text-body"
+        />
+        <Button type="submit" disabled={send.isPending || !draft.trim()}>
+          Send
+        </Button>
+      </form>
+      {send.isError && <ErrorText>{send.error.message}</ErrorText>}
+    </Card>
+  );
+}
+
+function GuestHands({
+  token,
+  pass,
+  identity,
+}: {
+  token: string;
+  pass: GuestPass;
+  identity: string;
+}) {
+  const hands = useGuestHands(token, pass);
+  return <HandsQueue hands={hands.data ?? []} myId={identity} />;
+}
+
+function GuestHandButton({
+  token,
+  pass,
+  identity,
+}: {
+  token: string;
+  pass: GuestPass;
+  identity: string;
+}) {
+  const hands = useGuestHands(token, pass);
+  const setHand = useGuestSetHand(token, pass);
+  const tell = useRefreshFromRoom(token);
+  const up = hands.data?.some((hand) => hand.profileId === identity) ?? false;
+  return (
+    <Button
+      size="sm"
+      variant={up ? "primary" : "secondary"}
+      aria-pressed={up}
+      disabled={setHand.isPending}
+      onClick={() => setHand.mutate(!up, { onSuccess: () => tell("hands") })}
+    >
+      <Hand size={16} aria-hidden />
+      <span className="max-sm:sr-only">{up ? "Lower hand" : "Raise hand"}</span>
+    </Button>
+  );
+}
+
+/** Watches how the guest left the room, so a host's removal reads as such. */
+function DisconnectWatcher({ onLeft }: { onLeft: (removed: boolean) => void }) {
+  const room = useRoomContext();
+  useEffect(() => {
+    function handle(reason?: DisconnectReason) {
+      onLeft(reason === DisconnectReason.PARTICIPANT_REMOVED);
+    }
+    room.on("disconnected", handle);
+    return () => {
+      room.off("disconnected", handle);
+    };
+  }, [room, onLeft]);
+  return null;
+}
+
+/** The room for a guest: video or voice, raised hands by name, and the chat. No Bible,
+ * quiz or leader tools: those are for church members. */
+export function GuestRoom({ token, preview, pass, join, onLeft }: GuestRoomProps) {
+  const { session, church } = preview;
+  const isStudy = session.kind === "study";
+  const isLivestream = session.kind === "livestream";
+  const [failure, setFailure] = useState<string | null>(null);
+
+  if (failure) {
+    return (
+      <main className="mx-auto max-w-md px-5 py-16">
+        <Card className="flex flex-col gap-3">
+          <p className="font-display text-title">The room did not open</p>
+          <p className="text-body text-text-2">{failure}</p>
+          <Button onClick={() => setFailure(null)}>Try again</Button>
+        </Card>
+      </main>
+    );
+  }
+
+  return (
+    <LiveKitRoom
+      serverUrl={join.url}
+      token={join.token}
+      connect
+      audio={!isLivestream && !join.startMuted}
+      video={isStudy}
+      onError={() =>
+        setFailure("We could not connect you. Check your internet connection and try again.")
+      }
+      data-lk-theme="default"
+      className="emmaus-room h-dvh"
+    >
+      <DisconnectWatcher onLeft={onLeft} />
+      <div className="flex h-full flex-col">
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <p className="truncate font-display text-title text-text">{session.title}</p>
+            <p className="truncate text-small text-text-2">
+              {church.name} · you are a guest as {pass.displayName}
+            </p>
+          </div>
+          <GuestHandButton token={token} pass={pass} identity={join.identity} />
+          <Badge>Guest</Badge>
+        </header>
+        <div
+          className={cn(
+            "grid min-h-0 flex-1 grid-rows-[minmax(0,1.15fr)_minmax(0,1fr)]",
+            "lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-1",
+          )}
+        >
+          <div className="relative min-h-0 overflow-hidden">
+            {isStudy || isLivestream ? <VideoConference /> : <AudioConference />}
+            <GuestHands token={token} pass={pass} identity={join.identity} />
+          </div>
+          <aside className="relative z-10 min-h-0 overflow-y-auto border-t border-line bg-bg p-3 lg:border-l lg:border-t-0">
+            <GuestChat token={token} pass={pass} identity={join.identity} />
+          </aside>
+        </div>
+      </div>
+      {!isStudy && !isLivestream && <RoomAudioRenderer />}
+    </LiveKitRoom>
+  );
+}

@@ -22,7 +22,8 @@ import { MicControls, MicNotice } from "./mic-controls";
 /**
  * Who is here: microphone controls (leaders), the waiting room (leaders), the
  * raised-hand queue, and everyone in the room, with mute, "let speak" and remove for
- * leaders. Identities are profile ids.
+ * leaders. Identities are profile ids, or "guest_<id>" for guests (who show as "Name
+ * (guest)").
  */
 export function PeoplePanel({ sessionId }: { sessionId: string }) {
   const isLeader = useIsLeader();
@@ -69,7 +70,7 @@ export function PeoplePanel({ sessionId }: { sessionId: string }) {
   async function remove(profileId: string, name: string) {
     const ok = await confirm({
       title: `Remove ${name} from this session?`,
-      body: "They cannot rejoin it.",
+      body: "They leave the room now. If they ask to join again, they wait until a leader lets them back in.",
       confirmLabel: "Remove",
       danger: true,
     });

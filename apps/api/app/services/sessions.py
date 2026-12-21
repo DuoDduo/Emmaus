@@ -21,7 +21,7 @@ from app.schemas.session import Session, SessionCreate, SessionUpdate
 COLUMNS = (
     "id, org_id, group_id, host_id, title, description, kind, status, "
     "starts_at, ends_at, passage, waiting_room, room_name, capacity, recurrence_id, "
-    "share_token, mic_policy"
+    "share_token, mic_policy, allow_guests"
 )
 
 # Sessions that started up to this long ago still show, so live ones are listed.

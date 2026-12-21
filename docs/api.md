@@ -246,3 +246,22 @@ itself stops them unmuting.
 
 `room.refresh` also takes `what: "session"`, so other leaders reload the session after a
 change. The column is added by `supabase/migrations/20261221001600_session_mic_policy.sql`.
+
+### Guests (no account)
+
+When a leader turns on `allowGuests` for a session, people can join it from its share link
+with a name and an email. They never become church members; to become one they create an
+account. The guest's private key comes back once and is sent as the `X-Guest-Key` header.
+
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| POST | `/public/session-links/:token/guests` | Anyone | `{ name, email }`. Returns `{ guestId, key, status, displayName }`. The same email asking again gets a new key |
+| POST | `/public/session-links/:token/guests/:guestId/join` | Guest | LiveKit token once a leader lets them in, else `waiting` |
+| GET, POST | `/public/session-links/:token/guests/:guestId/messages` | Guest | Room chat |
+| GET | `/public/session-links/:token/guests/:guestId/hands` | Guest | Raised hands |
+| PUT | `/public/session-links/:token/guests/:guestId/hand` | Guest | `{ raised }` |
+
+In the room a guest's identity is `guest_<id>` and their name shows as "Name (guest)". The
+leader routes for the waiting room, hands, mute, "let speak" and remove take a member's
+profile id or a guest's `guest_<id>`. Removing someone (member or guest) takes them out of the
+room; if they ask to join again they wait until a leader lets them back in.

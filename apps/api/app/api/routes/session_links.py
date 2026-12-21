@@ -1,14 +1,20 @@
-"""Session share links: anyone may look at one; signed-in people accept it."""
+"""Session share links: anyone may look at one; signed-in people accept it; when the
+session allows it, guests join with a name and email and no account."""
 
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends, Header, Path
 
-from app.api.deps import CurrentUser, Db, get_current_user
+from app.api.deps import AppSettings, CurrentUser, Db, get_current_user
+from app.schemas.guest import GuestJoinResult, GuestPass, GuestRequest
+from app.schemas.room import ChatCreate, ChatMessage, HandUpdate, RaisedHand
 from app.schemas.session_link import SessionLinkAccepted, SessionLinkPreview
-from app.services import session_links
+from app.services import guests, session_links
 
 Token = Annotated[str, Path(min_length=16, max_length=100)]
+# The guest's private key, from POST .../guests. Sent as a header, never in the address.
+GuestKey = Annotated[str | None, Header(alias="X-Guest-Key", max_length=200)]
 
 public_router = APIRouter(prefix="/public/session-links", tags=["Public"])
 router = APIRouter(
@@ -26,3 +32,44 @@ async def preview_link(token: Token, db: Db):
 async def accept_link(token: Token, user: CurrentUser, db: Db):
     """Say you are coming. Someone who is not a member joins the church as a member."""
     return await session_links.accept(db, token, user)
+
+
+# --- Guests (no account) ------------------------------------------------------------
+
+
+@public_router.post("/{token}/guests", response_model=GuestPass, status_code=201)
+async def ask_to_join_as_guest(token: Token, body: GuestRequest, db: Db):
+    """Join this session as a guest with a name and email. Never makes them a member."""
+    return await guests.request(db, token, body)
+
+
+@public_router.post("/{token}/guests/{guest_id}/join", response_model=GuestJoinResult)
+async def guest_join(
+    token: Token, guest_id: UUID, db: Db, settings: AppSettings, key: GuestKey = None
+):
+    """A LiveKit token once a leader has let the guest in; `waiting` until then."""
+    return await guests.join(db, settings, token, guest_id, key)
+
+
+@public_router.get("/{token}/guests/{guest_id}/messages", response_model=list[ChatMessage])
+async def guest_messages(token: Token, guest_id: UUID, db: Db, key: GuestKey = None):
+    return await guests.list_messages(db, token, guest_id, key)
+
+
+@public_router.post(
+    "/{token}/guests/{guest_id}/messages", response_model=ChatMessage, status_code=201
+)
+async def guest_send(token: Token, guest_id: UUID, body: ChatCreate, db: Db, key: GuestKey = None):
+    return await guests.post_message(db, token, guest_id, key, body.body)
+
+
+@public_router.get("/{token}/guests/{guest_id}/hands", response_model=list[RaisedHand])
+async def guest_hands(token: Token, guest_id: UUID, db: Db, key: GuestKey = None):
+    return await guests.list_hands(db, token, guest_id, key)
+
+
+@public_router.put("/{token}/guests/{guest_id}/hand", status_code=204)
+async def guest_hand(
+    token: Token, guest_id: UUID, body: HandUpdate, db: Db, key: GuestKey = None
+) -> None:
+    await guests.set_hand(db, token, guest_id, key, body.raised)

@@ -18,6 +18,7 @@ import { KIND_LABELS } from "@/features/sessions/kind-labels";
 import { cn } from "@/lib/cn";
 import { Reactions } from "./reactions";
 import { RaiseHandButton } from "./raise-hand-button";
+import { RoomHands } from "./room-hands";
 import { RoomSidebar } from "./room-sidebar";
 import { useIsLeader } from "../use-is-leader";
 
@@ -142,6 +143,7 @@ export function RoomView({ session, join }: RoomViewProps) {
           {/* overflow-hidden keeps the video's controls from spilling over the tools below. */}
           <div className="relative min-h-0 overflow-hidden">
             {isStudy || isLivestream ? <VideoConference /> : <AudioConference />}
+            <RoomHands sessionId={session.id} />
             <Reactions />
           </div>
 

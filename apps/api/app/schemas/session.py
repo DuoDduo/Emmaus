@@ -30,6 +30,8 @@ class Session(ApiModel):
     capacity: int | None = None
     recurrence_id: UUID | None = None
     mic_policy: MicPolicy = "open"
+    # People may join from the share link with a name and email, without an account.
+    allow_guests: bool = False
 
 
 class SessionCreate(ApiModel):
@@ -45,6 +47,7 @@ class SessionCreate(ApiModel):
     waiting_room: bool = True
     capacity: Capacity | None = None
     mic_policy: MicPolicy = "open"
+    allow_guests: bool = False
     # Extra weekly copies after the first, e.g. 3 makes four sessions in a row.
     repeat_weekly: int = Field(default=0, ge=0, le=26)
 
@@ -66,6 +69,7 @@ class SessionUpdate(ApiModel):
     waiting_room: bool | None = None
     capacity: Capacity | None = None
     mic_policy: MicPolicy | None = None
+    allow_guests: bool | None = None
 
 
 class JoinToken(ApiModel):

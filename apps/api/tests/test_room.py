@@ -45,10 +45,13 @@ def test_admit_all_lets_everyone_in(as_user, fakes) -> None:
     assert as_user(PASTOR).post(f"{ROOM}/waiting/admit-all").json() == {"admitted": 1}
 
 
-def test_denied_people_cannot_get_in(as_user, fakes) -> None:
+def test_turned_away_people_can_ask_again_and_wait(as_user, fakes) -> None:
     as_user(MEMBER).post(JOIN)
     as_user(PASTOR).post(f"{ROOM}/waiting/{MEMBER.id}/deny")
-    assert as_user(MEMBER).post(JOIN).status_code == 403
+    again = as_user(MEMBER).post(JOIN).json()
+    assert again["status"] == "waiting" and again["token"] is None
+    queue = as_user(PASTOR).get(f"{ROOM}/waiting").json()
+    assert [p["displayName"] for p in queue] == ["Cara"]
 
 
 def test_members_cannot_use_leader_controls(as_user, fakes) -> None:
@@ -129,13 +132,24 @@ def test_mute_uses_livekit_on_microphone_tracks_only(as_user, fakes) -> None:
     assert mutes[0][1].track_sid == "TR_mic" and mutes[0][1].muted is True
 
 
-def test_removed_people_are_disconnected_and_kept_out(as_user, db, fakes) -> None:
+def test_removed_people_are_disconnected_and_can_be_let_back(as_user, db, fakes) -> None:
     admit_member(as_user)
     assert as_user(PASTOR).post(f"{ROOM}/participants/{MEMBER.id}/remove").status_code == 204
     removal = [call for call in fakes["livekit"].calls if call[0] == "remove"][0][1]
     assert removal.identity == str(MEMBER.id) and removal.room == "room_5a00"
-    assert as_user(MEMBER).post(JOIN).status_code == 403
     assert db.tables["audit_logs"][-1]["action"] == "room.removed"
+    # Not shut out: they wait, and a leader can let them back in.
+    assert as_user(MEMBER).post(JOIN).json()["status"] == "waiting"
+    assert as_user(PASTOR).post(f"{ROOM}/waiting/{MEMBER.id}/admit").status_code == 204
+    assert as_user(MEMBER).post(JOIN).json()["status"] == "admitted"
+
+
+def test_removal_keeps_people_waiting_even_without_a_waiting_room(as_user, db, fakes) -> None:
+    db.tables["sessions"][0]["waiting_room"] = False
+    assert as_user(MEMBER).post(JOIN).json()["status"] == "admitted"
+    as_user(PASTOR).post(f"{ROOM}/participants/{MEMBER.id}/remove")
+    assert as_user(MEMBER).post(JOIN).json()["status"] == "waiting"
+    assert as_user(MEMBER).post(JOIN).json()["status"] == "waiting"  # still a leader's call
 
 
 def test_ending_closes_the_livekit_room_and_the_session(as_user, db, fakes) -> None:

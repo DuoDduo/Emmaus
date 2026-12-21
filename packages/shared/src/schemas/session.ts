@@ -22,6 +22,8 @@ export const SessionSchema = z.object({
   recurrenceId: IdSchema.nullable().optional(),
   /** Who may use their microphone (hosts always may). */
   micPolicy: z.enum(MIC_POLICIES).default("open"),
+  /** People may join from the share link with a name and email, without an account. */
+  allowGuests: z.boolean().default(false),
 });
 
 export type Session = z.infer<typeof SessionSchema>;
@@ -39,6 +41,7 @@ export const CreateSessionSchema = z
     waitingRoom: z.boolean().default(true),
     capacity: z.number().int().min(1).max(100000).optional(),
     micPolicy: z.enum(MIC_POLICIES).default("open"),
+    allowGuests: z.boolean().default(false),
     /** Extra weekly copies after the first (0 to 26). */
     repeatWeekly: z.number().int().min(0).max(26).optional(),
   })
@@ -58,6 +61,7 @@ export interface UpdateSessionInput {
   passage?: string;
   waitingRoom?: boolean;
   micPolicy?: (typeof MIC_POLICIES)[number];
+  allowGuests?: boolean;
 }
 
 /** GET/PUT/DELETE /sessions/:id/registration. */
@@ -100,7 +104,29 @@ export interface SessionShareLink {
 /** GET /public/session-links/:token: what a share link shows before signing in. */
 export interface SessionLinkPreview {
   church: PublicOrganization;
-  session: Pick<Session, "id" | "title" | "kind" | "status" | "startsAt" | "endsAt" | "passage">;
+  session: Pick<
+    Session,
+    "id" | "title" | "kind" | "status" | "startsAt" | "endsAt" | "passage" | "allowGuests"
+  >;
+}
+
+/** POST /public/session-links/:token/guests: a guest's pass for one session. `key` is
+ * private: the browser keeps it to join, chat and raise a hand. */
+export interface GuestPass {
+  guestId: string;
+  key: string;
+  status: "admitted" | "waiting";
+  displayName: string;
+}
+
+/** POST .../guests/:id/join: a LiveKit token once a leader lets the guest in. */
+export interface GuestJoinResult {
+  status: "admitted" | "waiting";
+  token: string | null;
+  url: string | null;
+  startMuted: boolean;
+  /** The guest's identity in the room ("guest_<id>"). */
+  identity: string;
 }
 
 /** POST /session-links/:token/accept: where the person is now. `registered` is false
