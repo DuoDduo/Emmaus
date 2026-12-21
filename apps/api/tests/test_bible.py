@@ -68,3 +68,61 @@ def test_without_a_key_the_api_says_so_and_never_invents_text(as_user, fakes) ->
 def test_outsiders_cannot_use_a_churchs_bible(as_user, fakes) -> None:
     response = as_user(OUTSIDER).get("/orgs/grace/bible/passage", params={"ref": "John 3:16"})
     assert response.status_code == 403
+
+
+# --- Translations -------------------------------------------------------------------------
+
+
+def test_members_see_every_translation_with_the_default_first(as_user, fakes) -> None:
+    body = as_user(MEMBER).get("/orgs/grace/bible/translations").json()
+    assert body["defaultId"] == "fake-bible"
+    assert [t["id"] for t in body["translations"]] == ["fake-bible", "fake-asv", "fake-yor"]
+    assert body["translations"][2] == {
+        "id": "fake-yor",
+        "name": "Bibeli Mimo",
+        "abbreviation": "YBM",
+        "language": "Yoruba",
+    }
+
+
+def test_the_list_is_fetched_once_and_kept(as_user, fakes) -> None:
+    client = as_user(MEMBER)
+    client.get("/orgs/grace/bible/translations")
+    client.get("/orgs/grace/bible/translations")
+    client.get("/orgs/grace/bible/passage", params={"ref": "Luke 24:13-15", "bible": "fake-yor"})
+    assert fakes["bible"].listed == 1
+
+
+def test_a_passage_can_be_read_in_another_translation_and_is_cached_per_translation(
+    as_user, fakes
+) -> None:
+    client = as_user(MEMBER)
+    ref = {"ref": "Luke 24:13-15"}
+    default = client.get("/orgs/grace/bible/passage", params=ref).json()
+    other = client.get("/orgs/grace/bible/passage", params={**ref, "bible": "fake-yor"}).json()
+    again = client.get("/orgs/grace/bible/passage", params={**ref, "bible": "fake-yor"}).json()
+    assert default["bibleId"] == "fake-bible" and other["bibleId"] == "fake-yor"
+    assert other["cached"] is False and again["cached"] is True
+    assert fakes["bible"].calls == ["LUK.24.13-LUK.24.15", "fake-yor:LUK.24.13-LUK.24.15"]
+
+
+def test_translations_the_key_does_not_include_are_refused(as_user, fakes) -> None:
+    client = as_user(MEMBER)
+    response = client.get(
+        "/orgs/grace/bible/passage", params={"ref": "John 3:16", "bible": "someone-else"}
+    )
+    assert response.status_code == 422
+    bad = client.get("/orgs/grace/bible/passage", params={"ref": "John 3:16", "bible": "../x"})
+    assert bad.status_code == 422
+    assert fakes["bible"].calls == []
+
+
+def test_translations_are_for_members_only(as_user, fakes) -> None:
+    assert as_user(OUTSIDER).get("/orgs/grace/bible/translations").status_code == 403
+
+
+def test_without_a_key_the_list_says_so(as_user, fakes) -> None:
+    app.dependency_overrides[deps.get_bible_provider] = NoBible
+    response = as_user(MEMBER).get("/orgs/grace/bible/translations")
+    assert response.status_code == 503
+    assert "API_BIBLE_KEY" in response.json()["error"]["message"]

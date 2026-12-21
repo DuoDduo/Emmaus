@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from app.clients.bible import BibleError, Passage
+from app.clients.bible import BibleError, Passage, Translation
 from app.clients.email import EmailError, EmailMessage
 from app.clients.payments import (
     CheckoutRequest,
@@ -37,8 +37,19 @@ class FakeBible:
         self.calls: list[str] = []
         self.verses: dict[str, str] = {"LUK.24.13-LUK.24.15": "[13] Two of them were going..."}
 
-    async def get_passage(self, passage_id: str) -> Passage:
-        self.calls.append(passage_id)
+    translations = [
+        Translation("fake-bible", "Test Version", "TST", "English"),
+        Translation("fake-yor", "Bibeli Mimo", "YBM", "Yoruba"),
+        Translation("fake-asv", "American Standard", "ASV", "English"),
+    ]
+
+    async def list_translations(self) -> list[Translation]:
+        self.listed = getattr(self, "listed", 0) + 1
+        return list(self.translations)
+
+    async def get_passage(self, passage_id: str, bible_id: str | None = None) -> Passage:
+        bible_id = bible_id or self.bible_id
+        self.calls.append(passage_id if bible_id == self.bible_id else f"{bible_id}:{passage_id}")
         if passage_id not in self.verses:
             raise BibleError("That passage was not found in this translation", 404)
         return Passage(
@@ -46,7 +57,7 @@ class FakeBible:
             reference="Luke 24:13-15",
             text=self.verses[passage_id],
             copyright="Test translation, public domain",
-            bible_id=self.bible_id,
+            bible_id=bible_id,
         )
 
 

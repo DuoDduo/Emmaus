@@ -9,3 +9,19 @@ class BiblePassage(ApiModel):
     text: str
     copyright: str
     cached: bool = False
+    # The translation the text is from.
+    bible_id: str = ""
+
+
+class BibleTranslation(ApiModel):
+    id: str
+    name: str
+    abbreviation: str
+    language: str
+
+
+class BibleTranslations(ApiModel):
+    """Every translation the deployment's API.Bible key can use, and the default one."""
+
+    default_id: str
+    translations: list[BibleTranslation]

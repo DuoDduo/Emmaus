@@ -204,3 +204,11 @@ Limits of this work:
   Free; the chosen plan is shown to staff, named in the approval email, and offered
   first under Manage > Billing, which also prompts an upgrade near the member limit.
 - Run migration `20261221001200`. Upgrading still needs Paystack or Stripe keys (step 10).
+
+### Bible translations
+
+- Readers choose a translation in the Bible page and in the room's shared Bible. The list
+  is every text translation the API.Bible key includes (GET /bibles, kept in memory for
+  an hour), grouped by language, with `API_BIBLE_BIBLE_ID` (or the KJV) as the default.
+  The choice is kept on the device. A translation the key does not include is refused.
+- Passages stay cached per translation for 24 hours.

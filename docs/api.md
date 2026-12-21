@@ -113,6 +113,7 @@ in that church. Ids from another church answer 404.
 | PATCH | `/sessions/:id` | Leader | Moving the start moves its reminders |
 | POST | `/sessions/:id/join` | Member | `{ status: "admitted", token, url }` or `{ status: "waiting" }` |
 | GET | `/bible/passage?ref=` | Member | Text and copyright from API.Bible (503 if not set up) |
+| GET | `/orgs/{slug}/bible/translations` | Member | Translations the API.Bible key includes, default first; pass an `id` as `?bible=` to `/bible/passage` |
 | GET | `/sessions/:id/room/waiting` | Leader | People waiting to be let in |
 | POST | `/sessions/:id/room/waiting/:profileId/admit` or `/deny` | Leader | Audited |
 | POST | `/sessions/:id/room/waiting/admit-all` | Leader | `{ admitted }` |

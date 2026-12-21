@@ -1,6 +1,7 @@
 """Scripture text. Services depend on BibleProvider, never on API.Bible directly.
 
 - ApiBible: API.Bible (https://docs.api.bible), `api-key` header,
+  GET /bibles (the translations the key can use) and
   GET /bibles/{bibleId}/passages/{passageId}?content-type=text
 - NoBible: used when API_BIBLE_KEY is empty; says Scripture text is not set up.
   It never invents verses.
@@ -24,6 +25,14 @@ class Passage:
     bible_id: str
 
 
+@dataclass(frozen=True)
+class Translation:
+    id: str
+    name: str
+    abbreviation: str
+    language: str
+
+
 class BibleError(Exception):
     """The passage could not be fetched. `message` is safe to show to people."""
 
@@ -37,7 +46,9 @@ class BibleProvider(Protocol):
     name: str
     bible_id: str
 
-    async def get_passage(self, passage_id: str) -> Passage: ...
+    async def get_passage(self, passage_id: str, bible_id: str | None = None) -> Passage: ...
+
+    async def list_translations(self) -> list[Translation]: ...
 
 
 class ApiBible:
@@ -48,8 +59,35 @@ class ApiBible:
         self.base = settings.api_bible_url.rstrip("/")
         self.bible_id = settings.api_bible_bible_id
 
-    async def get_passage(self, passage_id: str) -> Passage:
-        url = f"{self.base}/bibles/{self.bible_id}/passages/{passage_id}"
+    async def list_translations(self) -> list[Translation]:
+        try:
+            async with httpx.AsyncClient(timeout=15) as client:
+                response = await client.get(f"{self.base}/bibles", headers={"api-key": self.key})
+        except httpx.HTTPError as exc:
+            raise BibleError("The Bible service could not be reached. Try again.") from exc
+        if response.status_code in (401, 403):
+            raise BibleError("The Bible service refused the API_BIBLE_KEY", 503)
+        if response.status_code != 200:
+            raise BibleError("The Bible service is not answering right now. Try again.")
+        found = []
+        for item in response.json().get("data") or []:
+            if not item.get("id") or item.get("type") not in (None, "text"):
+                continue
+            found.append(
+                Translation(
+                    id=str(item["id"]),
+                    name=str(item.get("nameLocal") or item.get("name") or item["id"]),
+                    abbreviation=str(
+                        item.get("abbreviationLocal") or item.get("abbreviation") or ""
+                    ),
+                    language=str((item.get("language") or {}).get("name") or ""),
+                )
+            )
+        return found
+
+    async def get_passage(self, passage_id: str, bible_id: str | None = None) -> Passage:
+        bible_id = bible_id or self.bible_id
+        url = f"{self.base}/bibles/{bible_id}/passages/{passage_id}"
         params = {
             "content-type": "text",
             "include-notes": "false",
@@ -72,7 +110,7 @@ class ApiBible:
             reference=str(data.get("reference") or ""),
             text=str(data.get("content") or "").strip(),
             copyright=str(data.get("copyright") or "").strip(),
-            bible_id=self.bible_id,
+            bible_id=bible_id,
         )
 
 
@@ -80,7 +118,10 @@ class NoBible:
     name = "none"
     bible_id = ""
 
-    async def get_passage(self, passage_id: str) -> Passage:
+    async def get_passage(self, passage_id: str, bible_id: str | None = None) -> Passage:
+        raise BibleError("Scripture text is not set up yet (API_BIBLE_KEY is missing)", 503)
+
+    async def list_translations(self) -> list[Translation]:
         raise BibleError("Scripture text is not set up yet (API_BIBLE_KEY is missing)", 503)
 
 

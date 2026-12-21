@@ -31,7 +31,9 @@ def fakes(as_user):  # noqa: F811
     """Every outside service replaced by a fake for the duration of one test."""
     from app.api import deps
     from app.main import app
+    from app.services.bible import forget_translations
 
+    forget_translations()  # the list of translations is kept in memory between requests
     bag = {
         "email": FakeEmail(),
         "bible": FakeBible(),

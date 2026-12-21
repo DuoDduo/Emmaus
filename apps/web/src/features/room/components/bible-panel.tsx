@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button, Card, CardEyebrow, Input } from "@/components/ui";
 import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
 import { useBiblePassage } from "../bible-api";
+import { TranslationSelect } from "./translation-select";
 import { useIsLeader } from "../use-is-leader";
 import { useRoomMessages } from "../use-room-messages";
 
@@ -34,6 +35,7 @@ export function BiblePanel({ initialReference }: { initialReference: string | nu
   return (
     <Card className="flex flex-col gap-3">
       <CardEyebrow>Shared Bible</CardEyebrow>
+      <TranslationSelect />
       <p className="font-display text-h2" aria-live="polite">
         {passage.data?.reference || reference || "No passage yet"}
       </p>

@@ -6,6 +6,21 @@ export interface BiblePassage {
   /** Must be shown with the text (translation licence). */
   copyright: string;
   cached: boolean;
+  /** The translation the text is from. */
+  bibleId: string;
+}
+
+/** A translation readers can choose (GET /orgs/:slug/bible/translations). */
+export interface BibleTranslation {
+  id: string;
+  name: string;
+  abbreviation: string;
+  language: string;
+}
+
+export interface BibleTranslations {
+  defaultId: string;
+  translations: BibleTranslation[];
 }
 
 /** A personal note on a passage (GET /orgs/:slug/bible/notes). No body: a bookmark. */

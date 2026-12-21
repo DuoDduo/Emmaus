@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import Bible, Db, OrgMember, get_current_user
-from app.schemas.bible import BiblePassage
+from app.schemas.bible import BiblePassage, BibleTranslations
 from app.schemas.bible_note import BibleNote, BibleNoteCreate, BibleNoteUpdate
 from app.services import bible as service
 from app.services import bible_notes as notes
@@ -22,9 +22,17 @@ async def get_passage(
     db: Db,
     provider: Bible,
     ref: Annotated[str, Query(min_length=2, max_length=60)],
+    bible: Annotated[str | None, Query(max_length=40, pattern=r"^[A-Za-z0-9-]+$")] = None,
 ):
-    """The text of a passage, e.g. ?ref=Luke 24:13-35, for members of this church."""
-    return await service.get_passage(db, provider, ref)
+    """The text of a passage, e.g. ?ref=Luke 24:13-35, for members of this church.
+    `bible` picks a translation from /bible/translations; leave it out for the default."""
+    return await service.get_passage(db, provider, ref, bible)
+
+
+@router.get("/translations", response_model=BibleTranslations)
+async def list_translations(ctx: OrgMember, provider: Bible):
+    """The translations readers can choose from (those the API.Bible key includes)."""
+    return await service.list_translations(provider)
 
 
 @router.get("/notes", response_model=list[BibleNote])

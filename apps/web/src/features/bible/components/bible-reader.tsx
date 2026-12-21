@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { Button, Card, CardEyebrow, EmptyState, Input, Textarea } from "@/components/ui";
 import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
 import { useBiblePassage } from "@/features/room/bible-api";
+import { TranslationSelect } from "@/features/room/components/translation-select";
 import { useBibleNotes, useCreateBibleNote, useDeleteBibleNote, useUpdateBibleNote } from "../api";
 
 function NoteRow({ note, onOpen }: { note: BibleNote; onOpen: (reference: string) => void }) {
@@ -110,6 +111,7 @@ export function BibleReader() {
             onChange={(event) => setDraft(event.target.value)}
           />
           <Button type="submit">Read</Button>
+          <TranslationSelect />
         </form>
 
         <h2 className="font-display text-h2" aria-live="polite">
