@@ -93,3 +93,40 @@ first, then [roadmap.md](roadmap.md). Last updated: 18 December 2026.
 - An email provider (for invitations and reminders): e.g. Resend or Brevo SMTP.
 - API.Bible key for Scripture text.
 - Legal text for terms and privacy pages.
+
+## Next mandate (received 21 December 2026): complete the enterprise platform
+
+The owner's full brief covers: Brevo notifications and real reminder delivery,
+API.Bible passage text, live room (waiting room, chat, hand raise, leader
+controls, participant list), campuses and groups, attendance capture and
+reports, platform admin area, Paystack and Stripe billing with enforced
+entitlements, communication admin, tests and docs.
+
+Constraints decided for this codebase:
+- Hosting is Vercel only (Services: web at /, FastAPI at /api, API_PREFIX=/api).
+  There is no Celery or Redis and Vercel runs no always-on workers. Background
+  jobs run as Vercel Cron Jobs calling protected endpoints
+  (e.g. POST /api/jobs/reminders with a CRON_SECRET header); the database tables
+  are the queue (status, attempts, next_attempt_at, last_error), with
+  idempotency keys and capped retries.
+- Sign-in is passwordless (Supabase magic links), so no password-reset emails.
+  Supabase auth emails go through Brevo SMTP (Supabase settings), app emails
+  through the Brevo HTTP API behind a provider interface.
+- Every external service sits behind an interface (EmailProvider,
+  BibleProvider, PaymentProvider) with a fake used in tests.
+- Keep the existing conventions: routes thin, services hold rules, OrgContext
+  for every church route, org_id on every church table, RLS policies, audit log.
+
+Suggested order (each finished end-to-end before the next):
+1. Notifications core: notifications + notification_preferences + email_outbox
+   tables, in-app notification center, Brevo provider, cron sender.
+2. Reminder delivery on top of (1): schedule on create, move on edit, cancel on
+   cancel, respect preferences and time zones.
+3. API.Bible provider with caching; send verse text with bible.goto.
+4. Live room: waiting room (server-side admission via LiveKit), chat (persisted,
+   rate-limited), hand-raise queue, leader controls via LiveKit server API.
+5. Campuses and groups (tables already exist), attendance capture (LiveKit
+   participant webhooks + manual entry) and reports.
+6. Platform admin area (platform_admins table exists).
+7. Billing: Paystack then Stripe, webhooks into billing_events (exists),
+   entitlements from plans.limits (exists).
