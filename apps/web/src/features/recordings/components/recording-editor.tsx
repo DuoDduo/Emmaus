@@ -3,7 +3,8 @@
 import { useConfirm } from "@/components/ui/dialog-provider";
 import type { Chapter, Recording } from "@emmaus/shared";
 import { useState, type FormEvent } from "react";
-import { Button, Checkbox, ConfirmButton, Input, Select, Textarea } from "@/components/ui";
+import { Button, Checkbox, Input, Select, Textarea } from "@/components/ui";
+import { useUndoableRemove } from "@/components/ui/undo";
 import { ErrorText } from "@/components/ui/spinner-text";
 import {
   useAddChapter,
@@ -41,6 +42,7 @@ export function RecordingEditor({
   const remove = useDeleteRecording();
   const addChapter = useAddChapter(recording.id);
   const deleteChapter = useDeleteChapter(recording.id);
+  const undo = useUndoableRemove();
   const [title, setTitle] = useState(recording.title);
   const [speaker, setSpeaker] = useState(recording.speaker ?? "");
   const [description, setDescription] = useState(recording.description ?? "");
@@ -151,21 +153,26 @@ export function RecordingEditor({
         <h3 className="text-body font-semibold">Chapters</h3>
         {chapters?.length === 0 && <p className="text-small text-text-2">No chapters yet.</p>}
         <ul className="flex flex-col gap-1">
-          {chapters?.map((chapter) => (
-            <li key={chapter.id} className="flex items-center justify-between gap-3">
-              <span className="text-small">
-                {clockLabel(chapter.startSeconds)} · {chapter.title}
-              </span>
-              <ConfirmButton
-                question="Remove this chapter?"
-                confirmLabel="Remove"
-                onConfirm={() => deleteChapter.mutate(chapter.id)}
-                disabled={deleteChapter.isPending}
-              >
-                Remove
-              </ConfirmButton>
-            </li>
-          ))}
+          {chapters
+            ?.filter((chapter) => !undo.hidden.has(chapter.id))
+            .map((chapter) => (
+              <li key={chapter.id} className="flex items-center justify-between gap-3">
+                <span className="text-small">
+                  {clockLabel(chapter.startSeconds)} · {chapter.title}
+                </span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    undo.remove(chapter.id, "Chapter removed", (restore) =>
+                      deleteChapter.mutate(chapter.id, { onError: restore }),
+                    )
+                  }
+                >
+                  Remove
+                </Button>
+              </li>
+            ))}
         </ul>
         <form onSubmit={saveChapter} className="flex flex-wrap items-end gap-3">
           <Input

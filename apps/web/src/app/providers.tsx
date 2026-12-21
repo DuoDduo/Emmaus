@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { DialogProvider } from "@/components/ui/dialog-provider";
+import { UndoProvider } from "@/components/ui/undo";
 
 /** App-wide client providers. One QueryClient per browser tab. */
 export function Providers({ children }: { children: ReactNode }) {
@@ -17,7 +18,9 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <DialogProvider>{children}</DialogProvider>
+      <DialogProvider>
+        <UndoProvider>{children}</UndoProvider>
+      </DialogProvider>
     </QueryClientProvider>
   );
 }

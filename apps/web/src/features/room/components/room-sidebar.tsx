@@ -3,15 +3,16 @@
 import { useConfirm } from "@/components/ui/dialog-provider";
 import type { Session } from "@emmaus/shared";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
+import { useMe } from "@/features/auth/api";
 import { useChurch } from "@/features/church/church-context";
 import { QuizHostPanel } from "@/features/quiz/components/quiz-host-panel";
 import { QuizPanel } from "@/features/quiz/components/quiz-panel";
 import { RecordingControl } from "@/features/recordings/components/recording-control";
 import { cn } from "@/lib/cn";
-import { useEndRoom, useHands, useRefreshRoom, useWaiting } from "../room-api";
+import { useChat, useEndRoom, useHands, useRefreshRoom, useWaiting } from "../room-api";
 import { useIsLeader } from "../use-is-leader";
 import { useRoomMessages } from "../use-room-messages";
 import { BiblePanel } from "./bible-panel";
@@ -27,6 +28,38 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 /** Members' quiz tab before a quiz starts; hidden as soon as the quiz panel shows anything. */
+/** What a number on a tab counts, for screen readers. */
+const COUNT_LABELS: Partial<Record<Tab, string>> = {
+  chat: " unread messages",
+  people: " waiting or with a hand raised",
+};
+
+/**
+ * Chat messages from others since this person last had the Chat tab open, remembered
+ * per session on this device so the count survives a reload.
+ */
+function useUnreadChat(sessionId: string, chatOpen: boolean): number {
+  const chat = useChat(sessionId);
+  const { data: me } = useMe();
+  const key = `emmaus:chat-seen:${sessionId}`;
+  const [seen, setSeen] = useState("");
+  const messages = chat.data ?? [];
+  const latest = messages.reduce((max, m) => (m.createdAt > max ? m.createdAt : max), "");
+
+  useEffect(() => {
+    setSeen(window.localStorage.getItem(key) ?? "");
+  }, [key]);
+
+  useEffect(() => {
+    if (!chatOpen || !latest || latest <= seen) return;
+    window.localStorage.setItem(key, latest);
+    setSeen(latest);
+  }, [chatOpen, latest, seen, key]);
+
+  if (chatOpen) return 0;
+  return messages.filter((m) => m.createdAt > seen && m.profileId !== me?.id).length;
+}
+
 const QUIZ_PLACEHOLDER =
   "px-1 py-6 text-center text-small text-text-2 [&:not(:only-child)]:hidden";
 
@@ -47,6 +80,7 @@ export function RoomSidebar({ session }: { session: Session }) {
   const waiting = useWaiting(session.id, isLeader);
   const hands = useHands(session.id);
   const [tab, setTab] = useState<Tab>("bible");
+  const unreadChat = useUnreadChat(session.id, tab === "chat");
   const [unseen, setUnseen] = useState<Set<Tab>>(new Set());
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({
     bible: null,
@@ -107,6 +141,7 @@ export function RoomSidebar({ session }: { session: Session }) {
   }
 
   const counts: Partial<Record<Tab, number>> = {
+    chat: unreadChat,
     people: (waiting.data?.length ?? 0) + (hands.data?.length ?? 0),
   };
 
@@ -145,7 +180,7 @@ export function RoomSidebar({ session }: { session: Session }) {
                 {count > 0 && (
                   <span className="rounded-pill bg-action px-1.5 text-label text-on-action">
                     {count}
-                    <span className="sr-only"> waiting or with a hand raised</span>
+                    <span className="sr-only">{COUNT_LABELS[item.id]}</span>
                   </span>
                 )}
                 {count === 0 && unseen.has(item.id) && (

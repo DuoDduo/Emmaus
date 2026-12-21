@@ -3,7 +3,8 @@
 import type { BibleNote } from "@emmaus/shared";
 import { Bookmark, CircleCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Button, ConfirmButton, EmptyState, Input, Textarea } from "@/components/ui";
+import { Button, EmptyState, Input, Textarea } from "@/components/ui";
+import { useUndoableRemove } from "@/components/ui/undo";
 import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
 import { useBiblePassage } from "@/features/room/bible-api";
 import { TranslationSelect } from "@/features/room/components/translation-select";
@@ -20,13 +21,14 @@ function NoteRow({
   note,
   current,
   onOpen,
+  onRemove,
 }: {
   note: BibleNote;
   current: boolean;
   onOpen: (reference: string) => void;
+  onRemove: () => void;
 }) {
   const update = useUpdateBibleNote();
-  const remove = useDeleteBibleNote();
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState(note.body ?? "");
 
@@ -77,17 +79,11 @@ function NoteRow({
         <Button size="sm" variant="ghost" onClick={() => setEditing((open) => !open)}>
           {editing ? "Close" : "Edit"}
         </Button>
-        <ConfirmButton
-          question={note.body === null ? "Remove this bookmark?" : "Remove this note?"}
-          confirmLabel="Remove"
-          disabled={remove.isPending}
-          onConfirm={() => remove.mutate(note.id)}
-        >
+        <Button size="sm" variant="ghost" onClick={onRemove}>
           Remove
-        </ConfirmButton>
+        </Button>
       </div>
       {update.isError && <ErrorText>{update.error.message}</ErrorText>}
-      {remove.isError && <ErrorText>{remove.error.message}</ErrorText>}
     </li>
   );
 }
@@ -102,6 +98,8 @@ export function BibleReader() {
   const [noteText, setNoteText] = useState("");
   const passage = useBiblePassage(reference);
   const notes = useBibleNotes();
+  const removeNote = useDeleteBibleNote();
+  const undo = useUndoableRemove();
   const create = useCreateBibleNote();
   const shownReference = passage.data?.reference || reference;
 
@@ -212,6 +210,7 @@ export function BibleReader() {
         </h2>
         {notes.isPending && <LoadingText />}
         {notes.isError && <ErrorText>{notes.error.message}</ErrorText>}
+        {removeNote.isError && <ErrorText>{removeNote.error.message}</ErrorText>}
         {notes.data?.length === 0 && (
           <EmptyState
             title="Nothing saved yet"
@@ -219,14 +218,23 @@ export function BibleReader() {
           />
         )}
         <ul className="flex flex-col gap-5 overflow-y-auto">
-          {notes.data?.map((note) => (
-            <NoteRow
-              key={note.id}
-              note={note}
-              current={note.reference === reference}
-              onOpen={open}
-            />
-          ))}
+          {notes.data
+            ?.filter((note) => !undo.hidden.has(note.id))
+            .map((note) => (
+              <NoteRow
+                key={note.id}
+                note={note}
+                current={note.reference === reference}
+                onOpen={open}
+                onRemove={() =>
+                  undo.remove(
+                    note.id,
+                    note.body === null ? "Bookmark removed" : "Note removed",
+                    (restore) => removeNote.mutate(note.id, { onError: restore }),
+                  )
+                }
+              />
+            ))}
         </ul>
       </aside>
     </div>
