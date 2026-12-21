@@ -82,6 +82,9 @@ async def set_role(
     if refusal:
         raise AppError(403, refusal)
 
+    if target["role"] == "member" and new_role != "member":
+        await entitlements.require_leader_room(db, org_id)
+
     scoped = _scope(db, org_id, target_id)
     await scoped(db.table("organization_members").update({"role": new_role})).execute()
     await audit.record(

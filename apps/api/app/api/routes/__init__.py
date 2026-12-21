@@ -6,6 +6,7 @@ dependencies in app/api/deps.py.
 
 from app.api.routes import (
     bible,
+    billing,
     health,
     invitations,
     jobs,
@@ -38,6 +39,7 @@ ROUTERS = [
     reminders.router,
     notifications.router,
     bible.router,
+    billing.router,
     room.router,
     structure.router,
     webhooks.router,

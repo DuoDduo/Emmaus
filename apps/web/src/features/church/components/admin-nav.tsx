@@ -14,6 +14,7 @@ const SECTIONS: { path: string; label: string; minimum: OrgRole }[] = [
   { path: "admin/reports", label: "Attendance", minimum: "pastor" },
   { path: "admin/members", label: "Members", minimum: "admin" },
   { path: "admin/branding", label: "Branding", minimum: "admin" },
+  { path: "admin/billing", label: "Billing", minimum: "admin" },
   { path: "admin/settings", label: "Settings", minimum: "admin" },
   { path: "admin/audit", label: "Audit log", minimum: "admin" },
 ];
