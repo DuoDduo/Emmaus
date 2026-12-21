@@ -496,17 +496,30 @@ async def get_playback_link(
     org_id: UUID,
     recording_id: UUID,
     viewer_is_leader: bool = False,
+    download: bool = False,
 ) -> PlaybackLink:
-    """A one-hour private link to watch or hear a finished item of this church."""
+    """A one-hour private link to watch or hear a finished item of this church, or, with
+    `download`, to save the file (any member can keep a copy)."""
     if r2 is None:
         raise AppError(503, "Recording storage is not set up yet")
     row = await _row(db, org_id, recording_id)
     if row["status"] != "ready" or not _visible(row, viewer_is_leader):
         raise not_found("Recording")
 
-    url = signed_playback_url(r2, settings.r2_bucket, row["storage_key"])
+    url = signed_playback_url(
+        r2, settings.r2_bucket, row["storage_key"], download_file_name(row) if download else None
+    )
     expires_at = datetime.now(UTC) + timedelta(seconds=PLAYBACK_URL_TTL_SECONDS)
     return PlaybackLink(url=url, expires_at=expires_at)
+
+
+def download_file_name(row: dict[str, Any]) -> str:
+    """ "Friday Bible study 2026-12-18.mp4": the title and day, safe for any computer."""
+    title = row.get("title") or (row.get("sessions") or {}).get("title") or "Recording"
+    day = str(row.get("started_at") or "")[:10]
+    extension = row["storage_key"].rsplit(".", 1)[-1] if "." in row["storage_key"] else "mp4"
+    words = re.sub(r"[^A-Za-z0-9 ._-]+", "", f"{title} {day}").strip() or "Recording"
+    return f"{words[:80]}.{extension}"
 
 
 # --- Series --------------------------------------------------------------------------------

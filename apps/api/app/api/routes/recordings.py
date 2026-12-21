@@ -99,6 +99,15 @@ async def get_playback(recording_id: UUID, ctx: OrgMember, db: Db, r2: R2, setti
     )
 
 
+@router.get("/{recording_id}/download", response_model=PlaybackLink)
+async def get_download(recording_id: UUID, ctx: OrgMember, db: Db, r2: R2, settings: AppSettings):
+    """A private link (1 hour) that saves the file, so members can keep their own copy
+    before the plan's retention deletes it."""
+    return await service.get_playback_link(
+        db, r2, settings, ctx.org_id, recording_id, ctx.at_least("leader"), download=True
+    )
+
+
 @router.post("/{recording_id}/chapters", response_model=Chapter, status_code=201)
 async def add_chapter(recording_id: UUID, body: ChapterCreate, ctx: OrgLeader, db: Db):
     return await service.add_chapter(db, ctx.org_id, recording_id, body)

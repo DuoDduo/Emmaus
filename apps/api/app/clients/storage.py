@@ -23,12 +23,16 @@ def create_r2(settings: Settings) -> Any:
     )
 
 
-def signed_playback_url(r2: Any, bucket: str, storage_key: str) -> str:
-    """A private, short-lived link to a recording file. Signing happens locally."""
+def signed_playback_url(
+    r2: Any, bucket: str, storage_key: str, download_name: str | None = None
+) -> str:
+    """A private, short-lived link to a recording file. Signing happens locally. With
+    `download_name`, the browser saves the file under that name instead of playing it."""
+    params: dict[str, Any] = {"Bucket": bucket, "Key": storage_key}
+    if download_name:
+        params["ResponseContentDisposition"] = f'attachment; filename="{download_name}"'
     return r2.generate_presigned_url(
-        "get_object",
-        Params={"Bucket": bucket, "Key": storage_key},
-        ExpiresIn=PLAYBACK_URL_TTL_SECONDS,
+        "get_object", Params=params, ExpiresIn=PLAYBACK_URL_TTL_SECONDS
     )
 
 

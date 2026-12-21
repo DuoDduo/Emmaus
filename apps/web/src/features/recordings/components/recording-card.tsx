@@ -1,12 +1,12 @@
 "use client";
 
 import type { Recording } from "@emmaus/shared";
-import { Pencil, Play } from "lucide-react";
+import { Download, Pencil, Play } from "lucide-react";
 import { useRef, useState } from "react";
 import { Badge, Button, Card, CardTitle } from "@/components/ui";
 import { useChurch } from "@/features/church/church-context";
 import { formatDuration, formatSessionTime } from "@/lib/format";
-import { usePlaybackLink, useRecording } from "../api";
+import { useDownloadRecording, usePlaybackLink, useRecording } from "../api";
 import { RecordingEditor } from "./recording-editor";
 
 export function clock(seconds: number): string {
@@ -31,12 +31,31 @@ const STATUS_HELP: Record<Recording["status"], string> = {
   failed: "This one could not be processed. Leaders can delete it from Edit.",
 };
 
-/** One library item. Watch loads a private link and plays it in place, with chapters. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** When a recording is deleted on plans that keep them for a limited time, and how many
+ * days are left, so people download it in time. */
+function DeleteNotice({ expiresAt, admin }: { expiresAt: string; admin: boolean }) {
+  const date = new Date(expiresAt);
+  const days = Math.max(0, Math.ceil((date.getTime() - Date.now()) / DAY_MS));
+  const left = days === 0 ? "today" : days === 1 ? "in 1 day" : `in ${days} days`;
+  return (
+    <p className={days <= 2 ? "text-small font-semibold text-warning" : "text-small text-text-2"}>
+      Deleted {left}, on {date.toLocaleDateString(undefined, { day: "numeric", month: "short" })}.
+      Download it to keep your own copy.
+      {admin && " Upgrade your plan to keep recordings longer."}
+    </p>
+  );
+}
+
+/** One library item. Watch loads a private link and plays it in place, with chapters;
+ * Download saves the file. */
 export function RecordingCard({ recording }: { recording: Recording }) {
   const { can } = useChurch();
   const [watching, setWatching] = useState(false);
   const [editing, setEditing] = useState(false);
   const playback = usePlaybackLink(recording.id, watching);
+  const download = useDownloadRecording(recording.id);
   const detail = useRecording(recording.id, watching || editing);
   const player = useRef<HTMLMediaElement | null>(null);
   const ready = recording.status === "ready";
@@ -62,10 +81,7 @@ export function RecordingCard({ recording }: { recording: Recording }) {
           <p className="text-small text-text-2">{details.join(" · ")}</p>
           {!recording.published && <Badge tone="warning">Hidden from members</Badge>}
           {recording.expiresAt && (
-            <p className="text-small text-text-2">
-              Deleted on {new Date(recording.expiresAt).toLocaleDateString()}.
-              {can("admin") && " Upgrade your plan to keep recordings."}
-            </p>
+            <DeleteNotice expiresAt={recording.expiresAt} admin={can("admin")} />
           )}
         </div>
         <div className="flex shrink-0 gap-2">
@@ -80,9 +96,21 @@ export function RecordingCard({ recording }: { recording: Recording }) {
             </Button>
           )}
           {ready ? (
-            <Button size="sm" onClick={() => setWatching(true)} disabled={watching}>
-              <Play size={16} aria-hidden /> {isAudio ? "Listen" : "Watch"}
-            </Button>
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => download.mutate()}
+                disabled={download.isPending}
+                aria-label={`Download ${recording.title}`}
+              >
+                <Download size={16} aria-hidden />
+                <span className="max-sm:sr-only">Download</span>
+              </Button>
+              <Button size="sm" onClick={() => setWatching(true)} disabled={watching}>
+                <Play size={16} aria-hidden /> {isAudio ? "Listen" : "Watch"}
+              </Button>
+            </>
           ) : (
             <Badge tone={recording.status === "failed" ? "error" : "warning"}>
               {STATUS_LABELS[recording.status]}
@@ -103,6 +131,7 @@ export function RecordingCard({ recording }: { recording: Recording }) {
         </p>
       )}
 
+      {download.isError && <p className="text-small text-error">{download.error.message}</p>}
       {recording.description && <p className="text-body text-text-2">{recording.description}</p>}
 
       {watching && playback.isPending && <p className="text-small text-text-2">Loading…</p>}

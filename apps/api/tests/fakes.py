@@ -150,7 +150,10 @@ class FakeR2:
         Params: dict,  # noqa: N803 - boto3's argument names
         ExpiresIn: int,  # noqa: N803
     ) -> str:
-        return f"https://r2.example/{operation}/{Params['Key']}?expires={ExpiresIn}"
+        url = f"https://r2.example/{operation}/{Params['Key']}?expires={ExpiresIn}"
+        if "ResponseContentDisposition" in Params:
+            url += f"&disposition={Params['ResponseContentDisposition']}"
+        return url
 
     def head_object(self, Bucket: str, Key: str) -> dict:  # noqa: N803
         from botocore.exceptions import ClientError
