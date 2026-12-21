@@ -211,6 +211,22 @@
   }
 }
 
+/*
+  Fail-safe for scroll-in animations: if the page's script never starts (a slow
+  phone, a blocked file), sections that wait to fade in appear after 2 seconds
+  instead of staying invisible. Once the script runs it marks them data-ready.
+*/
+[data-reveal]:not([data-ready]) {
+  animation: reveal-failsafe 0s linear 2s forwards;
+}
+
+@keyframes reveal-failsafe {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes marquee {
   from {
     transform: translateX(0);

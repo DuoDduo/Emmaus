@@ -2,69 +2,60 @@ import { ArrowRight, PlayCircle } from "lucide-react";
 import Link from "next/link";
 import { GUTTER } from "@/components/layout/gutter";
 import { Reveal } from "@/components/motion/reveal";
-import { Tilt } from "@/components/motion/tilt";
+import { Eyebrow } from "@/components/ui/eyebrow";
 import { cn } from "@/lib/cn";
 import { AppWindow } from "./app-window";
 import { ACCENT, GHOST_BUTTON, MUTED, PRIMARY_BUTTON, SECTION } from "./styles";
 
-const GLOW =
-  "pointer-events-none absolute inset-x-0 top-0 h-[40rem] " +
-  "bg-[radial-gradient(55%_60%_at_50%_0%,var(--role-highlight),transparent)] opacity-60";
-
 const WINDOW_LABEL =
   "An Emmaus Bible study: video tiles, the shared Bible, a quiz and the people list";
 
-/** Opening: a large serif promise, then the Emmaus room filling the screen width. */
+/**
+ * Opening: the promise set like a book's title page (heading left, the
+ * explanation and buttons beside it), then the Emmaus room at full width.
+ */
 export function Hero() {
   return (
-    <section className={cn("relative overflow-hidden", SECTION)}>
-      <div aria-hidden className={GLOW} />
-      <div className={cn("relative flex w-full flex-col gap-14 pb-20 pt-16 sm:pt-24", GUTTER)}>
-        <div className="flex flex-col items-center gap-6 text-center">
-          <Reveal>
-            <p
-              className={cn(
-                "rounded-full border border-line bg-surface px-3 py-1",
-                "text-small text-text-2",
-              )}
-            >
-              Inspired by Luke 24 · for churches of every size
-            </p>
-          </Reveal>
-          <Reveal delay={80}>
-            <h1
-              className={cn(
-                "max-w-5xl font-display text-[2.75rem] font-semibold leading-[1.05]",
-                "sm:text-[4rem] xl:text-[5.25rem]",
-              )}
-            >
-              Gather your church online.
-              <br />
-              <em className={ACCENT}>Walk the Word together.</em>
-            </h1>
-          </Reveal>
-          <Reveal delay={160}>
-            <p className={cn("max-w-2xl text-title font-normal", MUTED)}>
+    <section className={SECTION}>
+      <div className={cn("flex w-full flex-col gap-12 pb-20 pt-14 sm:pt-20 lg:gap-16", GUTTER)}>
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-end">
+          <div className="flex flex-col gap-6">
+            <Reveal>
+              <Eyebrow>Inspired by Luke 24 · for churches of every size</Eyebrow>
+            </Reveal>
+            <Reveal delay={80}>
+              <h1
+                className={cn(
+                  "font-display text-[2.5rem] font-semibold leading-[1.05]",
+                  "sm:text-[3.5rem] xl:text-[4.25rem]",
+                )}
+              >
+                Gather your church online.
+                <br />
+                <em className={ACCENT}>Walk the Word together.</em>
+              </h1>
+            </Reveal>
+          </div>
+          <Reveal delay={160} className="flex flex-col gap-6 lg:pb-2">
+            <p className={cn("max-w-xl text-title font-normal", MUTED)}>
               Video Bible studies, voice prayer rooms and Sunday livestreams, with a shared Bible
               that follows the leader, live quizzes and recordings, under your church&apos;s own
               name.
             </p>
-          </Reveal>
-          <Reveal delay={240} className="flex flex-wrap justify-center gap-3">
-            <Link href="/register" className={PRIMARY_BUTTON}>
-              Register your church free <ArrowRight size={18} aria-hidden />
-            </Link>
-            <Link href="/#how" className={GHOST_BUTTON}>
-              How it works <PlayCircle size={18} aria-hidden />
-            </Link>
+            <div className="flex flex-wrap gap-3">
+              <Link href="/register" className={PRIMARY_BUTTON}>
+                Register your church free <ArrowRight size={18} aria-hidden />
+              </Link>
+              <Link href="/#how" className={GHOST_BUTTON}>
+                How it works <PlayCircle size={18} aria-hidden />
+              </Link>
+            </div>
           </Reveal>
         </div>
 
-        <Reveal delay={320}>
+        <Reveal delay={240}>
           <div role="img" aria-label={WINDOW_LABEL}>
-            <Tilt maxDegrees={3} className="relative">
-              <AppWindow />
-            </Tilt>
+            <AppWindow />
           </div>
         </Reveal>
       </div>

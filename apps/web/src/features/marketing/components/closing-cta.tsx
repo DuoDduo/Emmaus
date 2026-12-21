@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 import { ACCENT, MUTED, PRIMARY_BUTTON, SECTION } from "./styles";
 
 const STATEMENT =
-  "font-display text-[3rem] font-semibold leading-[1.05] sm:text-[4.5rem] xl:text-[5.5rem]";
+  "font-display text-[2.5rem] font-semibold leading-[1.05] sm:text-[3.5rem] xl:text-[4.25rem]";
 
 /** The last word before the footer: a large statement and one button. */
 export function ClosingCta() {

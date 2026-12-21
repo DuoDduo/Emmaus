@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import { ACCENT, CARD, MUTED, SECTION_ALT, SECTION_TITLE } from "./styles";
 import { VoiceWave } from "./voice-wave";
 
-const ROW = "flex items-center gap-3 rounded-xl bg-panel px-3 py-2";
+const ROW = "flex items-center gap-3 rounded-input bg-panel px-3 py-2";
 
 function Tile({
   title,
@@ -96,7 +96,7 @@ export function Bento() {
                 <li key={row.name} className={ROW}>
                   <span
                     className={cn(
-                      "grid size-7 place-items-center rounded-full text-small font-bold",
+                      "grid size-7 place-items-center rounded-md text-small font-bold",
                       index === 0 ? "bg-brand-lime text-brand-night" : "bg-surface text-text",
                     )}
                   >
@@ -138,15 +138,13 @@ export function Bento() {
                 sizes="(min-width: 1280px) 30vw, 45vw"
                 className="aspect-[16/10] rounded-xl"
               />
-              <span className="absolute inset-0 grid place-items-center">
-                <span
-                  className={cn(
-                    "grid size-14 place-items-center rounded-full",
-                    "bg-brand-lime text-brand-night shadow-lg",
-                  )}
-                >
-                  <PlayCircle size={28} aria-hidden />
-                </span>
+              <span
+                className={cn(
+                  "absolute bottom-3 left-3 grid size-10 place-items-center rounded-input",
+                  "bg-brand-night/85 text-brand-lime",
+                )}
+              >
+                <PlayCircle size={20} aria-hidden />
               </span>
             </div>
           </Tile>

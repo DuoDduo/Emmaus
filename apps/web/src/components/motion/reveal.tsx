@@ -23,6 +23,8 @@ export function Reveal({ children, className, delay = 0, as = "div" }: RevealPro
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
+    // Script is running: the CSS fail-safe in globals.css stands down.
+    element.dataset.ready = "";
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduced || !("IntersectionObserver" in window)) {
       setShown(true);

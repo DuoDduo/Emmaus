@@ -70,8 +70,8 @@ export function AppWindow() {
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-[20px] border",
-        "border-brand-paper/10 bg-[#122219] shadow-2xl",
+        "overflow-hidden rounded-card border",
+        "border-brand-forest/40 bg-[#122219] shadow-[var(--shadow-overlay)]",
       )}
     >
       <div className="flex items-center gap-3 border-b border-brand-paper/10 px-4 py-2.5">

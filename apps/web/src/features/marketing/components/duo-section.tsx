@@ -57,7 +57,7 @@ export function DuoSection() {
                   />
                 </PhoneFrame>
                 <div className="flex flex-col gap-3 pb-4">
-                  <div className="rounded-xl border border-line bg-surface p-3 shadow-lg">
+                  <div className="rounded-input border border-line bg-surface p-3">
                     <p
                       className={cn(
                         "inline-flex items-center gap-1.5 text-label",
