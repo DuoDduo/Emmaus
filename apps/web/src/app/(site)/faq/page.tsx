@@ -9,8 +9,9 @@ const QUESTIONS: { question: string; answer: string }[] = [
   {
     question: "How do I sign in?",
     answer:
-      "Type your email on the sign-in page and open the link we send you. There is no " +
-      "password to remember. Links work once and expire, so ask for a new one if it is old.",
+      "Type your email and password on the sign-in page. If you joined with an email link " +
+      "or forgot your password, ask for a sign-in link instead, or choose “Forgot your " +
+      "password?”. Links work once and expire, so ask for a new one if it is old.",
   },
   {
     question: "The sign-in email has not arrived.",

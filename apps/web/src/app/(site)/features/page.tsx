@@ -85,7 +85,7 @@ const FEATURES: { icon: LucideIcon; title: string; points: string[] }[] = [
     icon: ShieldCheck,
     title: "Private by design",
     points: [
-      "Sign in with an email link, no passwords",
+      "Sign in with a password or a one-time email link",
       "Each church sees only its own people and media",
       "Recordings play through links that expire",
     ],

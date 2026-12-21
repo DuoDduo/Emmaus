@@ -10,7 +10,7 @@ export default function Page() {
     <SplitPage
       eyebrow="Welcome back"
       title="Sign in to Emmaus"
-      intro="Use your email. No password needed."
+      intro="Use your email and password, or ask for a one-time sign-in link by email."
       photo="outdoorReading"
       caption="Open the Word with your church, wherever you are today."
     >

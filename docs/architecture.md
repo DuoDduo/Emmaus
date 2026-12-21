@@ -41,7 +41,8 @@ flowchart LR
 
 ## Signing in
 
-Members sign in with a magic link. There are no passwords to forget.
+Members sign in with an email and password, or with a one-time email link (magic link).
+Forgotten passwords are reset by email at /reset-password.
 
 ```mermaid
 sequenceDiagram

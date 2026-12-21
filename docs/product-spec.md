@@ -27,7 +27,7 @@ another. Rank: member < leader < pastor < admin < owner.
 | Membership | Many churches per person | Families and visiting preachers belong to several. |
 | Joining a church | Invitation link, or request to join that an admin approves | Churches control who sees member content. |
 | Payments | Provider-neutral billing layer, Paystack and Stripe adapters | Owner's choice: both. |
-| Sign-in | Passwordless email link (kept) | Simple for every age group. |
+| Sign-in | Email and password, or a one-time email link | Familiar, with a fallback for people who forget passwords. |
 | Large broadcasts | LiveKit rooms up to about 100 viewers; HLS (LiveKit Egress to R2 or a CDN) beyond that | A meeting room is not a broadcast system. |
 | Bible text | Licensed provider (API.Bible) with key; public-domain KJV/WEB as fallback | Never invent Scripture. |
 

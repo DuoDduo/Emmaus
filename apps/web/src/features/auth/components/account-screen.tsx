@@ -13,6 +13,7 @@ import { useMe, useUpdateMe } from "../api";
 import { ROLE_LABELS } from "../role-labels";
 import { useAuth } from "../use-auth";
 import { DeleteAccount } from "./delete-account";
+import { SetPasswordForm } from "./set-password-form";
 
 /** The person's own page: name, churches and signing out. */
 export function AccountScreen() {
@@ -70,6 +71,15 @@ export function AccountScreen() {
             Saved.
           </p>
         )}
+      </Card>
+
+      <Card className="flex max-w-md flex-col gap-4">
+        <CardEyebrow>Password</CardEyebrow>
+        <p className="text-small text-text-2">
+          Set or change the password you sign in with. If you joined with an email link, this adds
+          a password; sign-in links keep working too.
+        </p>
+        <SetPasswordForm />
       </Card>
 
       <section className="flex flex-col gap-3">
