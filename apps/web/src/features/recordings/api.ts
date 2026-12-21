@@ -1,9 +1,18 @@
 "use client";
 
-import type { PlaybackLink, Recording } from "@emmaus/shared";
+import type {
+  Chapter,
+  PlaybackLink,
+  Recording,
+  RecordingDetail,
+  Series,
+  StartUploadInput,
+  UpdateRecordingInput,
+  UploadTicket,
+} from "@emmaus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useChurch } from "@/features/church/church-context";
-import { api, post } from "@/lib/api-client";
+import { api, del, patch, post } from "@/lib/api-client";
 
 export const recordingKeys = {
   all: (slug: string) => ["recordings", slug] as const,
@@ -12,11 +21,12 @@ export const recordingKeys = {
 };
 
 /** This church's recordings library, newest first. */
-export function useRecordings() {
+export function useRecordings(seriesId?: string) {
   const church = useChurch();
+  const query = seriesId ? `?seriesId=${seriesId}` : "";
   return useQuery({
-    queryKey: recordingKeys.all(church.slug),
-    queryFn: () => api<Recording[]>(church.api("/recordings")),
+    queryKey: [...recordingKeys.all(church.slug), seriesId ?? "all"],
+    queryFn: () => api<Recording[]>(church.api(`/recordings${query}`)),
   });
 }
 
@@ -61,4 +71,114 @@ export function useStopRecording() {
     mutationFn: (recordingId: string) => post<void>(church.api(`/recordings/${recordingId}/stop`)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: recordingKeys.all(church.slug) }),
   });
+}
+
+/** One item with its chapters, loaded when it is opened. */
+export function useRecording(recordingId: string, enabled: boolean) {
+  const church = useChurch();
+  return useQuery({
+    queryKey: ["recordings", church.slug, "detail", recordingId],
+    queryFn: () => api<RecordingDetail>(church.api(`/recordings/${recordingId}`)),
+    enabled,
+  });
+}
+
+function useLibraryMutation<TInput, TResult>(run: (input: TInput) => Promise<TResult>) {
+  const church = useChurch();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: recordingKeys.all(church.slug) });
+      void queryClient.invalidateQueries({ queryKey: ["series", church.slug] });
+    },
+  });
+}
+
+/** Leaders: title, speaker, description, series, published. */
+export function useUpdateRecording(recordingId: string) {
+  const church = useChurch();
+  return useLibraryMutation((input: UpdateRecordingInput) =>
+    patch<Recording>(church.api(`/recordings/${recordingId}`), input),
+  );
+}
+
+export function useDeleteRecording() {
+  const church = useChurch();
+  return useLibraryMutation((recordingId: string) =>
+    del(church.api(`/recordings/${recordingId}`)),
+  );
+}
+
+export function useAddChapter(recordingId: string) {
+  const church = useChurch();
+  return useLibraryMutation((input: { title: string; startSeconds: number }) =>
+    post<Chapter>(church.api(`/recordings/${recordingId}/chapters`), input),
+  );
+}
+
+export function useDeleteChapter(recordingId: string) {
+  const church = useChurch();
+  return useLibraryMutation((chapterId: string) =>
+    del(church.api(`/recordings/${recordingId}/chapters/${chapterId}`)),
+  );
+}
+
+export function useSeries() {
+  const church = useChurch();
+  return useQuery({
+    queryKey: ["series", church.slug],
+    queryFn: () => api<Series[]>(church.api("/series")),
+  });
+}
+
+export function useCreateSeries() {
+  const church = useChurch();
+  return useLibraryMutation((input: { title: string; description?: string }) =>
+    post<Series>(church.api("/series"), input),
+  );
+}
+
+export function useDeleteSeries() {
+  const church = useChurch();
+  return useLibraryMutation((seriesId: string) => del(church.api(`/series/${seriesId}`)));
+}
+
+/** PUTs the file straight to storage, reporting progress from 0 to 1. */
+function putFile(url: string, file: File, onProgress: (share: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("PUT", url);
+    request.setRequestHeader("Content-Type", file.type);
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total);
+    };
+    request.onload = () =>
+      request.status >= 200 && request.status < 300
+        ? resolve()
+        : reject(new Error(`The upload failed (${request.status}). Try again.`));
+    request.onerror = () => reject(new Error("The upload was interrupted. Try again."));
+    request.send(file);
+  });
+}
+
+/** Leaders: create the item, upload the file to storage, then mark it ready. */
+export function useUploadMedia(onProgress: (share: number) => void) {
+  const church = useChurch();
+  return useLibraryMutation(
+    async ({
+      file,
+      ...details
+    }: Omit<StartUploadInput, "fileName" | "sizeBytes"> & {
+      file: File;
+    }) => {
+      const ticket = await post<UploadTicket>(church.api("/recordings/uploads"), {
+        ...details,
+        fileName: file.name,
+        sizeBytes: file.size,
+      });
+      await putFile(ticket.uploadUrl, file, onProgress);
+      return post<Recording>(church.api(`/recordings/${ticket.recording.id}/complete`));
+    },
+  );
 }

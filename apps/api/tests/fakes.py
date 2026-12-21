@@ -106,3 +106,33 @@ class FakeLiveKit:
 class _Participant:
     def __init__(self, tracks: list[Any]) -> None:
         self.tracks = tracks
+
+
+class FakeR2:
+    """Cloudflare R2 (S3 API): signs links locally and keeps uploaded sizes in a dict."""
+
+    def __init__(self) -> None:
+        self.files: dict[str, int] = {}
+        self.deleted: list[str] = []
+        self.fail_delete = False
+
+    def generate_presigned_url(
+        self,
+        operation: str,
+        Params: dict,  # noqa: N803 - boto3's argument names
+        ExpiresIn: int,  # noqa: N803
+    ) -> str:
+        return f"https://r2.example/{operation}/{Params['Key']}?expires={ExpiresIn}"
+
+    def head_object(self, Bucket: str, Key: str) -> dict:  # noqa: N803
+        from botocore.exceptions import ClientError
+
+        if Key not in self.files:
+            raise ClientError({"Error": {"Code": "404"}}, "HeadObject")
+        return {"ContentLength": self.files[Key]}
+
+    def delete_object(self, Bucket: str, Key: str) -> None:  # noqa: N803
+        if self.fail_delete:
+            raise OSError("network down")
+        self.deleted.append(Key)
+        self.files.pop(Key, None)

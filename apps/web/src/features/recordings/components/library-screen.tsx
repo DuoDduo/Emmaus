@@ -1,0 +1,226 @@
+"use client";
+
+import { MAX_UPLOAD_BYTES, UPLOAD_TYPES } from "@emmaus/shared";
+import { useState, type FormEvent } from "react";
+import { Button, Card, CardEyebrow, EmptyState, Input, Select } from "@/components/ui";
+import { ErrorText } from "@/components/ui/spinner-text";
+import { useChurch } from "@/features/church/church-context";
+import {
+  useCreateSeries,
+  useDeleteSeries,
+  useRecordings,
+  useSeries,
+  useUploadMedia,
+} from "../api";
+import { RecordingCard } from "./recording-card";
+
+type UploadType = (typeof UPLOAD_TYPES)[number];
+
+function isUploadType(type: string): type is UploadType {
+  return (UPLOAD_TYPES as readonly string[]).includes(type);
+}
+
+/** Leaders: add a sermon, song or video file to the library. */
+function UploadCard() {
+  const series = useSeries();
+  const [progress, setProgress] = useState(0);
+  const upload = useUploadMedia(setProgress);
+  const [file, setFile] = useState<File | null>(null);
+  const [title, setTitle] = useState("");
+  const [speaker, setSpeaker] = useState("");
+  const [seriesId, setSeriesId] = useState("");
+  const [problem, setProblem] = useState("");
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!file) return;
+    const contentType = file.type;
+    if (!isUploadType(contentType)) {
+      setProblem("Choose an MP4 or WebM video, or an MP3, M4A or WebM audio file.");
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setProblem("Files can be up to 5 GB.");
+      return;
+    }
+    setProblem("");
+    setProgress(0);
+    const form = event.currentTarget;
+    upload.mutate(
+      {
+        file,
+        contentType,
+        title: title.trim() || file.name,
+        speaker: speaker.trim() || undefined,
+        seriesId: seriesId || undefined,
+      },
+      {
+        onSuccess: () => {
+          form.reset();
+          setFile(null);
+          setTitle("");
+          setSpeaker("");
+        },
+      },
+    );
+  }
+
+  return (
+    <Card className="flex flex-col gap-4">
+      <CardEyebrow>Add to the library</CardEyebrow>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+        <label className="flex flex-col gap-1.5 text-small font-semibold">
+          File (video or audio, up to 5 GB)
+          <input
+            type="file"
+            required
+            accept={UPLOAD_TYPES.join(",")}
+            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            className="text-body font-normal"
+          />
+        </label>
+        <Input
+          label="Title"
+          maxLength={160}
+          placeholder={file?.name ?? "Sunday sermon"}
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+        />
+        <Input
+          label="Speaker (optional)"
+          maxLength={120}
+          value={speaker}
+          onChange={(event) => setSpeaker(event.target.value)}
+        />
+        <Select
+          label="Series"
+          value={seriesId}
+          onChange={(event) => setSeriesId(event.target.value)}
+        >
+          <option value="">No series</option>
+          {series.data?.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.title}
+            </option>
+          ))}
+        </Select>
+        <Button type="submit" disabled={!file || upload.isPending}>
+          {upload.isPending ? `Uploading ${Math.round(progress * 100)}%` : "Upload"}
+        </Button>
+      </form>
+      {upload.isPending && (
+        <progress className="w-full" max={1} value={progress} aria-label="Upload progress" />
+      )}
+      {upload.isSuccess && <p className="text-small text-text-2">Added to the library.</p>}
+      {problem && <ErrorText>{problem}</ErrorText>}
+      {upload.isError && <ErrorText>{upload.error.message}</ErrorText>}
+    </Card>
+  );
+}
+
+/** Leaders: name and remove series. */
+function SeriesCard() {
+  const series = useSeries();
+  const create = useCreateSeries();
+  const remove = useDeleteSeries();
+  const [title, setTitle] = useState("");
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!title.trim()) return;
+    create.mutate({ title: title.trim() }, { onSuccess: () => setTitle("") });
+  }
+
+  return (
+    <Card className="flex flex-col gap-4">
+      <CardEyebrow>Series</CardEyebrow>
+      <ul className="flex flex-col gap-2">
+        {series.data?.map((item) => (
+          <li key={item.id} className="flex items-center justify-between gap-3">
+            <span>
+              <strong>{item.title}</strong>
+              <span className="text-small text-text-2"> · {item.itemCount} items</span>
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                if (window.confirm(`Remove the series "${item.title}"? Its items stay.`)) {
+                  remove.mutate(item.id);
+                }
+              }}
+            >
+              Remove
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-3">
+        <Input
+          label="New series"
+          maxLength={120}
+          required
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+        />
+        <Button type="submit" disabled={create.isPending}>
+          Add series
+        </Button>
+      </form>
+      {create.isError && <ErrorText>{create.error.message}</ErrorText>}
+      {remove.isError && <ErrorText>{remove.error.message}</ErrorText>}
+    </Card>
+  );
+}
+
+/** The church's library: series filter, items, and the leaders' tools. */
+export function LibraryScreen() {
+  const { can } = useChurch();
+  const [seriesId, setSeriesId] = useState("");
+  const series = useSeries();
+  const items = useRecordings(seriesId || undefined);
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+      <div className="flex flex-col gap-4">
+        {series.data && series.data.length > 0 && (
+          <div className="max-w-xs">
+            <Select
+              label="Series"
+              value={seriesId}
+              onChange={(event) => setSeriesId(event.target.value)}
+            >
+              <option value="">Everything</option>
+              {series.data.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title} ({item.itemCount})
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
+        {items.isPending && <p className="text-body text-text-2">Loading the library…</p>}
+        {items.isError && <ErrorText>{items.error.message}</ErrorText>}
+        {items.data?.length === 0 && (
+          <EmptyState
+            title="Nothing here yet"
+            description="Recorded studies, services and uploaded sermons appear here."
+          />
+        )}
+        <ul className="grid gap-3">
+          {items.data?.map((recording) => (
+            <li key={recording.id}>
+              <RecordingCard recording={recording} />
+            </li>
+          ))}
+        </ul>
+      </div>
+      {can("leader") && (
+        <aside className="flex flex-col gap-4">
+          <UploadCard />
+          <SeriesCard />
+        </aside>
+      )}
+    </div>
+  );
+}

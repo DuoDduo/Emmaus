@@ -26,6 +26,7 @@ ReminderOffsetMinutes = Literal[10, 60, 1440]
 
 ROOM_TOKEN_TTL_SECONDS = 2 * 60 * 60  # a LiveKit join token lasts 2 hours
 PLAYBACK_URL_TTL_SECONDS = 60 * 60  # a recording link lasts 1 hour
+UPLOAD_URL_TTL_SECONDS = 2 * 60 * 60  # time to upload one large file
 QUIZ_ANSWER_GRACE_MS = 2_000  # extra time for network delay on quiz answers
 QUIZ_MAX_POINTS = 1_000  # points for a correct, instant answer
 

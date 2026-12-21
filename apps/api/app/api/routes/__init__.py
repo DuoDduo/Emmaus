@@ -36,6 +36,7 @@ ROUTERS = [
     sessions.router,
     quizzes.router,
     recordings.router,
+    recordings.series_router,
     reminders.router,
     notifications.router,
     bible.router,

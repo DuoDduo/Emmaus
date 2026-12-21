@@ -49,6 +49,22 @@ TABLE_DEFAULTS: dict[str, dict[str, Any]] = {
     "reminders": {"sent_at": None, "cancelled_at": None},
     "room_messages": {"deleted_at": None},
     "hand_raises": {"lowered_at": None},
+    "recordings": {
+        "status": "recording",
+        "title": None,
+        "description": None,
+        "speaker": None,
+        "series_id": None,
+        "published": True,
+        "source": "live",
+        "content_type": None,
+        "duration_seconds": None,
+        "size_bytes": None,
+        "ended_at": None,
+        "session_id": None,
+        "egress_id": None,
+    },
+    "media_series": {"description": None},
 }
 
 SERIAL_TABLES = {"audit_logs", "job_runs", "billing_events"}
@@ -60,6 +76,7 @@ RELATIONS: dict[str, tuple[str, str]] = {
     "sessions": ("sessions", "session_id"),
     "plans": ("plans", "plan_id"),
     "profiles": ("profiles", "profile_id"),
+    "media_series": ("media_series", "series_id"),
 }
 
 
@@ -234,4 +251,6 @@ class FakeDb:
         # Tables whose id is `bigint generated always as identity` get whole numbers.
         new_id: Any = next(_SERIAL) if table in SERIAL_TABLES else str(uuid.uuid4())
         base = {"id": new_id, "created_at": now, "joined_at": now}
+        if table == "recordings":
+            base["started_at"] = now
         return {**base, **TABLE_DEFAULTS.get(table, {}), **row}

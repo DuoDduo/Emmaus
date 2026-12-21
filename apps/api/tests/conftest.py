@@ -22,7 +22,7 @@ for name, value in TEST_ENV.items():
 
 import pytest  # noqa: E402  (after the environment is set)
 
-from tests.fakes import FakeBible, FakeEmail, FakeLiveKit, FakePayments  # noqa: E402
+from tests.fakes import FakeBible, FakeEmail, FakeLiveKit, FakePayments, FakeR2  # noqa: E402
 from tests.test_tenancy import as_user, db  # noqa: E402, F401  (shared church fixtures)
 
 
@@ -37,7 +37,9 @@ def fakes(as_user):  # noqa: F811
         "bible": FakeBible(),
         "livekit": FakeLiveKit(),
         "payments": {"paystack": FakePayments("paystack"), "stripe": FakePayments("stripe")},
+        "r2": FakeR2(),
     }
+    app.dependency_overrides[deps.get_r2] = lambda: bag["r2"]
     app.dependency_overrides[deps.get_email_provider] = lambda: bag["email"]
     app.dependency_overrides[deps.get_bible_provider] = lambda: bag["bible"]
     app.dependency_overrides[deps.get_livekit] = lambda: bag["livekit"]
