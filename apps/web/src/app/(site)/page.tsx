@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Bento } from "@/features/marketing/components/bento";
 import { ClosingCta } from "@/features/marketing/components/closing-cta";
 import { DuoSection } from "@/features/marketing/components/duo-section";
@@ -5,6 +6,9 @@ import { FactsBand } from "@/features/marketing/components/facts-band";
 import { Hero } from "@/features/marketing/components/hero";
 import { Marquee } from "@/features/marketing/components/marquee";
 import { StoryCard } from "@/features/marketing/components/story-card";
+
+/** The home page is the canonical address of the site root. */
+export const metadata: Metadata = { alternates: { canonical: "./" } };
 
 /**
  * The public home page. Section flow: promise and product, a scrolling band,

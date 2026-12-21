@@ -3,7 +3,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageShell } from "@/components/layout/page-shell";
 
-export const metadata: Metadata = { title: "Questions and help" };
+export const metadata: Metadata = {
+  title: "Questions and help",
+  description:
+    "How to sign in, join your church, join a session, stop emails and register " +
+    "a church: answers to common Emmaus questions.",
+  alternates: { canonical: "faq/" },
+};
 
 const QUESTIONS: { question: string; answer: string }[] = [
   {

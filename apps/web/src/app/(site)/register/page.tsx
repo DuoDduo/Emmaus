@@ -3,7 +3,13 @@ import { SplitPage } from "@/components/layout/split-page";
 import { RequireSignIn } from "@/features/auth/components/require-sign-in";
 import { RegisterForm } from "@/features/church/components/register-form";
 
-export const metadata: Metadata = { title: "Bring your church to Emmaus" };
+export const metadata: Metadata = {
+  title: "Bring your church to Emmaus",
+  description:
+    "Register your church on Emmaus: your own name and colours, with live Bible " +
+    "studies, prayer rooms and livestreams for your members.",
+  alternates: { canonical: "register/" },
+};
 
 export default async function Page({
   searchParams,

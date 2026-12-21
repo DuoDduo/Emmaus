@@ -2,7 +2,13 @@ import type { Metadata } from "next";
 import { PageShell } from "@/components/layout/page-shell";
 import { PricingTable } from "@/features/marketing/components/pricing-table";
 
-export const metadata: Metadata = { title: "Pricing" };
+export const metadata: Metadata = {
+  title: "Pricing",
+  description:
+    "Emmaus plans for churches of every size. Register your church free, and " +
+    "upgrade when you need more.",
+  alternates: { canonical: "pricing/" },
+};
 
 export default function Page() {
   return (

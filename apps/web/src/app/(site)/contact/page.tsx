@@ -7,7 +7,11 @@ import { ContactForm } from "@/features/marketing/components/contact-form";
 import { cn } from "@/lib/cn";
 import { SITE } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Contact" };
+export const metadata: Metadata = {
+  title: "Contact",
+  description: "How to reach the Emmaus team.",
+  alternates: { canonical: "contact/" },
+};
 
 const POINTS = [
   {

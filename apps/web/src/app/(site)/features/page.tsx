@@ -15,7 +15,13 @@ import Link from "next/link";
 import { PageShell } from "@/components/layout/page-shell";
 import { buttonStyles } from "@/components/ui";
 
-export const metadata: Metadata = { title: "Features" };
+export const metadata: Metadata = {
+  title: "Features",
+  description:
+    "Live video Bible studies, voice prayer rooms, Sunday livestreams, a shared " +
+    "Bible that follows the leader, quizzes, recordings and reminders.",
+  alternates: { canonical: "features/" },
+};
 
 const FEATURES: { icon: LucideIcon; title: string; points: string[] }[] = [
   {
