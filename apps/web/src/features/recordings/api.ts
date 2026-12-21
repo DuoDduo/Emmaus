@@ -21,12 +21,19 @@ export const recordingKeys = {
 };
 
 /** This church's recordings library, newest first. */
+/** While anything is still recording or processing, check again every 15 seconds. */
+const UNTIL_READY = (query: { state: { data?: Recording[] } }) =>
+  query.state.data?.some((item) => item.status === "recording" || item.status === "processing")
+    ? 15_000
+    : false;
+
 export function useRecordings(seriesId?: string) {
   const church = useChurch();
   const query = seriesId ? `?seriesId=${seriesId}` : "";
   return useQuery({
     queryKey: [...recordingKeys.all(church.slug), seriesId ?? "all"],
     queryFn: () => api<Recording[]>(church.api(`/recordings${query}`)),
+    refetchInterval: UNTIL_READY,
   });
 }
 
@@ -37,6 +44,7 @@ export function useSessionRecordings(sessionId: string, enabled = true) {
     queryKey: recordingKeys.forSession(church.slug, sessionId),
     queryFn: () => api<Recording[]>(church.api(`/recordings?sessionId=${sessionId}`)),
     enabled,
+    refetchInterval: UNTIL_READY,
   });
 }
 

@@ -187,28 +187,49 @@ function SeriesCard() {
 export function LibraryScreen() {
   const { can } = useChurch();
   const [seriesId, setSeriesId] = useState("");
+  const [search, setSearch] = useState("");
   const series = useSeries();
   const items = useRecordings(seriesId || undefined);
+  const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = (items.data ?? []).filter((item) => {
+    if (words.length === 0) return true;
+    const text = [item.title, item.speaker, item.seriesTitle, item.sessionTitle, item.description]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
       <div className="flex flex-col gap-4">
-        {series.data && series.data.length > 0 && (
-          <div className="max-w-xs">
-            <Select
-              label="Series"
-              value={seriesId}
-              onChange={(event) => setSeriesId(event.target.value)}
-            >
-              <option value="">Everything</option>
-              {series.data.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.title} ({item.itemCount})
-                </option>
-              ))}
-            </Select>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-0 flex-1 basis-64">
+            <Input
+              label="Search the library"
+              type="search"
+              placeholder="Title, speaker or series"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
           </div>
-        )}
+          {series.data && series.data.length > 0 && (
+            <div className="w-full max-w-xs">
+              <Select
+                label="Series"
+                value={seriesId}
+                onChange={(event) => setSeriesId(event.target.value)}
+              >
+                <option value="">Everything</option>
+                {series.data.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.title} ({item.itemCount})
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+        </div>
         {items.isPending && <LoadingRows label="Loading the library…" />}
         {items.isError && <ErrorText>{items.error.message}</ErrorText>}
         {items.data?.length === 0 && (
@@ -217,8 +238,19 @@ export function LibraryScreen() {
             description="Recorded studies, services and uploaded sermons appear here."
           />
         )}
+        {items.isSuccess && items.data.length > 0 && shown.length === 0 && (
+          <EmptyState
+            title="Nothing matches your search"
+            description="Try another word, or clear the search to see everything."
+          />
+        )}
+        {words.length > 0 && shown.length > 0 && (
+          <p role="status" className="text-small text-text-2">
+            {shown.length} of {items.data?.length} {items.data?.length === 1 ? "item" : "items"}
+          </p>
+        )}
         <ul className="grid gap-3">
-          {items.data?.map((recording) => (
+          {shown.map((recording) => (
             <li key={recording.id}>
               <RecordingCard recording={recording} />
             </li>

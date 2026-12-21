@@ -7,6 +7,7 @@ import { useChurch } from "@/features/church/church-context";
 import { cn } from "@/lib/cn";
 import { formatSessionTime } from "@/lib/format";
 import { KIND_LABELS } from "../kind-labels";
+import { AddToCalendar } from "./add-to-calendar";
 import { RegisterButton } from "./registration-panel";
 import { ReminderButton } from "./reminder-button";
 
@@ -63,6 +64,7 @@ export function SessionCard({ session }: { session: Session }) {
 
       <div className="flex flex-wrap items-center gap-2">
         {session.status === "scheduled" && <RegisterButton sessionId={session.id} />}
+        {session.status === "scheduled" && <AddToCalendar session={session} />}
         {isLeader && (
           <Link
             href={href(`admin/sessions/${session.id}`)}

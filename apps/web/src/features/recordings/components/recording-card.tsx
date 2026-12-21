@@ -16,6 +16,21 @@ export function clock(seconds: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
+const STATUS_LABELS: Record<Recording["status"], string> = {
+  recording: "Recording",
+  processing: "Processing",
+  ready: "Ready",
+  failed: "Failed",
+};
+
+/** What each state means for the person looking at it. No made-up percentages. */
+const STATUS_HELP: Record<Recording["status"], string> = {
+  recording: "Recording now. It is processed after the session ends.",
+  processing: "Getting it ready to play. This page updates by itself when it is done.",
+  ready: "",
+  failed: "This one could not be processed. Leaders can delete it from Edit.",
+};
+
 /** One library item. Watch loads a private link and plays it in place, with chapters. */
 export function RecordingCard({ recording }: { recording: Recording }) {
   const { can } = useChurch();
@@ -69,10 +84,24 @@ export function RecordingCard({ recording }: { recording: Recording }) {
               <Play size={16} aria-hidden /> {isAudio ? "Listen" : "Watch"}
             </Button>
           ) : (
-            <Badge tone="warning">{recording.status}</Badge>
+            <Badge tone={recording.status === "failed" ? "error" : "warning"}>
+              {STATUS_LABELS[recording.status]}
+            </Badge>
           )}
         </div>
       </div>
+
+      {!ready && (
+        <p role="status" className="flex items-center gap-2 text-small text-text-2">
+          {recording.status !== "failed" && (
+            <span
+              aria-hidden
+              className="size-3 animate-spin rounded-full border-2 border-line border-t-action"
+            />
+          )}
+          {STATUS_HELP[recording.status]}
+        </p>
+      )}
 
       {recording.description && <p className="text-body text-text-2">{recording.description}</p>}
 
