@@ -12,7 +12,7 @@ from app.schemas.common import AuthUser
 from app.schemas.profile import Member
 from app.services import audit, entitlements
 
-COLUMNS = "profile_id, role, status, joined_at, profiles(display_name, email)"
+COLUMNS = "profile_id, role, status, joined_at, profiles!profile_id(display_name, email)"
 
 
 def _to_member(row: dict[str, Any], show_email: bool) -> Member:

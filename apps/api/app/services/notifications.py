@@ -194,7 +194,7 @@ async def active_members(db: AsyncClient, org_id: UUID | str) -> list[dict[str, 
     """Every active member with the details needed to reach them."""
     result = await (
         db.table("organization_members")
-        .select("profile_id, profiles(display_name, email)")
+        .select("profile_id, profiles!profile_id(display_name, email)")
         .eq("org_id", str(org_id))
         .eq("status", "active")
         .execute()

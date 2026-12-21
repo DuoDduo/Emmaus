@@ -201,7 +201,7 @@ async def list_group_members(db: AsyncClient, org_id: UUID, group_id: UUID) -> l
     await get_group(db, org_id, group_id)
     result = await (
         db.table("group_members")
-        .select("profile_id, role, profiles(display_name)")
+        .select("profile_id, role, profiles!profile_id(display_name)")
         .eq("group_id", str(group_id))
         .execute()
     )

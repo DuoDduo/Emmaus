@@ -79,6 +79,16 @@ RELATIONS: dict[str, tuple[str, str]] = {
     "media_series": ("media_series", "series_id"),
 }
 
+# Tables with two foreign keys to profiles. PostgREST answers an unhinted
+# `profiles(...)` embed from these with an error (PGRST201), so the fake does too.
+AMBIGUOUS_PROFILE_LINKS = {
+    "attendance",
+    "invitations",
+    "organization_members",
+    "room_admissions",
+    "room_messages",
+}
+
 
 @dataclass
 class Result:
@@ -106,20 +116,28 @@ class Query:
         self.max_rows: int | None = None
         self.conflict: list[str] = []
         self.ignore_duplicates = False
-        self.embeds: list[str] = []
+        self.embeds: list[tuple[str, str | None]] = []
 
     # Reading ---------------------------------------------------------------
     def select(self, columns: str = "*", count: str | None = None) -> "Query":
         self.count = count is not None
-        self.embeds = re.findall(r"(\w+)(?:!inner)?\(", columns)
+        self.embeds = []
+        for name, hint in re.findall(r"(\w+)(?:!(\w+))?\(", columns):
+            hint = None if hint in ("", "inner") else hint
+            if name == "profiles" and hint is None and self.table in AMBIGUOUS_PROFILE_LINKS:
+                raise AssertionError(
+                    f"{self.table}: embed profiles!<column>(...), the link is ambiguous"
+                )
+            self.embeds.append((name, hint))
         return self
 
     def _embed(self, row: dict[str, Any]) -> dict[str, Any]:
         out = dict(row)
-        for name in self.embeds:
+        for name, hint in self.embeds:
             if name in out or name not in RELATIONS:
                 continue
             table, key = RELATIONS[name]
+            key = hint or key
             match = [r for r in self.db.tables.get(table, []) if _same(r.get("id"), row.get(key))]
             out[name] = dict(match[0]) if match else None
         return out

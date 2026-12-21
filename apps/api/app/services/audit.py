@@ -42,7 +42,7 @@ async def list_entries(db: AsyncClient, org_id: UUID, limit: int = 100) -> list[
         db.table("audit_logs")
         .select(
             "id, action, actor_id, target_type, target_id, metadata, created_at, "
-            "profiles(display_name)"
+            "profiles!actor_id(display_name)"
         )
         .eq("org_id", str(org_id))
         .order("created_at", desc=True)

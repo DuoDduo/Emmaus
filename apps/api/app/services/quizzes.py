@@ -187,7 +187,8 @@ async def get_leaderboard(
     answers = await (
         db.table("quiz_answers")
         .select(
-            "profile_id, points, is_correct, profiles(display_name), quiz_questions!inner(quiz_id)"
+            "profile_id, points, is_correct, profiles!profile_id(display_name), "
+            "quiz_questions!inner(quiz_id)"
         )
         .eq("quiz_questions.quiz_id", str(quiz_id))
         .execute()

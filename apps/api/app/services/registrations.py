@@ -13,7 +13,7 @@ from app.services.sessions import get_session_row
 async def _rows(db: AsyncClient, org_id: UUID, session_id: UUID) -> list[dict[str, Any]]:
     result = await (
         db.table("session_registrations")
-        .select("profile_id, created_at, profiles(display_name)")
+        .select("profile_id, created_at, profiles!profile_id(display_name)")
         .eq("org_id", str(org_id))
         .eq("session_id", str(session_id))
         .order("created_at")

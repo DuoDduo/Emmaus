@@ -88,7 +88,7 @@ async def require_admitted(
 async def list_waiting(db: AsyncClient, org_id: UUID, session_id: UUID) -> list[WaitingPerson]:
     result = await (
         db.table("room_admissions")
-        .select("profile_id, requested_at, profiles(display_name)")
+        .select("profile_id, requested_at, profiles!profile_id(display_name)")
         .eq("org_id", str(org_id))
         .eq("session_id", str(session_id))
         .eq("status", "waiting")
@@ -134,7 +134,7 @@ async def list_messages(db: AsyncClient, org_id: UUID, session_id: UUID) -> list
     """The latest 100 messages, oldest first."""
     result = await (
         db.table("room_messages")
-        .select("id, profile_id, body, created_at, profiles(display_name)")
+        .select("id, profile_id, body, created_at, profiles!profile_id(display_name)")
         .eq("org_id", str(org_id))
         .eq("session_id", str(session_id))
         .is_("deleted_at", "null")
@@ -214,7 +214,7 @@ async def list_hands(db: AsyncClient, org_id: UUID, session_id: UUID) -> list[Ra
     """Raised hands in the order they went up: the queue leaders call on."""
     result = await (
         db.table("hand_raises")
-        .select("profile_id, raised_at, profiles(display_name)")
+        .select("profile_id, raised_at, profiles!profile_id(display_name)")
         .eq("org_id", str(org_id))
         .eq("session_id", str(session_id))
         .is_("lowered_at", "null")

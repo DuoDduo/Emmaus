@@ -117,7 +117,7 @@ async def list_for_session(
 ) -> list[AttendanceRecord]:
     result = await (
         db.table("attendance")
-        .select("*, profiles(display_name)")
+        .select("*, profiles!profile_id(display_name)")
         .eq("org_id", str(org_id))
         .eq("session_id", str(session_id))
         .execute()
