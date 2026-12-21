@@ -1,4 +1,4 @@
-import { ArrowRight, PlayCircle } from "lucide-react";
+import { ArrowRight, PlayCircle, UserRound } from "lucide-react";
 import Link from "next/link";
 import { GUTTER } from "@/components/layout/gutter";
 import { Reveal } from "@/components/motion/reveal";
@@ -47,10 +47,17 @@ export function Hero() {
               <Link href="/register" className={PRIMARY_BUTTON}>
                 Register your church free <ArrowRight size={18} aria-hidden />
               </Link>
+              <Link href="/join" className={GHOST_BUTTON}>
+                Join your church <UserRound size={18} aria-hidden />
+              </Link>
               <Link href="/#how" className={GHOST_BUTTON}>
                 How it works <PlayCircle size={18} aria-hidden />
               </Link>
             </div>
+            <p className={cn("text-small", MUTED)}>
+              Going to a church that already uses Emmaus? Join as an individual and find your
+              church by name.
+            </p>
           </Reveal>
         </div>
 

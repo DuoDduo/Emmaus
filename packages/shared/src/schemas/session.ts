@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { SESSION_KINDS, SESSION_STATUSES } from "../constants";
 import { DateTimeSchema, IdSchema } from "./common";
+import type { PublicOrganization } from "./organization";
 
 /** A session as the API returns it. */
 export const SessionSchema = z.object({
@@ -85,3 +86,27 @@ export const JoinTokenSchema = z.object({
 });
 
 export type JoinToken = z.infer<typeof JoinTokenSchema>;
+
+/** GET /sessions/:id/share-link (leaders): the link to send around. */
+export interface SessionShareLink {
+  url: string;
+  token: string;
+}
+
+/** GET /public/session-links/:token: what a share link shows before signing in. */
+export interface SessionLinkPreview {
+  church: PublicOrganization;
+  session: Pick<Session, "id" | "title" | "kind" | "status" | "startsAt" | "endsAt" | "passage">;
+}
+
+/** POST /session-links/:token/accept: where the person is now. `registered` is false
+ * only when the session was full; they are in the church either way. */
+export interface SessionLinkAccepted {
+  slug: string;
+  sessionId: string;
+  sessionStatus: Session["status"];
+  startsAt: string;
+  joinedChurch: boolean;
+  registered: boolean;
+  full: boolean;
+}

@@ -16,6 +16,15 @@ export const PublicOrganizationSchema = z.object({
 
 export type PublicOrganization = z.infer<typeof PublicOrganizationSchema>;
 
+/** GET /public/orgs?q=: a church found by name, with where it is. */
+export const ChurchSearchResultSchema = PublicOrganizationSchema.extend({
+  city: z.string().nullable().optional(),
+  country: z.string().nullable().optional(),
+  denomination: z.string().nullable().optional(),
+});
+
+export type ChurchSearchResult = z.infer<typeof ChurchSearchResultSchema>;
+
 /** A church as its members see it. */
 export const OrganizationSchema = PublicOrganizationSchema.extend({
   welcomeMessage: z.string().nullable(),
