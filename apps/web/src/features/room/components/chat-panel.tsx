@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Button, Card, CardEyebrow, Input } from "@/components/ui";
+import { Button, Card, CardEyebrow, ConfirmButton, Input } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
 import { useChat, useDeleteChat, useSendChat } from "../room-api";
 import { useIsLeader } from "../use-is-leader";
@@ -38,7 +38,7 @@ export function ChatPanel({ sessionId }: { sessionId: string }) {
       <CardEyebrow>Chat</CardEyebrow>
       <ol
         ref={listRef}
-        className="flex max-h-64 flex-col gap-2 overflow-y-auto"
+        className="flex max-h-[45dvh] flex-col gap-2 overflow-y-auto"
         aria-live="polite"
       >
         {chat.data?.length === 0 && <li className="text-small text-text-2">No messages yet.</li>}
@@ -46,17 +46,19 @@ export function ChatPanel({ sessionId }: { sessionId: string }) {
           <li key={message.id} className="text-small">
             <strong>{message.displayName}</strong> <span>{message.body}</span>
             {isLeader && (
-              <button
-                type="button"
-                className="ml-2 text-text-2 underline"
-                onClick={() =>
+              <ConfirmButton
+                question="Remove this message?"
+                confirmLabel="Remove"
+                disabled={remove.isPending}
+                className="ml-1 text-text-2"
+                onConfirm={() =>
                   remove.mutate(message.id, {
                     onSuccess: () => broadcast({ type: "room.refresh", what: "chat" }),
                   })
                 }
               >
                 Remove
-              </button>
+              </ConfirmButton>
             )}
           </li>
         ))}

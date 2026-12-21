@@ -44,7 +44,7 @@ export function BiblePanel({ initialReference }: { initialReference: string | nu
       {passage.isError && <ErrorText>{passage.error.message}</ErrorText>}
       {passage.data && (
         <div className="flex flex-col gap-2">
-          <p className="max-h-80 overflow-y-auto whitespace-pre-line text-body leading-relaxed">
+          <p className="whitespace-pre-line font-display text-scripture text-text">
             {passage.data.text}
           </p>
           {passage.data.copyright && (

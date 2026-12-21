@@ -2,22 +2,38 @@
 
 import type { Session } from "@emmaus/shared";
 import { useRouter } from "next/navigation";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
 import { useChurch } from "@/features/church/church-context";
 import { QuizHostPanel } from "@/features/quiz/components/quiz-host-panel";
 import { QuizPanel } from "@/features/quiz/components/quiz-panel";
 import { RecordingControl } from "@/features/recordings/components/recording-control";
-import { useEndRoom, useRefreshRoom } from "../room-api";
+import { cn } from "@/lib/cn";
+import { useEndRoom, useHands, useRefreshRoom, useWaiting } from "../room-api";
 import { useIsLeader } from "../use-is-leader";
 import { useRoomMessages } from "../use-room-messages";
 import { BiblePanel } from "./bible-panel";
 import { ChatPanel } from "./chat-panel";
 import { PeoplePanel } from "./people-panel";
 
+type Tab = "bible" | "chat" | "people" | "quiz";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "bible", label: "Bible" },
+  { id: "chat", label: "Chat" },
+  { id: "people", label: "People" },
+  { id: "quiz", label: "Quiz" },
+];
+
+/** Members' quiz tab before a quiz starts; hidden as soon as the quiz panel shows anything. */
+const QUIZ_PLACEHOLDER =
+  "px-1 py-6 text-center text-small text-text-2 [&:not(:only-child)]:hidden";
+
 /**
- * The panel beside the video. Leaders get the waiting room, recording, quiz and
- * room controls; members get the Bible, chat, hand raise and the questions.
+ * The panel beside the video, in four tabs so one thing has the room's attention
+ * at a time. Every tab stays loaded underneath, so the Bible keeps following the
+ * leader and a quiz question is never missed: members are taken to it when it
+ * opens, and other tabs show a dot when something new arrives.
  * Must be inside <LiveKitRoom>.
  */
 export function RoomSidebar({ session }: { session: Session }) {
@@ -26,25 +42,136 @@ export function RoomSidebar({ session }: { session: Session }) {
   const { href } = useChurch();
   const refresh = useRefreshRoom(session.id);
   const end = useEndRoom(session.id);
+  const waiting = useWaiting(session.id, isLeader);
+  const hands = useHands(session.id);
+  const [tab, setTab] = useState<Tab>("bible");
+  const [unseen, setUnseen] = useState<Set<Tab>>(new Set());
+  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({
+    bible: null,
+    chat: null,
+    people: null,
+    quiz: null,
+  });
+
+  // The tab on screen, read by room messages that may arrive between renders.
+  const shown = useRef<Tab>("bible");
+
+  function flag(which: Tab) {
+    if (which === shown.current) return;
+    setUnseen((all) => (all.has(which) ? all : new Set(all).add(which)));
+  }
+
+  function open(which: Tab) {
+    shown.current = which;
+    setTab(which);
+    setUnseen((all) => {
+      const next = new Set(all);
+      next.delete(which);
+      return next;
+    });
+  }
+
   // Another person changed chat, hands or the waiting room: reload that part.
   useRoomMessages((message) => {
-    if (message.type === "room.refresh") refresh(message.what);
+    if (message.type === "room.refresh") {
+      refresh(message.what);
+      flag(message.what === "chat" ? "chat" : "people");
+    }
+    if (message.type === "bible.goto") flag("bible");
+    // A question has a time limit: take members straight to it.
+    if (message.type === "quiz.question" && !isLeader) open("quiz");
+    if (message.type === "quiz.results") flag("quiz");
   });
+
+  function onTabKey(event: KeyboardEvent<HTMLButtonElement>) {
+    const index = TABS.findIndex((t) => t.id === tab);
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = TABS[(index + step + TABS.length) % TABS.length]!.id;
+    open(next);
+    tabRefs.current[next]?.focus();
+  }
 
   function endForEveryone() {
     if (!window.confirm("End this session for everyone?")) return;
     end.mutate(undefined, { onSuccess: () => router.push(href(`admin/sessions/${session.id}`)) });
   }
 
+  const counts: Partial<Record<Tab, number>> = {
+    people: (waiting.data?.length ?? 0) + (hands.data?.length ?? 0),
+  };
+
   return (
-    <aside className="flex flex-col gap-4 overflow-y-auto border-line bg-bg p-4 lg:border-l">
-      <RecordingControl sessionId={session.id} isLeader={isLeader} />
-      <PeoplePanel sessionId={session.id} />
-      <BiblePanel initialReference={session.passage} />
-      <ChatPanel sessionId={session.id} />
-      {isLeader ? <QuizHostPanel sessionId={session.id} /> : <QuizPanel />}
+    <aside
+      aria-label="Session tools"
+      className="flex min-h-0 flex-col border-t border-line bg-bg lg:border-l lg:border-t-0"
+    >
+      <div className="flex flex-col gap-3 p-3">
+        <RecordingControl sessionId={session.id} isLeader={isLeader} />
+        <div role="tablist" aria-label="Session tools" className="grid grid-cols-4 gap-1">
+          {TABS.map((item) => {
+            const selected = tab === item.id;
+            const count = counts[item.id] ?? 0;
+            return (
+              <button
+                key={item.id}
+                ref={(node) => {
+                  tabRefs.current[item.id] = node;
+                }}
+                id={`room-tab-${item.id}`}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-controls={`room-panel-${item.id}`}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => open(item.id)}
+                onKeyDown={onTabKey}
+                className={cn(
+                  "relative flex h-10 items-center justify-center gap-1.5 rounded-input",
+                  "text-small font-semibold",
+                  selected ? "bg-chip text-text" : "text-text-2 hover:bg-panel hover:text-text",
+                )}
+              >
+                {item.label}
+                {count > 0 && (
+                  <span className="rounded-pill bg-action px-1.5 text-label text-on-action">
+                    {count}
+                    <span className="sr-only"> waiting or with a hand raised</span>
+                  </span>
+                )}
+                {count === 0 && unseen.has(item.id) && (
+                  <span aria-hidden className="size-1.5 rounded-full bg-action" />
+                )}
+                {unseen.has(item.id) && <span className="sr-only"> (new)</span>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+        <TabPanel id="bible" current={tab}>
+          <BiblePanel initialReference={session.passage} />
+        </TabPanel>
+        <TabPanel id="chat" current={tab}>
+          <ChatPanel sessionId={session.id} />
+        </TabPanel>
+        <TabPanel id="people" current={tab}>
+          <PeoplePanel sessionId={session.id} />
+        </TabPanel>
+        <TabPanel id="quiz" current={tab}>
+          {isLeader ? <QuizHostPanel sessionId={session.id} /> : <QuizPanel />}
+          {!isLeader && (
+            <p className={QUIZ_PLACEHOLDER}>
+              When the leader starts a quiz, the question appears here.
+            </p>
+          )}
+        </TabPanel>
+      </div>
+
       {isLeader && (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 border-t border-line p-3">
           <Button variant="danger" onClick={endForEveryone} disabled={end.isPending}>
             End session for everyone
           </Button>
@@ -52,5 +179,20 @@ export function RoomSidebar({ session }: { session: Session }) {
         </div>
       )}
     </aside>
+  );
+}
+
+/** One tab's content. Hidden tabs stay mounted so they keep listening to the room. */
+function TabPanel({ id, current, children }: { id: Tab; current: Tab; children: ReactNode }) {
+  return (
+    <div
+      id={`room-panel-${id}`}
+      role="tabpanel"
+      aria-labelledby={`room-tab-${id}`}
+      hidden={id !== current}
+      className="flex flex-col gap-3"
+    >
+      {children}
+    </div>
   );
 }

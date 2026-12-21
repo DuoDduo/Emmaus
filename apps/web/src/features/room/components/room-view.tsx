@@ -11,8 +11,10 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { buttonStyles } from "@/components/ui";
+import { Badge, buttonStyles } from "@/components/ui";
 import { useChurch } from "@/features/church/church-context";
+import { KIND_LABELS } from "@/features/sessions/kind-labels";
+import { cn } from "@/lib/cn";
 import { Reactions } from "./reactions";
 import { RoomSidebar } from "./room-sidebar";
 
@@ -55,7 +57,13 @@ export function RoomView({ session, join }: RoomViewProps) {
   if (failure) {
     return (
       <div className="grid h-dvh place-items-center p-6">
-        <div className="flex max-w-md flex-col gap-4 text-center">
+        <div
+          role="alert"
+          className={cn(
+            "flex max-w-md flex-col gap-4 rounded-card border border-line bg-surface p-8",
+            "text-center",
+          )}
+        >
           <h1 className="text-h2">The room did not open</h1>
           <p className="text-body text-text-2">{failure}</p>
           <div className="flex justify-center gap-3">
@@ -97,13 +105,37 @@ export function RoomView({ session, join }: RoomViewProps) {
       data-lk-theme="default"
       className="h-dvh"
     >
-      <div className="grid h-full lg:grid-cols-[1fr_380px]">
-        <div className="relative min-h-0">
-          {isStudy || isLivestream ? <VideoConference /> : <AudioConference />}
-          <Reactions />
-        </div>
+      <div className="flex h-full flex-col">
+        {/* Where am I: the session's name and kind, always in view. */}
+        <header
+          className={cn(
+            "flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4",
+          )}
+        >
+          <div className="flex min-w-0 flex-1 flex-col">
+            <p className="truncate font-display text-title text-text">{session.title}</p>
+            <p className="truncate text-small text-text-2">
+              {KIND_LABELS[session.kind]}
+              {session.passage && ` · ${session.passage}`}
+            </p>
+          </div>
+          {session.status === "live" && <Badge tone="live">Live</Badge>}
+        </header>
 
-        <RoomSidebar session={session} />
+        {/* Phones: video on top, tools below, each with its share of the height. */}
+        <div
+          className={cn(
+            "grid min-h-0 flex-1 grid-rows-[minmax(0,1.15fr)_minmax(0,1fr)]",
+            "lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-1",
+          )}
+        >
+          <div className="relative min-h-0">
+            {isStudy || isLivestream ? <VideoConference /> : <AudioConference />}
+            <Reactions />
+          </div>
+
+          <RoomSidebar session={session} />
+        </div>
       </div>
 
       {/* VideoConference plays audio itself; the voice layout needs the renderer. */}
