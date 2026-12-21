@@ -3,12 +3,15 @@
 import { SLUG_PATTERN } from "@emmaus/shared";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Button, Card, CardEyebrow, Input, Textarea } from "@/components/ui";
+import Link from "next/link";
+import { Button, buttonStyles, Card, Input, Notice, Textarea } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
 import { churchHref } from "@/lib/church-path";
 import { useRegisterChurch, useSlugCheck } from "../api";
 import { slugFromName } from "../slug";
 import { PlanPicker } from "./plan-picker";
+
+const STEP = "text-label font-semibold uppercase text-text-2";
 
 function browserTimezone(): string {
   try {
@@ -73,115 +76,130 @@ export function RegisterForm({ initialPlan }: { initialPlan?: string }) {
 
   if (sent) {
     return (
-      <Card className="flex max-w-lg flex-col gap-3">
-        <CardEyebrow>Application sent</CardEyebrow>
-        <p className="text-body">
-          Thank you. We will look at {sent} and email you, usually within two working days.
-        </p>
-        <p className="text-small text-text-2">
-          You can see where it stands under Your churches. Once it is approved, you can set it up
-          and invite your leaders.
-        </p>
-        {plan.id !== "free" && (
-          <p className="text-small text-text-2">
-            You chose {plan.name || "a paid plan"}. Your church starts on Free; upgrade from Manage
-            &gt; Billing once it is approved.
+      <Notice
+        tone="success"
+        title="Application sent"
+        className="max-w-xl"
+        action={
+          <Link href="/churches" className={buttonStyles("secondary", "sm")}>
+            Your churches
+          </Link>
+        }
+      >
+        <div className="flex flex-col gap-2">
+          <p>Thank you. We will look at {sent} and email you, usually within two working days.</p>
+          <p className="text-text-2">
+            You can see where it stands under Your churches. Once it is approved, you can set it up
+            and invite your leaders.
           </p>
-        )}
-      </Card>
+          {plan.id !== "free" && (
+            <p className="text-text-2">
+              You chose {plan.name || "a paid plan"}. Your church starts on Free; upgrade from
+              Manage &gt; Billing once it is approved.
+            </p>
+          )}
+        </div>
+      </Notice>
     );
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <PlanPicker value={plan.id} onChange={setPlan} />
-      <Card className="max-w-lg">
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <Input
-            label="Church name"
-            required
-            minLength={2}
-            maxLength={120}
-            placeholder="Grace Chapel"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-          <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-10">
+      <section className="flex flex-col gap-2">
+        <p className={STEP}>Step 1 of 2</p>
+        <PlanPicker value={plan.id} onChange={setPlan} />
+      </section>
+      <section className="flex max-w-xl flex-col gap-3">
+        <p className={STEP}>Step 2 of 2</p>
+        <h2 className="font-display text-title">Tell us about your church</h2>
+        <Card>
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <Input
-              label="Church address"
+              label="Church name"
               required
-              maxLength={40}
-              value={address}
-              onChange={(event) => {
-                setSlugEdited(true);
-                setSlug(event.target.value.toLowerCase());
-              }}
+              minLength={2}
+              maxLength={120}
+              placeholder="Grace Chapel"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
             />
-            <p
-              aria-live="polite"
-              className={
-                address && (!wellFormed || check.data?.available === false)
-                  ? "text-small text-error"
-                  : "text-small text-text-2"
+            <div className="flex flex-col gap-1.5">
+              <Input
+                label="Church address"
+                required
+                maxLength={40}
+                value={address}
+                onChange={(event) => {
+                  setSlugEdited(true);
+                  setSlug(event.target.value.toLowerCase());
+                }}
+              />
+              <p
+                aria-live="polite"
+                className={
+                  address && (!wellFormed || check.data?.available === false)
+                    ? "text-small text-error"
+                    : "text-small text-text-2"
+                }
+              >
+                {address ? `/c/${address} · ` : ""}
+                {addressHint}
+              </p>
+            </div>
+            <Input
+              label="Town or city"
+              required
+              minLength={2}
+              maxLength={120}
+              value={city}
+              onChange={(event) => setCity(event.target.value)}
+            />
+            <Input
+              label="Your role at the church"
+              required
+              minLength={2}
+              maxLength={80}
+              placeholder="Senior pastor"
+              value={role}
+              onChange={(event) => setRole(event.target.value)}
+            />
+            <Input
+              label="Church website (optional)"
+              maxLength={480}
+              placeholder="https://"
+              value={website}
+              onChange={(event) => setWebsite(event.target.value)}
+            />
+            <Textarea
+              label="Anything we should know? (optional)"
+              maxLength={1000}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+            />
+            {register.isError && <ErrorText>{register.error.message}</ErrorText>}
+            <Button
+              type="submit"
+              disabled={
+                !available ||
+                !name.trim() ||
+                city.trim().length < 2 ||
+                role.trim().length < 2 ||
+                register.isPending
               }
             >
-              {address ? `/c/${address} · ` : ""}
-              {addressHint}
+              {register.isPending ? "Sending…" : "Send application"}
+            </Button>
+            <p className="text-small text-text-2">
+              Emmaus checks each church before it opens. You will be its owner. Every church starts
+              on Free
+              {plan.id !== "free" && plan.name
+                ? ` and can upgrade to ${plan.name} from Billing`
+                : ""}
+              .
             </p>
-          </div>
-          <Input
-            label="Town or city"
-            required
-            minLength={2}
-            maxLength={120}
-            value={city}
-            onChange={(event) => setCity(event.target.value)}
-          />
-          <Input
-            label="Your role at the church"
-            required
-            minLength={2}
-            maxLength={80}
-            placeholder="Senior pastor"
-            value={role}
-            onChange={(event) => setRole(event.target.value)}
-          />
-          <Input
-            label="Church website (optional)"
-            maxLength={480}
-            placeholder="https://"
-            value={website}
-            onChange={(event) => setWebsite(event.target.value)}
-          />
-          <Textarea
-            label="Anything we should know? (optional)"
-            maxLength={1000}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-          />
-          {register.isError && <ErrorText>{register.error.message}</ErrorText>}
-          <Button
-            type="submit"
-            disabled={
-              !available ||
-              !name.trim() ||
-              city.trim().length < 2 ||
-              role.trim().length < 2 ||
-              register.isPending
-            }
-          >
-            {register.isPending ? "Sending…" : "Send application"}
-          </Button>
-          <p className="text-small text-text-2">
-            Emmaus checks each church before it opens. You will be its owner. Every church starts
-            on Free
-            {plan.id !== "free" && plan.name
-              ? ` and can upgrade to ${plan.name} from Billing`
-              : ""}
-            .
-          </p>
-        </form>
-      </Card>
+          </form>
+        </Card>
+      </section>
     </div>
   );
 }

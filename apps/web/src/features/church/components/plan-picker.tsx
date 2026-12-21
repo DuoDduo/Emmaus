@@ -45,7 +45,7 @@ export function PlanPicker({
         Every church starts on Free once it is approved. If you choose a paid plan, we will offer
         it to you under Manage &gt; Billing, so you can upgrade when you are ready.
       </p>
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
         {plans.data.map((plan) => {
           const selected = plan.id === value;
           return (

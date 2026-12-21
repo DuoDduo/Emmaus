@@ -2,6 +2,7 @@ import {
   BookOpen,
   Building2,
   CalendarDays,
+  Check,
   Hand,
   LibraryBig,
   type LucideIcon,
@@ -12,7 +13,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageShell } from "@/components/layout/page-shell";
-import { buttonStyles, Card } from "@/components/ui";
+import { buttonStyles } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Features" };
 
@@ -98,22 +99,28 @@ export default function Page() {
       title="Everything your church does together, online"
       intro="One place for services, Bible study, media and the people who run them."
     >
-      <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <ul className="grid border-t border-line xl:grid-cols-2 xl:gap-x-16">
         {FEATURES.map(({ icon: Icon, title, points }) => (
-          <li key={title}>
-            <Card className="flex h-full flex-col gap-3">
-              <Icon size={22} aria-hidden className="text-action" />
-              <h2 className="text-title">{title}</h2>
-              <ul className="flex list-disc flex-col gap-1 pl-5 text-small text-text-2">
-                {points.map((point) => (
-                  <li key={point}>{point}</li>
-                ))}
-              </ul>
-            </Card>
+          <li
+            key={title}
+            className="grid gap-3 border-b border-line py-6 sm:grid-cols-[14rem_minmax(0,1fr)]"
+          >
+            <h2 className="flex items-center gap-2.5 text-title">
+              <Icon size={20} aria-hidden className="shrink-0 text-action" />
+              {title}
+            </h2>
+            <ul className="flex flex-col gap-1.5 text-body text-text-2">
+              {points.map((point) => (
+                <li key={point} className="flex gap-2.5">
+                  <Check size={18} aria-hidden className="mt-0.5 shrink-0 text-success" />
+                  {point}
+                </li>
+              ))}
+            </ul>
           </li>
         ))}
       </ul>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-3 pt-2">
         <Link href="/register" className={buttonStyles("primary")}>
           Register your church
         </Link>

@@ -18,6 +18,7 @@ export default async function Page({
       intro="Compare the plans, tell us about your church, and we will email you."
       photo="worshipGele"
       caption="Give your church its own home for the Word, online."
+      narrowPhoto
     >
       <RequireSignIn>
         <RegisterForm initialPlan={typeof plan === "string" ? plan : undefined} />

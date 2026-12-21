@@ -13,13 +13,28 @@ interface SplitPageProps {
   /** A short line shown over the photo. */
   caption: string;
   children: ReactNode;
+  /** Give the form most of the width (a long form, such as registering a church). */
+  narrowPhoto?: boolean;
 }
 
 /** Account pages: the form on the left, a full-height photograph on the right. */
-export function SplitPage({ eyebrow, title, intro, photo, caption, children }: SplitPageProps) {
+export function SplitPage({
+  eyebrow,
+  title,
+  intro,
+  photo,
+  caption,
+  children,
+  narrowPhoto = false,
+}: SplitPageProps) {
   return (
-    <main className="grid min-h-[calc(100dvh-6.5rem)] w-full lg:grid-cols-2">
-      <div className={cn("flex flex-col justify-center gap-6 py-12", GUTTER)}>
+    <main
+      className={cn(
+        "grid min-h-[calc(100dvh-6.5rem)] w-full",
+        narrowPhoto ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]" : "lg:grid-cols-2",
+      )}
+    >
+      <div className={cn("flex min-w-0 flex-col justify-center gap-8 py-12", GUTTER)}>
         <div className="flex flex-col gap-3">
           <Eyebrow>{eyebrow}</Eyebrow>
           <h1 className="text-h1 xl:text-[3rem] xl:leading-tight">{title}</h1>

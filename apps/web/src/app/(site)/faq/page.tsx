@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageShell } from "@/components/layout/page-shell";
@@ -72,11 +73,23 @@ export default function Page() {
       title="Questions and help"
       intro="Short answers to what people ask most."
     >
-      <div className="flex max-w-3xl flex-col gap-3">
+      <div className="flex max-w-3xl flex-col border-t border-line">
         {QUESTIONS.map(({ question, answer }) => (
-          <details key={question} className="rounded-card border border-line bg-surface p-4">
-            <summary className="cursor-pointer font-semibold">{question}</summary>
-            <p className="mt-2 text-body text-text-2">{answer}</p>
+          <details key={question} className="group border-b border-line">
+            <summary
+              className={
+                "flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 " +
+                "py-3 text-body font-semibold hover:text-link [&::-webkit-details-marker]:hidden"
+              }
+            >
+              {question}
+              <ChevronDown
+                size={20}
+                aria-hidden
+                className="shrink-0 text-text-2 transition-transform group-open:rotate-180"
+              />
+            </summary>
+            <p className="pb-5 pr-10 text-body text-text-2">{answer}</p>
           </details>
         ))}
       </div>
