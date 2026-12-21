@@ -19,9 +19,9 @@ const config: NextConfig = {
         // GitHub Pages serves the repository at /Emmaus/.
         basePath: process.env.PAGES_BASE_PATH || undefined,
         // /sign-in/ becomes sign-in/index.html, which Pages serves directly.
+        // The files are written to apps/web/out. Do not run this export locally
+        // while `pnpm dev` is running: both use apps/web/.next.
         trailingSlash: true,
-        // A separate build folder, so an export never disturbs a running `pnpm dev`.
-        distDir: ".next-export",
       }
     : {
         // Pages from before Emmaus served many churches now live under /c/{slug}.
