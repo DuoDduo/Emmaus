@@ -70,7 +70,8 @@ export function useUpdateSession(id: string) {
   const church = useChurch();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: UpdateSessionInput) => patch<Session>(church.api(`/sessions/${id}`), input),
+    mutationFn: (input: UpdateSessionInput) =>
+      patch<Session>(church.api(`/sessions/${id}`), input),
     onSuccess: (session) => {
       queryClient.setQueryData(sessionKeys.detail(church.slug, id), session);
       queryClient.invalidateQueries({ queryKey: sessionKeys.all(church.slug) });

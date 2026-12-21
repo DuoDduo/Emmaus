@@ -38,7 +38,9 @@ async def start_checkout(
     return await service.start_checkout(db, payments, ctx.org, ctx.user, body, settings.web_origin)
 
 
-@router.post("/orgs/{org_slug}/billing/checkout/{reference}/confirm", response_model=CheckoutResult)
+@router.post(
+    "/orgs/{org_slug}/billing/checkout/{reference}/confirm", response_model=CheckoutResult
+)
 async def confirm_checkout(reference: str, ctx: OrgAdmin, db: Db, payments: Payments):
     """Asks the provider whether the payment went through (server to server)."""
     return await service.confirm(db, payments, reference, ctx.org_id, ctx.user.id)

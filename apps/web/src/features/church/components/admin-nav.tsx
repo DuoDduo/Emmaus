@@ -28,7 +28,8 @@ export function AdminNav() {
     <nav aria-label="Manage church" className="-mx-1 flex gap-1 overflow-x-auto pb-1">
       {SECTIONS.filter((section) => can(section.minimum)).map((section) => {
         const target = href(section.path);
-        const active = section.path === "admin" ? pathname === target : pathname.startsWith(target);
+        const active =
+          section.path === "admin" ? pathname === target : pathname.startsWith(target);
         return (
           <Link
             key={section.path}

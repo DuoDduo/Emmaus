@@ -29,7 +29,9 @@ export function SettingsForm() {
   const [allowJoin, setAllowJoin] = useState(church.allowJoinRequests);
 
   const websiteProblem =
-    website && !website.startsWith("https://") ? "Use a link that starts with https://" : undefined;
+    website && !website.startsWith("https://")
+      ? "Use a link that starts with https://"
+      : undefined;
   const countryProblem =
     country && !/^[A-Za-z]{2}$/.test(country) ? "Use a two-letter code, e.g. NG or GB" : undefined;
 

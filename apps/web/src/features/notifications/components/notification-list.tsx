@@ -60,7 +60,10 @@ export function NotificationList() {
                     {formatSessionTime(item.createdAt)}
                   </time>
                   {item.link && (
-                    <Link href={item.link} onClick={() => !item.readAt && markRead.mutate(item.id)}>
+                    <Link
+                      href={item.link}
+                      onClick={() => !item.readAt && markRead.mutate(item.id)}
+                    >
                       Open
                     </Link>
                   )}

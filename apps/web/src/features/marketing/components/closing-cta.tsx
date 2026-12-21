@@ -12,7 +12,9 @@ const STATEMENT =
 export function ClosingCta() {
   return (
     <section className={SECTION}>
-      <div className={cn("flex w-full flex-col items-center gap-8 pb-24 pt-8 text-center", GUTTER)}>
+      <div
+        className={cn("flex w-full flex-col items-center gap-8 pb-24 pt-8 text-center", GUTTER)}
+      >
         <Reveal>
           <h2 className={STATEMENT}>
             Open the Word.

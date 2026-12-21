@@ -102,7 +102,12 @@ def test_reminders_for_a_session_that_ended_are_skipped(as_user, db) -> None:
     assert asyncio.run(reminders.deliver_due(db, URL)) == {"delivered": 0, "skipped": 1}
 
 
-def test_the_tick_job_sends_reminders_and_their_emails(as_user, db, cron, fakes) -> None:  # noqa: F811
+def test_the_tick_job_sends_reminders_and_their_emails(
+    as_user,
+    db,
+    cron,  # noqa: F811 - the fixture imported above
+    fakes,
+) -> None:
     remind(as_user)
     make_due(db)
     response = as_user(MEMBER).post("/jobs/tick", headers=cron)

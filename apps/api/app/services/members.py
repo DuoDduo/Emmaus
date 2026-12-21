@@ -123,7 +123,9 @@ async def remove(
     )
 
 
-async def request_to_join(db: AsyncClient, org: dict[str, Any], user: AuthUser) -> MembershipStatus:
+async def request_to_join(
+    db: AsyncClient, org: dict[str, Any], user: AuthUser
+) -> MembershipStatus:
     """A signed-in person asks to join. An admin approves it later."""
     existing = await get_membership(db, org["id"], user.id)
     if existing:

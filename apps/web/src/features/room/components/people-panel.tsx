@@ -135,7 +135,11 @@ export function PeoplePanel({ sessionId }: { sessionId: string }) {
                     >
                       Mute
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => remove(person.identity, name)}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => remove(person.identity, name)}
+                    >
                       Remove
                     </Button>
                   </span>

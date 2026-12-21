@@ -19,7 +19,9 @@ export function BrandingForm() {
   const [color, setColor] = useState(church.brandColor ?? "#1F4030");
 
   const logoProblem =
-    logoUrl && !logoUrl.startsWith("https://") ? "Use a link that starts with https://" : undefined;
+    logoUrl && !logoUrl.startsWith("https://")
+      ? "Use a link that starts with https://"
+      : undefined;
   const colorProblem = HEX.test(color) ? undefined : "Use a colour like #2B2A5C";
 
   function handleSubmit(event: FormEvent) {

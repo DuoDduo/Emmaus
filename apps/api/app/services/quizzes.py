@@ -58,7 +58,9 @@ async def create_quiz(
     return QuizSummary.model_validate(quiz)
 
 
-async def list_session_quizzes(db: AsyncClient, org_id: UUID, session_id: UUID) -> list[QuizDetail]:
+async def list_session_quizzes(
+    db: AsyncClient, org_id: UUID, session_id: UUID
+) -> list[QuizDetail]:
     """Every quiz for a session with its questions in order (leaders only)."""
     columns = f"id, title, status, quiz_questions({PUBLIC_QUESTION_COLUMNS}, correct_index)"
     result = await (
@@ -100,7 +102,9 @@ async def open_question(db: AsyncClient, org_id: UUID, question_id: UUID) -> Pub
     """
     question = await _question_in_church(db, org_id, question_id, PUBLIC_QUESTION_COLUMNS)
     now = datetime.now(UTC).isoformat()
-    await db.table("quiz_questions").update({"opened_at": now}).eq("id", str(question_id)).execute()
+    await (
+        db.table("quiz_questions").update({"opened_at": now}).eq("id", str(question_id)).execute()
+    )
     await (
         db.table("quizzes")
         .update({"status": "open"})

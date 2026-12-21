@@ -36,7 +36,11 @@ export function ChatPanel({ sessionId }: { sessionId: string }) {
   return (
     <Card className="flex flex-col gap-3">
       <CardEyebrow>Chat</CardEyebrow>
-      <ol ref={listRef} className="flex max-h-64 flex-col gap-2 overflow-y-auto" aria-live="polite">
+      <ol
+        ref={listRef}
+        className="flex max-h-64 flex-col gap-2 overflow-y-auto"
+        aria-live="polite"
+      >
         {chat.data?.length === 0 && <li className="text-small text-text-2">No messages yet.</li>}
         {chat.data?.map((message) => (
           <li key={message.id} className="text-small">

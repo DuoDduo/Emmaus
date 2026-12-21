@@ -44,8 +44,8 @@ export function DuoSection() {
                 <p className={KICKER}>On every phone</p>
                 <h3 className="text-h2">Carry the Word through the week</h3>
                 <p className={cn("max-w-lg text-body", MUTED)}>
-                  Members join from their phones with nothing to install, get a reminder before each
-                  study, and catch up on recordings they missed.
+                  Members join from their phones with nothing to install, get a reminder before
+                  each study, and catch up on recordings they missed.
                 </p>
               </div>
               <div className="mt-auto grid grid-cols-[1fr_1.1fr] items-end gap-5">

@@ -107,7 +107,9 @@ export function QuizHostPanel({ sessionId }: { sessionId: string }) {
             Question {current.position + 1} of {quiz.questions.length}
           </p>
           <p className="font-display text-title">{current.prompt}</p>
-          <p className="text-small text-success">Answer: {current.options[current.correctIndex]}</p>
+          <p className="text-small text-success">
+            Answer: {current.options[current.correctIndex]}
+          </p>
         </div>
       )}
 

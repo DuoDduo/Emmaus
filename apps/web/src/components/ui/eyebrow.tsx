@@ -8,7 +8,10 @@ export function Eyebrow({ children, onDark = false }: { children: ReactNode; onD
       <span aria-hidden className="flex">
         <span className="size-3 rounded-full bg-brand-lime" />
         <span
-          className={cn("-ml-1 size-3 rounded-full", onDark ? "bg-brand-paper" : "bg-brand-forest")}
+          className={cn(
+            "-ml-1 size-3 rounded-full",
+            onDark ? "bg-brand-paper" : "bg-brand-forest",
+          )}
         />
       </span>
       {children}

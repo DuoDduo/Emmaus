@@ -99,7 +99,9 @@ async def update_campus(
 async def delete_campus(db: AsyncClient, org_id: UUID, campus_id: UUID) -> None:
     """Groups on this campus stay; the database clears their campus."""
     await _campus(db, org_id, campus_id)
-    await db.table("campuses").delete().eq("org_id", str(org_id)).eq("id", str(campus_id)).execute()
+    await (
+        db.table("campuses").delete().eq("org_id", str(org_id)).eq("id", str(campus_id)).execute()
+    )
 
 
 # --- Groups ------------------------------------------------------------------------------

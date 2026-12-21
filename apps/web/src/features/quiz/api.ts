@@ -13,7 +13,8 @@ import { api, post } from "@/lib/api-client";
 
 export const quizKeys = {
   all: (slug: string) => ["quizzes", slug] as const,
-  forSession: (slug: string, sessionId: string) => ["quizzes", slug, "session", sessionId] as const,
+  forSession: (slug: string, sessionId: string) =>
+    ["quizzes", slug, "session", sessionId] as const,
   results: (slug: string, quizId: string) => ["quizzes", slug, quizId, "results"] as const,
 };
 

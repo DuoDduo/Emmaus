@@ -340,7 +340,9 @@ async def _process(
     if name == "stripe" and kind == "customer.subscription.deleted":
         await _set_subscription_by_provider_id(db, data.get("id"), {"status": "cancelled"})
     elif name == "stripe" and kind == "invoice.payment_failed":
-        await _set_subscription_by_provider_id(db, data.get("subscription"), {"status": "past_due"})
+        await _set_subscription_by_provider_id(
+            db, data.get("subscription"), {"status": "past_due"}
+        )
     elif name == "stripe" and kind == "invoice.paid":
         end = datetime.now(UTC) + PERIOD
         lines = (data.get("lines") or {}).get("data") or []

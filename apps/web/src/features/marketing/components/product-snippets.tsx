@@ -63,8 +63,8 @@ export function BibleSnippet({ className }: { className?: string }) {
       </span>
       <p className="font-display text-title">Luke 24:32</p>
       <p className="font-display text-small leading-relaxed text-text-2">
-        Did not our heart burn within us, while he talked with us by the way, and while he opened to
-        us the scriptures?
+        Did not our heart burn within us, while he talked with us by the way, and while he opened
+        to us the scriptures?
       </p>
     </div>
   );
@@ -82,7 +82,9 @@ export function QuizSnippet({ className }: { className?: string }) {
       </div>
       <p className="text-small font-semibold">Where were the two disciples walking to?</p>
       <div className="grid grid-cols-2 gap-1.5 text-small">
-        <span className="rounded-input border-2 border-action px-2 py-1 font-semibold">Emmaus</span>
+        <span className="rounded-input border-2 border-action px-2 py-1 font-semibold">
+          Emmaus
+        </span>
         <span className="rounded-input border border-line px-2 py-1">Jericho</span>
       </div>
     </div>

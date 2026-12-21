@@ -50,7 +50,9 @@ async def unread_count(db: AsyncClient, org_id: UUID, profile_id: UUID) -> int:
     return result.count or 0
 
 
-async def mark_read(db: AsyncClient, org_id: UUID, profile_id: UUID, notification_id: UUID) -> None:
+async def mark_read(
+    db: AsyncClient, org_id: UUID, profile_id: UUID, notification_id: UUID
+) -> None:
     result = await (
         db.table("notifications")
         .update({"read_at": datetime.now(UTC).isoformat()})
