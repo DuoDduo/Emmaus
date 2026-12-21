@@ -8,6 +8,7 @@ export * from "./schemas/organization";
 export * from "./schemas/notification";
 export * from "./schemas/bible";
 export * from "./schemas/room";
+export * from "./schemas/structure";
 export * from "./schemas/quiz";
 export * from "./schemas/recording";
 export * from "./schemas/reminder";

@@ -8,6 +8,7 @@ import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
 import { useChurch } from "@/features/church/church-context";
 import { SessionQuizzes } from "@/features/quiz/components/session-quizzes";
 import { SessionRecordings } from "@/features/recordings/components/session-recordings";
+import { AttendancePanel } from "@/features/structure/components/attendance-panel";
 import { formatSessionTime } from "@/lib/format";
 import { useCancelSession, useEndSession, useSession } from "../api";
 import { KIND_LABELS } from "../kind-labels";
@@ -79,6 +80,7 @@ export function SessionManage({ sessionId }: { sessionId: string }) {
         {session.status === "scheduled" && <SessionReschedule session={session} />}
       </Card>
 
+      {session.status !== "cancelled" && <AttendancePanel sessionId={session.id} />}
       <SessionQuizzes sessionId={session.id} />
       <SessionRecordings sessionId={session.id} />
     </div>

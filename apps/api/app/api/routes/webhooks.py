@@ -4,6 +4,7 @@ There is no member sign-in here: a call is trusted only if LiveKit's
 signature in the Authorization header checks out.
 """
 
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Header, Request
@@ -11,6 +12,7 @@ from fastapi import APIRouter, Header, Request
 from app.api.deps import AppSettings, Db
 from app.clients.livekit import create_webhook_receiver
 from app.core.errors import AppError
+from app.services import attendance
 from app.services.recordings import handle_egress_ended
 from app.services.sessions import set_status_by_room
 
@@ -38,6 +40,16 @@ async def livekit_webhook(
         await set_status_by_room(db, room_name, "ended")
     elif event.event == "egress_ended" and event.HasField("egress_info"):
         await handle_egress_ended(db, event.egress_info)
-    # Other events (participant joined, track published...) are not needed yet.
+    elif event.event in ("participant_joined", "participant_left") and room_name:
+        # Attendance: identities are profile ids. created_at is unix seconds.
+        at = datetime.fromtimestamp(event.created_at, UTC) if event.created_at else None
+        at = at or datetime.now(UTC)
+        record = (
+            attendance.record_join
+            if event.event == "participant_joined"
+            else (attendance.record_leave)
+        )
+        await record(db, room_name, event.participant.identity, at)
+    # Other events (track published...) are not needed.
 
     return {"received": True}
