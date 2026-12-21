@@ -15,6 +15,10 @@ export const SessionSchema = z.object({
   endsAt: DateTimeSchema.nullable(),
   passage: z.string().nullable(),
   waitingRoom: z.boolean(),
+  /** Places available; null means no limit. */
+  capacity: z.number().int().nullable().optional(),
+  /** Shared by the weekly copies of one session. */
+  recurrenceId: IdSchema.nullable().optional(),
 });
 
 export type Session = z.infer<typeof SessionSchema>;
@@ -30,6 +34,9 @@ export const CreateSessionSchema = z
     endsAt: DateTimeSchema.optional(),
     passage: z.string().trim().max(60).optional(),
     waitingRoom: z.boolean().default(true),
+    capacity: z.number().int().min(1).max(100000).optional(),
+    /** Extra weekly copies after the first (0 to 26). */
+    repeatWeekly: z.number().int().min(0).max(26).optional(),
   })
   .refine((s) => !s.endsAt || new Date(s.endsAt) > new Date(s.startsAt), {
     message: "The end time must be after the start time",
@@ -46,6 +53,21 @@ export interface UpdateSessionInput {
   endsAt?: string;
   passage?: string;
   waitingRoom?: boolean;
+}
+
+/** GET/PUT/DELETE /sessions/:id/registration. */
+export interface RegistrationStatus {
+  capacity: number | null;
+  registeredCount: number;
+  registered: boolean;
+  full: boolean;
+}
+
+/** GET /sessions/:id/registrations (leaders). */
+export interface Registrant {
+  profileId: string;
+  displayName: string;
+  registeredAt: string;
 }
 
 /** Query of GET /sessions. Both ends are optional; the default is "from now". */

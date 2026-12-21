@@ -12,6 +12,7 @@ import { AttendancePanel } from "@/features/structure/components/attendance-pane
 import { formatSessionTime } from "@/lib/format";
 import { useCancelSession, useEndSession, useSession } from "../api";
 import { KIND_LABELS } from "../kind-labels";
+import { Registrants } from "./registration-panel";
 import { SessionReschedule } from "./session-reschedule";
 
 const STATUS_BADGES: Record<SessionStatus, { label: string; tone: "neutral" | "live" }> = {
@@ -37,7 +38,13 @@ export function SessionManage({ sessionId }: { sessionId: string }) {
 
   function handleCancel() {
     if (!window.confirm("Cancel this session? Members will no longer see it.")) return;
-    cancel.mutate(undefined, { onSuccess: () => router.push(href("admin/sessions")) });
+    cancel.mutate(false, { onSuccess: () => router.push(href("admin/sessions")) });
+  }
+
+  function handleCancelSeries() {
+    const question = "Cancel this session and every later one in the series?";
+    if (!window.confirm(question)) return;
+    cancel.mutate(true, { onSuccess: () => router.push(href("admin/sessions")) });
   }
 
   function handleEnd() {
@@ -75,11 +82,17 @@ export function SessionManage({ sessionId }: { sessionId: string }) {
               Cancel session
             </Button>
           )}
+          {session.status === "scheduled" && session.recurrenceId && (
+            <Button variant="ghost" onClick={handleCancelSeries} disabled={cancel.isPending}>
+              Cancel this and later weeks
+            </Button>
+          )}
         </div>
         {actionError && <ErrorText>{actionError.message}</ErrorText>}
         {session.status === "scheduled" && <SessionReschedule session={session} />}
       </Card>
 
+      {session.status !== "cancelled" && <Registrants sessionId={session.id} />}
       {session.status !== "cancelled" && <AttendancePanel sessionId={session.id} />}
       <SessionQuizzes sessionId={session.id} />
       <SessionRecordings sessionId={session.id} />

@@ -4,6 +4,8 @@ import type {
   CreateReminderInput,
   CreateSessionInput,
   JoinResult,
+  Registrant,
+  RegistrationStatus,
   Reminder,
   Session,
   UpdateSessionInput,
@@ -84,7 +86,9 @@ export function useCancelSession(id: string) {
   const church = useChurch();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => post<void>(church.api(`/sessions/${id}/cancel`)),
+    /** following: also cancel the later sessions of a weekly series. */
+    mutationFn: (following?: boolean) =>
+      post<void>(church.api(`/sessions/${id}/cancel${following ? "?following=true" : ""}`)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: sessionKeys.all(church.slug) }),
   });
 }
@@ -123,5 +127,38 @@ export function useDeleteReminder() {
   return useMutation({
     mutationFn: (reminderId: string) => del(church.api(`/reminders/${reminderId}`)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: reminderKeys.mine(church.slug) }),
+  });
+}
+
+/** Places taken and whether you have one. */
+export function useRegistration(sessionId: string) {
+  const church = useChurch();
+  return useQuery({
+    queryKey: ["registration", church.slug, sessionId],
+    queryFn: () => api<RegistrationStatus>(church.api(`/sessions/${sessionId}/registration`)),
+  });
+}
+
+/** Say you are coming (true) or take it back (false). */
+export function useSetRegistration(sessionId: string) {
+  const church = useChurch();
+  const queryClient = useQueryClient();
+  const path = church.api(`/sessions/${sessionId}/registration`);
+  return useMutation({
+    mutationFn: (coming: boolean) =>
+      api<RegistrationStatus>(path, { method: coming ? "PUT" : "DELETE" }),
+    onSuccess: (status) => {
+      queryClient.setQueryData(["registration", church.slug, sessionId], status);
+      void queryClient.invalidateQueries({ queryKey: ["registrants", church.slug, sessionId] });
+    },
+  });
+}
+
+/** Leaders: who is coming. */
+export function useRegistrants(sessionId: string) {
+  const church = useChurch();
+  return useQuery({
+    queryKey: ["registrants", church.slug, sessionId],
+    queryFn: () => api<Registrant[]>(church.api(`/sessions/${sessionId}/registrations`)),
   });
 }

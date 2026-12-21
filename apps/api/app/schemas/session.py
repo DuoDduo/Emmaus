@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Annotated, Self
 from uuid import UUID
 
-from pydantic import AwareDatetime, StringConstraints, model_validator
+from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 
 from app.core.constants import SessionKind, SessionStatus
 from app.schemas.common import ApiModel
@@ -10,6 +10,7 @@ from app.schemas.common import ApiModel
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)]
 Passage = Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)]
 Description = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
+Capacity = Annotated[int, Field(ge=1, le=100000)]
 
 
 class Session(ApiModel):
@@ -26,6 +27,8 @@ class Session(ApiModel):
     ends_at: datetime | None
     passage: str | None
     waiting_room: bool
+    capacity: int | None = None
+    recurrence_id: UUID | None = None
 
 
 class SessionCreate(ApiModel):
@@ -39,6 +42,9 @@ class SessionCreate(ApiModel):
     ends_at: AwareDatetime | None = None
     passage: Passage | None = None
     waiting_room: bool = True
+    capacity: Capacity | None = None
+    # Extra weekly copies after the first, e.g. 3 makes four sessions in a row.
+    repeat_weekly: int = Field(default=0, ge=0, le=26)
 
     @model_validator(mode="after")
     def end_after_start(self) -> Self:
@@ -56,6 +62,7 @@ class SessionUpdate(ApiModel):
     ends_at: AwareDatetime | None = None
     passage: Passage | None = None
     waiting_room: bool | None = None
+    capacity: Capacity | None = None
 
 
 class JoinToken(ApiModel):

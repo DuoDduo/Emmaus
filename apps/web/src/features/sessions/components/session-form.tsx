@@ -32,6 +32,8 @@ export function SessionForm() {
   const [startsAt, setStartsAt] = useState("");
   const [passage, setPassage] = useState("");
   const [description, setDescription] = useState("");
+  const [repeatWeekly, setRepeatWeekly] = useState(0);
+  const [capacity, setCapacity] = useState("");
   const [problem, setProblem] = useState<string>();
 
   function handleSubmit(event: FormEvent) {
@@ -48,6 +50,8 @@ export function SessionForm() {
         startsAt: new Date(startsAt).toISOString(),
         passage: passage.trim() || undefined,
         waitingRoom: true,
+        repeatWeekly,
+        ...(Number(capacity) > 0 ? { capacity: Number(capacity) } : {}),
         ...(description.trim() ? { description: description.trim() } : {}),
       },
       { onSuccess: (session) => router.push(href(`admin/sessions/${session.id}`)) },
@@ -90,6 +94,27 @@ export function SessionForm() {
           maxLength={60}
           value={passage}
           onChange={(event) => setPassage(event.target.value)}
+        />
+        <Select
+          label="Repeats"
+          value={repeatWeekly}
+          onChange={(event) => setRepeatWeekly(Number(event.target.value))}
+        >
+          <option value={0}>Does not repeat</option>
+          {[3, 7, 11, 25].map((extra) => (
+            <option key={extra} value={extra}>
+              Every week, {extra + 1} times
+            </option>
+          ))}
+        </Select>
+        <Input
+          label="Places (optional)"
+          type="number"
+          min={1}
+          max={100000}
+          placeholder="No limit"
+          value={capacity}
+          onChange={(event) => setCapacity(event.target.value)}
         />
         <Textarea
           label="Description (optional)"

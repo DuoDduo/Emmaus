@@ -6,9 +6,10 @@ from pydantic import AwareDatetime
 
 from app.api.deps import AppSettings, Db, OrgLeader, OrgMember, get_current_user
 from app.core.errors import AppError
+from app.schemas.registration import Registrant, RegistrationStatus
 from app.schemas.room import JoinResult
 from app.schemas.session import Session, SessionCreate, SessionUpdate
-from app.services import live_room, reminders
+from app.services import live_room, registrations, reminders
 from app.services import sessions as service
 from app.services.room import create_room_token
 
@@ -51,10 +52,23 @@ async def update_session(session_id: UUID, body: SessionUpdate, ctx: OrgLeader, 
 
 
 @router.post("/{session_id}/cancel", status_code=204)
-async def cancel_session(session_id: UUID, ctx: OrgLeader, db: Db, settings: AppSettings) -> None:
-    """Take a session off the schedule (leaders). Reminders are cancelled."""
-    session = await service.cancel_session(db, ctx.org_id, session_id)
-    await reminders.cancel_for_session(db, ctx.org, session, settings.web_origin)
+async def cancel_session(
+    session_id: UUID,
+    ctx: OrgLeader,
+    db: Db,
+    settings: AppSettings,
+    following: bool = False,
+) -> None:
+    """Take a session off the schedule (leaders). Reminders are cancelled.
+
+    With ?following=true, every later session of a weekly series goes too.
+    """
+    if following:
+        cancelled = await service.cancel_following(db, ctx.org_id, session_id)
+    else:
+        cancelled = [await service.cancel_session(db, ctx.org_id, session_id)]
+    for session in cancelled:
+        await reminders.cancel_for_session(db, ctx.org, session, settings.web_origin)
 
 
 @router.post("/{session_id}/end", status_code=204)
@@ -78,3 +92,26 @@ async def join_session(session_id: UUID, ctx: OrgMember, db: Db, settings: AppSe
     session = await service.join_session(db, ctx.org_id, session_id, ctx.user.id, is_leader)
     token = create_room_token(settings, ctx.user, ctx.role, session["room_name"], session["kind"])
     return JoinResult(status="admitted", token=token.token, url=token.url)
+
+
+@router.get("/{session_id}/registration", response_model=RegistrationStatus)
+async def registration_status(session_id: UUID, ctx: OrgMember, db: Db):
+    """Places taken and whether you have one."""
+    return await registrations.status(db, ctx.org_id, session_id, ctx.user.id)
+
+
+@router.put("/{session_id}/registration", response_model=RegistrationStatus)
+async def register(session_id: UUID, ctx: OrgMember, db: Db):
+    """Say you are coming. 409 when the session is full."""
+    return await registrations.register(db, ctx.org_id, session_id, ctx.user.id)
+
+
+@router.delete("/{session_id}/registration", response_model=RegistrationStatus)
+async def unregister(session_id: UUID, ctx: OrgMember, db: Db):
+    return await registrations.unregister(db, ctx.org_id, session_id, ctx.user.id)
+
+
+@router.get("/{session_id}/registrations", response_model=list[Registrant])
+async def list_registrants(session_id: UUID, ctx: OrgLeader, db: Db):
+    """Leaders: who is coming."""
+    return await registrations.list_registrants(db, ctx.org_id, session_id)

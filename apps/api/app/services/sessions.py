@@ -4,6 +4,7 @@ Every query is filtered by org_id, so a session id from another church is simply
 "not found" (no cross-church reads, even with a guessed id).
 """
 
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -17,7 +18,7 @@ from app.schemas.session import Session, SessionCreate, SessionUpdate
 # room_name is read for internal use only; the Session model leaves it out.
 COLUMNS = (
     "id, org_id, group_id, host_id, title, description, kind, status, "
-    "starts_at, ends_at, passage, waiting_room, room_name"
+    "starts_at, ends_at, passage, waiting_room, room_name, capacity, recurrence_id"
 )
 
 # Sessions that started up to this long ago still show, so live ones are listed.
@@ -80,8 +81,21 @@ async def create_session(
         if not group.data:
             raise not_found("Group")
 
-    row = {"org_id": str(org_id), "host_id": str(host_id), **data.model_dump(mode="json")}
-    result = await db.table("sessions").insert(row).execute()
+    base = {
+        "org_id": str(org_id),
+        "host_id": str(host_id),
+        **data.model_dump(mode="json", exclude={"repeat_weekly"}),
+    }
+    rows = [base]
+    if data.repeat_weekly:
+        base["recurrence_id"] = str(uuid.uuid4())
+        for week in range(1, data.repeat_weekly + 1):
+            shift = timedelta(weeks=week)
+            copy = {**base, "starts_at": (data.starts_at + shift).isoformat()}
+            if data.ends_at:
+                copy["ends_at"] = (data.ends_at + shift).isoformat()
+            rows.append(copy)
+    result = await db.table("sessions").insert(rows).execute()
     return Session.model_validate(result.data[0])
 
 
@@ -110,6 +124,35 @@ async def update_session(
         .execute()
     )
     return Session.model_validate({**session, **result.data[0]}), moved
+
+
+async def cancel_following(
+    db: AsyncClient, org_id: UUID, session_id: UUID
+) -> list[dict[str, Any]]:
+    """Cancels this session and every later, not yet started one in its series."""
+    first = await get_session_row(db, org_id, session_id)
+    if first["status"] != "scheduled":
+        raise AppError(409, "Only a session that has not started can be cancelled")
+    if not first.get("recurrence_id"):
+        return [await cancel_session(db, org_id, session_id)]
+    result = await (
+        db.table("sessions")
+        .select(COLUMNS)
+        .eq("org_id", str(org_id))
+        .eq("recurrence_id", first["recurrence_id"])
+        .eq("status", "scheduled")
+        .gte("starts_at", first["starts_at"])
+        .execute()
+    )
+    for row in result.data:
+        await (
+            db.table("sessions")
+            .update({"status": "cancelled"})
+            .eq("org_id", str(org_id))
+            .eq("id", str(row["id"]))
+            .execute()
+        )
+    return result.data
 
 
 async def cancel_session(db: AsyncClient, org_id: UUID, session_id: UUID) -> dict[str, Any]:
