@@ -154,8 +154,10 @@ async def post_message(
     display_name: str,
     body: str,
 ) -> ChatMessage:
-    if session["status"] != "live":
-        raise AppError(409, "Chat opens when the session is live")
+    # Open while people are in the room, also before a leader arrives (members can enter
+    # early when there is no waiting room); closed once the session is over.
+    if session["status"] in ("ended", "cancelled"):
+        raise AppError(409, "This session has ended, so its chat is closed")
     since = (datetime.now(UTC) - CHAT_WINDOW).isoformat()
     recent = await (
         db.table("room_messages")

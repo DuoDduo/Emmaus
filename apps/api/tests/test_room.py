@@ -86,9 +86,19 @@ def test_chat_is_rate_limited(as_user, db, fakes) -> None:
     assert codes == [201, 201, 201, 201, 201, 429]
 
 
-def test_chat_waits_for_the_session_to_go_live(as_user, fakes) -> None:
+def test_chat_works_before_a_leader_arrives(as_user, db, fakes) -> None:
+    # No waiting room: members can enter early, while the session is still scheduled.
+    db.tables["sessions"][0]["waiting_room"] = False
+    assert as_user(MEMBER).post(JOIN).json()["status"] == "admitted"
+    response = as_user(MEMBER).post(f"{ROOM}/messages", json={"body": "Early"})
+    assert response.status_code == 201
+
+
+def test_chat_closes_when_the_session_is_over(as_user, db, fakes) -> None:
+    db.tables["sessions"][0]["status"] = "ended"
     response = as_user(PASTOR).post(f"{ROOM}/messages", json={"body": "Hello"})
     assert response.status_code == 409
+    assert "chat is closed" in response.text
 
 
 def test_leaders_can_remove_a_message(as_user, db, fakes) -> None:

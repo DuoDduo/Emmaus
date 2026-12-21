@@ -282,15 +282,20 @@
 }
 
 .emmaus-room .lk-button,
-.emmaus-room .lk-disconnect-button,
-.emmaus-room .lk-chat-toggle {
+.emmaus-room .lk-disconnect-button {
   min-height: 2.75rem;
   font-weight: 600;
 }
 
+/* LiveKit's video and voice layouts bring their own chat, which is not saved and is
+   separate from the room's Chat tab. Hide it, so everyone uses the one saved chat. */
+.emmaus-room .lk-chat-toggle,
+.emmaus-room .lk-chat {
+  display: none !important;
+}
+
 .emmaus-room .lk-button:focus-visible,
-.emmaus-room .lk-disconnect-button:focus-visible,
-.emmaus-room .lk-chat-toggle:focus-visible {
+.emmaus-room .lk-disconnect-button:focus-visible {
   outline: 2px solid var(--em-lime);
   outline-offset: 2px;
 }
