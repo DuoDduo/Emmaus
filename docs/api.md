@@ -243,6 +243,7 @@ itself stops them unmuting.
 | POST | `/sessions/:id/room/mute-all` | Leader | Mutes every guest; `{ muted }` (audited) |
 | PUT | `/sessions/:id/room/mic-policy` | Leader | `{ micPolicy }`; saved, and applied to everyone in the room (audited) |
 | POST | `/sessions/:id/room/participants/:profileId/speak` | Leader | `{ allowed }`; lets one guest use their mic under `hosts_only`, or stops them (audited) |
+| POST | `/sessions/:id/room/participants/:profileId/screen` | Leader | `{ allowed }`; lets one member or guest share their screen in a Bible study, or stops them (audited). Hosts always can; nobody else joins able to |
 
 `room.refresh` also takes `what: "session"`, so other leaders reload the session after a
 change. The column is added by `supabase/migrations/20261221001600_session_mic_policy.sql`.

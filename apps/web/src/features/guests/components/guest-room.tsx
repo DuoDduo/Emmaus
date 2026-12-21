@@ -17,6 +17,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { Badge, Button, Card, CardEyebrow } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
 import { HandsQueue } from "@/features/room/components/hands-queue";
+import { ScreenNotice } from "@/features/room/components/mic-controls";
 import { cn } from "@/lib/cn";
 import {
   useGuestChat,
@@ -270,6 +271,9 @@ export function GuestRoom({ token, preview, pass, join, onLeft }: GuestRoomProps
             <GuestHands token={token} pass={pass} identity={join.identity} />
           </div>
           <aside className="relative z-10 min-h-0 overflow-y-auto border-t border-line bg-bg p-3 lg:border-l lg:border-t-0">
+            <div className="mb-3 empty:hidden">
+              <ScreenNotice kind={session.kind} />
+            </div>
             <GuestChat token={token} pass={pass} identity={join.identity} />
           </aside>
         </div>

@@ -56,14 +56,14 @@ def test_the_setting_is_chosen_when_planning(as_user, db) -> None:
 def test_open_mics_join_with_the_mic_on(as_user, db) -> None:
     joined = join_as(as_user, db, MEMBER)
     assert joined["startMuted"] is False
-    assert claims(joined["token"])["video"].get("canPublishSources") is None
+    assert "microphone" in claims(joined["token"])["video"]["canPublishSources"]
 
 
 def test_muted_on_join_lets_members_unmute(as_user, db) -> None:
     grace(db)["mic_policy"] = "muted_on_join"
     joined = join_as(as_user, db, MEMBER)
     assert joined["startMuted"] is True
-    assert claims(joined["token"])["video"].get("canPublishSources") is None
+    assert "microphone" in claims(joined["token"])["video"]["canPublishSources"]
 
 
 def test_hosts_only_takes_the_microphone_out_of_members_tokens(as_user, db) -> None:
