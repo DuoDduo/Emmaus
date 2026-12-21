@@ -1,0 +1,88 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { PageShell } from "@/components/layout/page-shell";
+
+export const metadata: Metadata = { title: "Questions and help" };
+
+const QUESTIONS: { question: string; answer: string }[] = [
+  {
+    question: "How do I sign in?",
+    answer:
+      "Type your email on the sign-in page and open the link we send you. There is no " +
+      "password to remember. Links work once and expire, so ask for a new one if it is old.",
+  },
+  {
+    question: "The sign-in email has not arrived.",
+    answer:
+      "Look in your spam or promotions folder, and check the address you typed. Wait a " +
+      "minute before asking again: sign-in emails are limited per hour.",
+  },
+  {
+    question: "How do I join my church?",
+    answer:
+      "Open the invitation link your church sent you, or open the church's page and ask to " +
+      "join. An admin approves the request, then the church appears under Your churches.",
+  },
+  {
+    question: "Why am I waiting to be let in to a session?",
+    answer:
+      "Many sessions have a waiting room. A leader sees that you are waiting and lets you " +
+      "in. Keep the page open; it moves you in by itself.",
+  },
+  {
+    question: "Can I listen without video?",
+    answer:
+      "Yes. Voice rooms are audio only, and in any room you can keep your camera off. " +
+      "Recordings uploaded as audio play as audio.",
+  },
+  {
+    question: "Who can see my Bible notes?",
+    answer: "Only you. Your notes and bookmarks are private, even from your pastors and leaders.",
+  },
+  {
+    question: "How do I stop emails?",
+    answer:
+      "Open the church, then Notifications, and turn off the emails you do not want. " +
+      "Reminders are sent only for sessions you asked to be reminded about.",
+  },
+  {
+    question: "How do I register a church?",
+    answer:
+      "Sign in, then choose Register a church. You become its owner, and a checklist walks " +
+      "you through branding, inviting leaders and planning the first session.",
+  },
+  {
+    question: "Can I hand my church to someone else?",
+    answer:
+      "Yes. The owner opens Manage > Settings and chooses Hand the church on. The new " +
+      "owner must already be a member. You stay on as an admin.",
+  },
+  {
+    question: "How do I delete my account?",
+    answer:
+      "Open Account and choose Ask to delete my account. If you own a church, hand it on or " +
+      "close it first. You can take the request back until it has been carried out.",
+  },
+];
+
+export default function Page() {
+  return (
+    <PageShell
+      eyebrow="Help"
+      title="Questions and help"
+      intro="Short answers to what people ask most."
+    >
+      <div className="flex max-w-3xl flex-col gap-3">
+        {QUESTIONS.map(({ question, answer }) => (
+          <details key={question} className="rounded-card border border-line bg-surface p-4">
+            <summary className="cursor-pointer font-semibold">{question}</summary>
+            <p className="mt-2 text-body text-text-2">{answer}</p>
+          </details>
+        ))}
+      </div>
+      <p className="text-body">
+        Still stuck? <Link href="/contact">Write to us</Link>.
+      </p>
+    </PageShell>
+  );
+}

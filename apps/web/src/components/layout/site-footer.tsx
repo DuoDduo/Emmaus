@@ -8,7 +8,8 @@ const COLUMNS = [
   {
     title: "Product",
     links: [
-      { href: "/#features", label: "Features" },
+      { href: "/features", label: "Features" },
+      { href: "/pricing", label: "Pricing" },
       { href: "/#how", label: "How it works" },
       { href: "/register", label: "Register a church" },
     ],
@@ -23,7 +24,10 @@ const COLUMNS = [
   },
   {
     title: "Company",
-    links: [{ href: "/contact", label: "Contact us" }],
+    links: [
+      { href: "/faq", label: "Questions and help" },
+      { href: "/contact", label: "Contact us" },
+    ],
   },
   {
     title: "Legal",
