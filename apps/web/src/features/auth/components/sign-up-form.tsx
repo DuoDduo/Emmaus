@@ -17,12 +17,16 @@ const PATHS: { value: Path; title: string; body: string }[] = [
   {
     value: "person",
     title: "Join as an individual",
-    body: "Attend your church's Bible studies, prayer and services. Your church invites you, or you ask to join.",
+    body:
+      "Attend your church's Bible studies, prayer and services. " +
+      "Your church invites you, or you ask to join.",
   },
   {
     value: "church",
     title: "Register a church",
-    body: "For pastors and church leaders. Next you add your church's details, and Emmaus reviews it.",
+    body:
+      "For pastors and church leaders. " +
+      "Next you add your church's details, and Emmaus reviews it.",
   },
 ];
 

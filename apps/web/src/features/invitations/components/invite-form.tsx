@@ -79,7 +79,8 @@ export function InviteForm() {
         <div className="flex flex-col gap-2 rounded-input border border-line bg-panel p-3">
           <p className="text-small font-semibold">
             {create.data.emailed
-              ? `We emailed the invitation to ${create.data.email}. You can also send them this link.`
+              ? `We emailed the invitation to ${create.data.email}. ` +
+                "You can also send them this link."
               : `Send this link to ${create.data.email}.`}
           </p>
           <p className="text-small text-text-2">
