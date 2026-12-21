@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/dialog-provider";
 import { useState, type FormEvent } from "react";
 import { Button, Card, CardEyebrow, Input } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
@@ -11,6 +12,7 @@ export function CampusManager() {
   const { can } = useChurch();
   const campuses = useCampuses();
   const create = useCreateCampus();
+  const confirm = useConfirm();
   const remove = useDeleteCampus();
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
@@ -48,10 +50,14 @@ export function CampusManager() {
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => {
-                  if (window.confirm(`Remove ${campus.name}? Its groups stay.`)) {
-                    remove.mutate(campus.id);
-                  }
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: `Remove ${campus.name}?`,
+                    body: "Its groups stay.",
+                    confirmLabel: "Remove campus",
+                    danger: true,
+                  });
+                  if (ok) remove.mutate(campus.id);
                 }}
               >
                 Remove

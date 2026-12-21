@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/dialog-provider";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button, Card, CardEyebrow, Textarea } from "@/components/ui";
@@ -22,6 +23,7 @@ export function DeleteAccount() {
     queryKey: KEY,
     queryFn: () => api<DeletionStatus>("/me/deletion-request"),
   });
+  const confirm = useConfirm();
   const change = useMutation({
     mutationFn: (ask: boolean) =>
       ask
@@ -65,8 +67,13 @@ export function DeleteAccount() {
             variant="danger"
             className="self-start"
             disabled={change.isPending}
-            onClick={() => {
-              if (window.confirm("Ask Emmaus to delete your account?")) change.mutate(true);
+            onClick={async () => {
+              const ok = await confirm({
+                title: "Ask Emmaus to delete your account?",
+                confirmLabel: "Ask to delete",
+                danger: true,
+              });
+              if (ok) change.mutate(true);
             }}
           >
             Ask to delete my account

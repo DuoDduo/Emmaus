@@ -1,5 +1,6 @@
 "use client";
 
+import { useAsk, useConfirm } from "@/components/ui/dialog-provider";
 import { Button } from "@/components/ui";
 import { ErrorText, LoadingRows } from "@/components/ui/spinner-text";
 import { usePlatformChurches, useReviewChurch } from "../api";
@@ -7,13 +8,22 @@ import { usePlatformChurches, useReviewChurch } from "../api";
 /** Churches waiting for review: who applied, from where, and why. */
 export function ApplicationsPanel() {
   const churches = usePlatformChurches("");
+  const ask = useAsk();
+  const confirm = useConfirm();
   const review = useReviewChurch();
   const waiting = churches.data?.filter((church) => church.status === "pending") ?? [];
 
-  function decline(id: string, name: string) {
-    const reason = window.prompt(`Why are you declining ${name}? The applicant sees this.`);
-    if (!reason || reason.trim().length < 3) return;
-    review.mutate({ id, approve: false, reason: reason.trim() });
+  async function decline(id: string, name: string) {
+    const reason = await ask({
+      title: `Decline ${name}?`,
+      body: "The applicant sees this reason in their email.",
+      label: "Reason",
+      hint: "At least 3 characters.",
+      confirmLabel: "Decline",
+      danger: true,
+    });
+    if (!reason || reason.length < 3) return;
+    review.mutate({ id, approve: false, reason });
   }
 
   return (
@@ -70,10 +80,13 @@ export function ApplicationsPanel() {
               <Button
                 size="sm"
                 disabled={review.isPending}
-                onClick={() => {
-                  if (window.confirm(`Approve ${church.name}? Its owner is emailed.`)) {
-                    review.mutate({ id: church.id, approve: true });
-                  }
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: `Approve ${church.name}?`,
+                    body: "Its owner is emailed and sees the news in Emmaus.",
+                    confirmLabel: "Approve",
+                  });
+                  if (ok) review.mutate({ id: church.id, approve: true });
                 }}
               >
                 Approve

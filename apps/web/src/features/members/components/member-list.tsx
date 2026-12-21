@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/dialog-provider";
 import { hasRole, ORG_ROLES, type Member, type OrgRole } from "@emmaus/shared";
 import { UserMinus } from "lucide-react";
 import { Button, Card, EmptyState, Select } from "@/components/ui";
@@ -29,6 +30,7 @@ export function MemberList() {
   const { data: me } = useMe();
   const { data: members, isPending, isError, error } = useMembers("active");
   const setRole = useSetRole();
+  const confirm = useConfirm();
   const remove = useRemoveMember();
 
   if (isPending) return <LoadingText>Loading members…</LoadingText>;
@@ -38,8 +40,13 @@ export function MemberList() {
   const options = assignableRoles(myRole);
   const actionError = setRole.error ?? remove.error;
 
-  function confirmRemove(member: Member) {
-    if (window.confirm(`Remove ${member.displayName} from this church?`)) remove.mutate(member.id);
+  async function confirmRemove(member: Member) {
+    const ok = await confirm({
+      title: `Remove ${member.displayName} from this church?`,
+      confirmLabel: "Remove",
+      danger: true,
+    });
+    if (ok) remove.mutate(member.id);
   }
 
   return (

@@ -11,3 +11,4 @@ export { ErrorText, LoadingRows, LoadingText } from "./spinner-text";
 export { ConfirmButton } from "./confirm-button";
 export { Notice } from "./notice";
 export { Table, Td, Th } from "./table";
+export { DialogProvider, useAsk, useConfirm } from "./dialog-provider";

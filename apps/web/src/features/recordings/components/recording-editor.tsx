@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/dialog-provider";
 import type { Chapter, Recording } from "@emmaus/shared";
 import { useState, type FormEvent } from "react";
 import { Button, Checkbox, ConfirmButton, Input, Select, Textarea } from "@/components/ui";
@@ -36,6 +37,7 @@ export function RecordingEditor({
 }) {
   const series = useSeries();
   const update = useUpdateRecording(recording.id);
+  const confirm = useConfirm();
   const remove = useDeleteRecording();
   const addChapter = useAddChapter(recording.id);
   const deleteChapter = useDeleteChapter(recording.id);
@@ -127,10 +129,14 @@ export function RecordingEditor({
             size="sm"
             variant="ghost"
             disabled={remove.isPending}
-            onClick={() => {
-              if (window.confirm(`Delete "${recording.title}"? The file is removed for good.`)) {
-                remove.mutate(recording.id);
-              }
+            onClick={async () => {
+              const ok = await confirm({
+                title: `Delete “${recording.title}”?`,
+                body: "The file is removed for good. This cannot be undone.",
+                confirmLabel: "Delete recording",
+                danger: true,
+              });
+              if (ok) remove.mutate(recording.id);
             }}
           >
             Delete

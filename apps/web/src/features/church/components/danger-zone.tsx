@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/dialog-provider";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -25,6 +26,7 @@ export function DangerZone() {
       post<void>(path("/transfer-ownership"), { profileId: newOwner, confirmName: transferName }),
     onSuccess: () => window.location.reload(),
   });
+  const confirm = useConfirm();
   const close = useMutation({
     mutationFn: () =>
       post<void>(path("/close"), { confirmName: closeName, reason: reason.trim() || undefined }),
@@ -34,19 +36,27 @@ export function DangerZone() {
   if (!isOwner) return null;
   const candidates = members.data?.filter((member) => member.role !== "owner") ?? [];
 
-  function handleTransfer(event: FormEvent) {
+  async function handleTransfer(event: FormEvent) {
     event.preventDefault();
     const person = candidates.find((member) => member.id === newOwner);
-    if (person && window.confirm(`Make ${person.displayName} the owner of ${church.name}?`)) {
-      transfer.mutate();
-    }
+    if (!person) return;
+    const ok = await confirm({
+      title: `Make ${person.displayName} the owner of ${church.name}?`,
+      confirmLabel: "Make owner",
+      danger: true,
+    });
+    if (ok) transfer.mutate();
   }
 
-  function handleClose(event: FormEvent) {
+  async function handleClose(event: FormEvent) {
     event.preventDefault();
-    if (window.confirm(`Close ${church.name}? Members lose access straight away.`)) {
-      close.mutate();
-    }
+    const ok = await confirm({
+      title: `Close ${church.name}?`,
+      body: "Members lose access straight away.",
+      confirmLabel: "Close the church",
+      danger: true,
+    });
+    if (ok) close.mutate();
   }
 
   return (

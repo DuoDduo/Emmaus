@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/dialog-provider";
 import { useLocalParticipant, useParticipants } from "@livekit/components-react";
 import { Button, Card, CardEyebrow } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
@@ -28,6 +29,7 @@ export function PeoplePanel({ sessionId }: { sessionId: string }) {
   const hands = useHands(sessionId);
   const setHand = useSetHand(sessionId);
   const lowerHand = useLowerHand(sessionId);
+  const confirm = useConfirm();
   const act = useParticipantAction(sessionId);
 
   const myHandUp = hands.data?.some((hand) => hand.profileId === localParticipant.identity);
@@ -45,9 +47,14 @@ export function PeoplePanel({ sessionId }: { sessionId: string }) {
     });
   }
 
-  function remove(profileId: string, name: string) {
-    if (!window.confirm(`Remove ${name} from this session? They cannot rejoin it.`)) return;
-    act.mutate({ profileId, action: "remove" });
+  async function remove(profileId: string, name: string) {
+    const ok = await confirm({
+      title: `Remove ${name} from this session?`,
+      body: "They cannot rejoin it.",
+      confirmLabel: "Remove",
+      danger: true,
+    });
+    if (ok) act.mutate({ profileId, action: "remove" });
   }
 
   return (

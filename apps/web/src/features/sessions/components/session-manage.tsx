@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/dialog-provider";
 import type { SessionStatus } from "@emmaus/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -28,6 +29,7 @@ export function SessionManage({ sessionId }: { sessionId: string }) {
   const { href } = useChurch();
   const { data: session, isPending, isError, error } = useSession(sessionId);
   const cancel = useCancelSession(sessionId);
+  const confirm = useConfirm();
   const end = useEndSession(sessionId);
 
   if (isPending) return <LoadingText />;
@@ -36,19 +38,38 @@ export function SessionManage({ sessionId }: { sessionId: string }) {
   const badge = STATUS_BADGES[session.status];
   const actionError = cancel.error ?? end.error;
 
-  function handleCancel() {
-    if (!window.confirm("Cancel this session? Members will no longer see it.")) return;
+  async function handleCancel() {
+    const ok = await confirm({
+      title: "Cancel this session?",
+      body: "Members will no longer see it. People with a reminder are told.",
+      confirmLabel: "Cancel session",
+      cancelLabel: "Keep it",
+      danger: true,
+    });
+    if (!ok) return;
     cancel.mutate(false, { onSuccess: () => router.push(href("admin/sessions")) });
   }
 
-  function handleCancelSeries() {
-    const question = "Cancel this session and every later one in the series?";
-    if (!window.confirm(question)) return;
+  async function handleCancelSeries() {
+    const ok = await confirm({
+      title: "Cancel this and every later session in the series?",
+      body: "Members will no longer see them.",
+      confirmLabel: "Cancel the series",
+      cancelLabel: "Keep them",
+      danger: true,
+    });
+    if (!ok) return;
     cancel.mutate(true, { onSuccess: () => router.push(href("admin/sessions")) });
   }
 
-  function handleEnd() {
-    if (!window.confirm("End this session for everyone?")) return;
+  async function handleEnd() {
+    const ok = await confirm({
+      title: "End this session for everyone?",
+      body: "Everyone leaves the room.",
+      confirmLabel: "End session",
+      danger: true,
+    });
+    if (!ok) return;
     end.mutate();
   }
 

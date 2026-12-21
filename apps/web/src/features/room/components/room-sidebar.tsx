@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/dialog-provider";
 import type { Session } from "@emmaus/shared";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -41,6 +42,7 @@ export function RoomSidebar({ session }: { session: Session }) {
   const router = useRouter();
   const { href } = useChurch();
   const refresh = useRefreshRoom(session.id);
+  const confirm = useConfirm();
   const end = useEndRoom(session.id);
   const waiting = useWaiting(session.id, isLeader);
   const hands = useHands(session.id);
@@ -93,8 +95,14 @@ export function RoomSidebar({ session }: { session: Session }) {
     tabRefs.current[next]?.focus();
   }
 
-  function endForEveryone() {
-    if (!window.confirm("End this session for everyone?")) return;
+  async function endForEveryone() {
+    const ok = await confirm({
+      title: "End this session for everyone?",
+      body: "Everyone leaves the room.",
+      confirmLabel: "End session",
+      danger: true,
+    });
+    if (!ok) return;
     end.mutate(undefined, { onSuccess: () => router.push(href(`admin/sessions/${session.id}`)) });
   }
 

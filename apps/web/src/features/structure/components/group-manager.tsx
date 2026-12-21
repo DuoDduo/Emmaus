@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/dialog-provider";
 import type { Group, GroupKind } from "@emmaus/shared";
 import { useState, type FormEvent } from "react";
 import { Button, Card, CardEyebrow, Input, Select } from "@/components/ui";
@@ -120,6 +121,7 @@ function GroupPeople({ group, canEdit }: { group: Group; canEdit: boolean }) {
   const people = useGroupMembers(group.id);
   const directory = useMembers("active", canEdit);
   const membership = useGroupMembership(group.id);
+  const confirm = useConfirm();
   const remove = useDeleteGroup();
   const [choice, setChoice] = useState("");
   const inGroup = new Set(people.data?.map((person) => person.profileId));
@@ -172,8 +174,13 @@ function GroupPeople({ group, canEdit }: { group: Group; canEdit: boolean }) {
           <Button
             size="sm"
             variant="danger"
-            onClick={() => {
-              if (window.confirm(`Delete the group ${group.name}?`)) remove.mutate(group.id);
+            onClick={async () => {
+              const ok = await confirm({
+                title: `Delete the group ${group.name}?`,
+                confirmLabel: "Delete group",
+                danger: true,
+              });
+              if (ok) remove.mutate(group.id);
             }}
           >
             Delete group

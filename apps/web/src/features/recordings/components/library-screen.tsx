@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/ui/dialog-provider";
 import { MAX_UPLOAD_BYTES, UPLOAD_TYPES } from "@emmaus/shared";
 import { useState, type FormEvent } from "react";
 import { Button, Card, CardEyebrow, EmptyState, Input, Select } from "@/components/ui";
@@ -126,6 +127,7 @@ function UploadCard() {
 function SeriesCard() {
   const series = useSeries();
   const create = useCreateSeries();
+  const confirm = useConfirm();
   const remove = useDeleteSeries();
   const [title, setTitle] = useState("");
 
@@ -148,10 +150,14 @@ function SeriesCard() {
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => {
-                if (window.confirm(`Remove the series "${item.title}"? Its items stay.`)) {
-                  remove.mutate(item.id);
-                }
+              onClick={async () => {
+                const ok = await confirm({
+                  title: `Remove the series “${item.title}”?`,
+                  body: "Its items stay in your library.",
+                  confirmLabel: "Remove series",
+                  danger: true,
+                });
+                if (ok) remove.mutate(item.id);
               }}
             >
               Remove

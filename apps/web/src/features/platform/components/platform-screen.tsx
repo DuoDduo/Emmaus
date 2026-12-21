@@ -1,5 +1,6 @@
 "use client";
 
+import { useAsk, useConfirm } from "@/components/ui/dialog-provider";
 import type { ChurchStatus } from "@emmaus/shared";
 import { useState, type ReactNode } from "react";
 import { Badge, Button, Input, LoadingRows, Table, Td, Th } from "@/components/ui";
@@ -193,12 +194,20 @@ function ProvidersPanel() {
 function ChurchesPanel() {
   const [search, setSearch] = useState("");
   const churches = usePlatformChurches(search);
+  const ask = useAsk();
   const setStatus = useSetChurchStatus();
 
-  function change(id: string, name: string, status: ChurchStatus) {
-    const reason = window.prompt(`Reason for marking ${name} ${status}:`);
-    if (!reason || reason.trim().length < 3) return;
-    setStatus.mutate({ id, status, reason: reason.trim() });
+  async function change(id: string, name: string, status: ChurchStatus) {
+    const reason = await ask({
+      title: `Mark ${name} ${status}?`,
+      body: "The reason is kept in the audit log.",
+      label: "Reason",
+      hint: "At least 3 characters.",
+      confirmLabel: "Save",
+      danger: status === "suspended",
+    });
+    if (!reason || reason.length < 3) return;
+    setStatus.mutate({ id, status, reason });
   }
 
   return (
@@ -290,16 +299,25 @@ function UsersPanel() {
   const [search, setSearch] = useState("");
   const users = usePlatformUsers(search);
   const suspend = useSetUserSuspended();
+  const ask = useAsk();
+  const confirm = useConfirm();
   const remove = useDeleteUser();
 
-  function toggle(id: string, name: string, suspended: boolean) {
+  async function toggle(id: string, name: string, suspended: boolean) {
     if (!suspended) {
       suspend.mutate({ id, suspended: false });
       return;
     }
-    const reason = window.prompt(`Reason for suspending ${name}:`);
-    if (!reason || reason.trim().length < 3) return;
-    suspend.mutate({ id, suspended: true, reason: reason.trim() });
+    const reason = await ask({
+      title: `Suspend ${name}?`,
+      body: "The reason is kept in the audit log.",
+      label: "Reason",
+      hint: "At least 3 characters.",
+      confirmLabel: "Suspend",
+      danger: true,
+    });
+    if (!reason || reason.length < 3) return;
+    suspend.mutate({ id, suspended: true, reason });
   }
 
   return (
@@ -362,9 +380,14 @@ function UsersPanel() {
                           size="sm"
                           variant="danger"
                           disabled={remove.isPending}
-                          onClick={() => {
-                            const question = `Delete ${user.displayName}'s account for good?`;
-                            if (window.confirm(question)) remove.mutate(user.id);
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: `Delete ${user.displayName}'s account for good?`,
+                              body: "This cannot be undone.",
+                              confirmLabel: "Delete account",
+                              danger: true,
+                            });
+                            if (ok) remove.mutate(user.id);
                           }}
                         >
                           Delete account
