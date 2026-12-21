@@ -13,10 +13,7 @@ export function RegisterCta() {
   const memberOnly = churches.length > 0 && !churches.some((church) => church.role === "owner");
   if (memberOnly) return null;
   return (
-    <Link
-      href="/register"
-      className={cn(buttonStyles("primary", "sm"), "shrink-0 max-md:hidden")}
-    >
+    <Link href="/register" className={cn(buttonStyles("primary", "sm"), "shrink-0 max-md:hidden")}>
       Bring your church
     </Link>
   );

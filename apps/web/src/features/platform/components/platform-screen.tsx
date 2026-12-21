@@ -87,11 +87,7 @@ function Panel({
   children: ReactNode;
 }) {
   return (
-    <section
-      id={id}
-      aria-labelledby={`${id}-title`}
-      className="flex scroll-mt-24 flex-col gap-4"
-    >
+    <section id={id} aria-labelledby={`${id}-title`} className="flex scroll-mt-24 flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
         <h2 id={`${id}-title`} className="text-title">
           {title}
@@ -157,9 +153,7 @@ function HealthPanel() {
                   {job.ok === false ? (
                     <Badge tone="error">Failed</Badge>
                   ) : (
-                    <span className="text-small text-text-2">
-                      last run {when(job.lastRunAt)}
-                    </span>
+                    <span className="text-small text-text-2">last run {when(job.lastRunAt)}</span>
                   )}
                 </span>
                 {job.ok === false && <span className="text-small text-error">{job.error}</span>}

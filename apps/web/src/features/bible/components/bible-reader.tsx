@@ -187,10 +187,7 @@ export function BibleReader() {
             }}
           />
           <div className="flex flex-wrap items-center gap-3">
-            <Button
-              onClick={() => save(noteText)}
-              disabled={!noteText.trim() || create.isPending}
-            >
+            <Button onClick={() => save(noteText)} disabled={!noteText.trim() || create.isPending}>
               Save note
             </Button>
             <Button variant="secondary" onClick={() => save()} disabled={create.isPending}>
@@ -207,7 +204,10 @@ export function BibleReader() {
       </div>
 
       <aside aria-labelledby="notes-heading" className={NOTES_COLUMN}>
-        <h2 id="notes-heading" className="font-sans text-label font-semibold uppercase text-text-2">
+        <h2
+          id="notes-heading"
+          className="font-sans text-label font-semibold uppercase text-text-2"
+        >
           My notes and bookmarks
         </h2>
         {notes.isPending && <LoadingText />}
