@@ -7,10 +7,11 @@
 --                          shown the link (GET /orgs/{slug}/sessions/{id}/share-link).
 --
 -- Existing sessions each get their own token: a volatile default is worked out
--- row by row when the column is added.
+-- row by row when the column is added. Safe to run twice (it may be run by hand in
+-- the SQL editor before `supabase db push`).
 
 alter table sessions
-  add column share_token text not null
+  add column if not exists share_token text not null
     default replace(gen_random_uuid()::text, '-', '');
 
-create unique index sessions_share_token_idx on sessions (share_token);
+create unique index if not exists sessions_share_token_idx on sessions (share_token);
