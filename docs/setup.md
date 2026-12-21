@@ -20,6 +20,10 @@ flowchart LR
 | Supabase | Member accounts, sign-in emails, the database | <https://supabase.com/dashboard/sign-up> | Yes |
 | LiveKit Cloud | Video calls, voice rooms, livestreams, recording | <https://cloud.livekit.io> | Yes |
 | Cloudflare | R2 storage for recordings | <https://dash.cloudflare.com/sign-up> | Only for recording |
+| Vercel | Hosting the website and API together | <https://vercel.com/signup> | To go online |
+| Brevo | Reminder and announcement emails | <https://www.brevo.com> | Optional |
+| API.Bible | Scripture text in the Bible panel | <https://scripture.api.bible> | Optional |
+| Paystack, Stripe | Paid plans | <https://paystack.com>, <https://stripe.com> | Optional |
 
 ## 1. Supabase (accounts and database)
 
@@ -141,21 +145,116 @@ select id from auth.users where email = 'you@example.com';
 
 ## Letting the church in from their phones
 
-`localhost` only works on your own computer. To share Emmaus, put it online:
+`localhost` only works on your own computer. To share Emmaus, put it online as
+**one Vercel project at the repository root** (`vercel.json` runs the website at
+`/` and the API at `/api`):
 
-1. **Web app** on Vercel (<https://vercel.com>): import the project and set the
-   root folder to `apps/web`. Add the three `NEXT_PUBLIC_` settings, with
-   `NEXT_PUBLIC_API_URL` set to the API's address from step 2.
-2. **API** on Render (<https://render.com>) as a Web Service, root folder `apps/api`:
-   - Build command: `pip install uv && uv sync --no-dev`
-   - Start command: `uv run uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-   - Add every setting from `apps/api/.env`, and set `WEB_ORIGIN` to the Vercel address.
+1. In Vercel, **Add New > Project**, import the repository and keep the **root
+   directory as the repository root** (not `apps/web` or `apps/api`).
+2. Add the settings (Project **Settings > Environment Variables**):
+   - Every setting from `apps/api/.env`, with `API_PREFIX=/api` and `WEB_ORIGIN`
+     set to your Vercel address (for example `https://emmaus.vercel.app`).
+   - The `NEXT_PUBLIC_` settings from `apps/web/.env.local`, with
+     `NEXT_PUBLIC_API_URL` set to your Vercel address followed by `/api`.
+   - `CRON_SECRET`: a long random string (see "Background jobs" below).
 3. In Supabase **URL Configuration**, change the Site URL to the Vercel address
    and add it to the Redirect URLs.
-4. In LiveKit **Settings > Webhooks**, add `https://<your API address>/webhooks/livekit`.
-   This marks sessions as ended and recordings as ready.
+4. In LiveKit **Settings > Webhooks**, add `https://<your address>/api/webhooks/livekit`.
+   This marks sessions live and ended, records attendance, and marks recordings ready.
 
-Then share `https://<your Vercel address>/sign-up` with the church.
+Then share `https://<your address>/sign-up` with the church.
+
+## Background jobs (reminders and emails)
+
+There are no always-on workers. The database is the queue, and a scheduler calls
+`/api/jobs/tick`, which sends due reminders and then queued emails (with retries).
+
+- **Vercel Cron** (in `vercel.json`) calls it once a day; Vercel's Hobby plan allows
+  no more. Vercel sends the `CRON_SECRET` setting automatically.
+- **GitHub Actions** (`.github/workflows/jobs.yml`) calls it every 10 minutes. In the
+  repository's **Settings > Secrets and variables > Actions**, add two secrets:
+  `APP_URL` (your address, no trailing slash) and `CRON_SECRET` (the same value as
+  in Vercel). Without them the workflow does nothing.
+
+To check by hand:
+
+```powershell
+curl.exe -X POST -H "Authorization: Bearer <CRON_SECRET>" https://<your address>/api/jobs/tick
+```
+
+The platform admin page (below) shows when each job last ran and whether it failed.
+
+## Email (Brevo, optional)
+
+Without a key, emails are written to the API log instead of sent.
+
+1. Sign up at <https://www.brevo.com>, then **Senders, domains & dedicated IPs** and
+   verify the address (or domain) you will send from.
+2. **SMTP & API > API keys > Generate a new API key**.
+3. Set `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS` (the verified address) and
+   `EMAIL_FROM_NAME`.
+
+## Scripture text (API.Bible, optional)
+
+Without a key, the Bible panel shows the reference but not the verses.
+
+1. Sign up at <https://scripture.api.bible> and create an app to get a key.
+2. Choose a translation your licence allows. List them with:
+
+   ```powershell
+   curl.exe -H "api-key: <your key>" https://rest.api.bible/v1/bibles
+   ```
+
+3. Set `API_BIBLE_KEY` and `API_BIBLE_BIBLE_ID` (the `id` of your translation).
+   The default id in `.env.example` has not been checked against your licence.
+
+Passages are cached for 24 hours in the `bible_passages` table. Read API.Bible's
+terms for your plan (copyright notices, caching and usage reporting) before launch:
+Emmaus shows the copyright line it receives but does not send usage reports yet.
+
+## Taking payments (Paystack and Stripe, optional)
+
+Each provider is switched on by its secret key. Nothing is charged until you set
+prices, and a plan changes only after the API has checked the payment with the
+provider itself.
+
+1. **Prices.** In the Supabase SQL editor, set the monthly price per currency in
+   minor units (kobo, cents). For example ₦15,000 and $20 a month for Growth:
+
+   ```sql
+   update plans set prices = '{"NGN": {"monthly": 1500000}, "USD": {"monthly": 2000}}'
+   where id = 'growth';
+   ```
+
+2. **Paystack** (<https://dashboard.paystack.com>): **Settings > API Keys & Webhooks**.
+   Set `PAYSTACK_SECRET_KEY`, and set the webhook URL to
+   `https://<your address>/api/webhooks/paystack`.
+3. **Stripe** (<https://dashboard.stripe.com>):
+   - Create one recurring monthly **Price** per plan, at the same amount as in the
+     `plans` table, and set `STRIPE_PRICES`, for example
+     `{"growth":"price_123","church":"price_456"}`.
+   - Set `STRIPE_SECRET_KEY`.
+   - **Developers > Webhooks > Add endpoint**:
+     `https://<your address>/api/webhooks/stripe`, with the events
+     `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed` and
+     `customer.subscription.deleted`. Set `STRIPE_WEBHOOK_SECRET` to its signing secret.
+4. Use test keys first and pay with the providers' test cards, then switch to live keys.
+
+A church owner pays from **Manage > Billing**. If a paid plan lapses (cancelled,
+payment failed, or more than 3 days past its paid-until date), the free plan's limits
+apply until it is renewed. Paystack payments here are one month at a time; there is
+no automatic Paystack renewal yet.
+
+## Platform admin (Emmaus staff)
+
+Staff see every church and account at `/platform`: suspend or reactivate them (a
+reason is required and audited), read the whole audit log, check job health and see
+which services are set up (never their keys). Staff are added only with SQL:
+
+```sql
+insert into platform_admins (profile_id, note)
+select id, 'Founder' from profiles where email = 'you@example.com';
+```
 
 ## If something goes wrong
 
@@ -168,3 +267,7 @@ Then share `https://<your Vercel address>/sign-up` with the church.
 | A white page with error 500 after building | Stop `pnpm dev`, delete `apps/web/.next`, start it again |
 | `EACCES` when starting on a port | Windows reserves some ports; check with `netsh interface ipv4 show excludedportrange protocol=tcp` |
 | Record says "not set up yet" | Add the R2 settings (step 3) and restart the API |
+| Reminder emails never arrive | Check job runs at `/platform`; set `CRON_SECRET` and the GitHub secrets |
+| The Bible panel says Scripture is not set up | Add `API_BIBLE_KEY` and restart the API |
+| "Payments are not set up on this server" | Add that provider's secret key |
+| "No NGN price is set for the Growth plan yet" | Set `plans.prices` (see "Taking payments") |

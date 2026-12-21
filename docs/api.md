@@ -7,7 +7,7 @@ The API is built with FastAPI, so interactive docs are always up to date at
 
 ## Authentication
 
-Every endpoint except `/health` and `/webhooks/*` needs the member's Supabase
+Every endpoint except `/health`, `/plans`, `/jobs/*` (cron secret) and `/webhooks/*` needs the member's Supabase
 access token:
 
 ```http
@@ -98,6 +98,59 @@ schemas in [`packages/shared/src/schemas`](../packages/shared/src/schemas).
 | --- | --- | --- | --- |
 | POST | `/webhooks/livekit` | LiveKit only | Checked with LiveKit's signature. Handles `room_started`, `room_finished`, `egress_ended` |
 
+### Church endpoints added for the enterprise platform
+
+These sit under `/orgs/:slug` (the church in the URL); "Leader" means leader or above
+in that church. Ids from another church answer 404.
+
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| GET | `/notifications?unread=` | Member | Their own notifications |
+| GET | `/notifications/unread-count` | Member | `{ count }` |
+| POST | `/notifications/:id/read`, `/notifications/read-all` | Member | 204 |
+| GET, PATCH | `/notification-preferences` | Member | Email reminders, announcements |
+| POST | `/announcements` | Pastor | In-app to every member, email unless opted out |
+| PATCH | `/sessions/:id` | Leader | Moving the start moves its reminders |
+| POST | `/sessions/:id/join` | Member | `{ status: "admitted", token, url }` or `{ status: "waiting" }` |
+| GET | `/bible/passage?ref=` | Member | Text and copyright from API.Bible (503 if not set up) |
+| GET | `/sessions/:id/room/waiting` | Leader | People waiting to be let in |
+| POST | `/sessions/:id/room/waiting/:profileId/admit` or `/deny` | Leader | Audited |
+| POST | `/sessions/:id/room/waiting/admit-all` | Leader | `{ admitted }` |
+| GET, POST | `/sessions/:id/room/messages` | Admitted member | Chat; 5 messages per 10 s, then 429 |
+| DELETE | `/sessions/:id/room/messages/:messageId` | Leader | Removes a message |
+| GET | `/sessions/:id/room/hands` | Admitted member | Raised hands, oldest first |
+| PUT | `/sessions/:id/room/hand` | Admitted member | `{ raised }` |
+| POST | `/sessions/:id/room/hands/:profileId/lower` | Leader | |
+| POST | `/sessions/:id/room/participants/:profileId/mute` | Leader | Mutes their microphone in LiveKit |
+| POST | `/sessions/:id/room/participants/:profileId/remove` | Leader | Disconnects and keeps them out |
+| POST | `/sessions/:id/room/end` | Leader | Closes the LiveKit room, ends the session |
+| GET | `/campuses` | Member | |
+| POST, PATCH, DELETE | `/campuses[/:id]` | Admin | Limited by the plan's `campuses` |
+| GET | `/groups`, `/groups/:id/members` | Member | |
+| POST, PATCH, DELETE | `/groups[/:id]`, `/groups/:id/members[/:profileId]` | Pastor | Audited |
+| GET, POST | `/sessions/:id/attendance` | Leader | List; mark present by hand (audited) |
+| DELETE | `/sessions/:id/attendance/:profileId` | Leader | Audited |
+| GET | `/reports/attendance?since&until` | Pastor | Counts from attendance rows (default 30 days) |
+| GET | `/billing` | Admin | Plan, status, limits in force, usage, providers |
+| POST | `/billing/checkout` | Owner | `{ planId, provider, currency }` gives `{ reference, url }` |
+| POST | `/billing/checkout/:reference/confirm` | Admin | Asks the provider; only then changes the plan |
+
+### Other endpoints added
+
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| GET | `/plans` | Anyone | Public plans with limits and prices |
+| GET, POST | `/jobs/tick`, `/jobs/reminders`, `/jobs/emails` | Scheduler | `Authorization: Bearer <CRON_SECRET>` |
+| POST | `/webhooks/paystack` | Paystack | `x-paystack-signature` checked; stored once |
+| POST | `/webhooks/stripe` | Stripe | `Stripe-Signature` checked; stored once |
+| GET | `/platform/churches?q=`, `/platform/users?q=` | Staff | Every church or account |
+| PATCH | `/platform/churches/:id` | Staff | `{ status, reason }`, audited |
+| PATCH | `/platform/users/:id` | Staff | `{ suspended, reason }`, audited |
+| GET | `/platform/audit`, `/platform/health`, `/platform/providers` | Staff | Providers show booleans only |
+
+The LiveKit webhook also handles `participant_joined` and `participant_left`, which
+record attendance. A suspended account gets 403 from every endpoint.
+
 ## Room messages
 
 Sent between browsers over LiveKit's data channel, defined in
@@ -113,3 +166,4 @@ Each is checked with Zod when it arrives; anything invalid is ignored.
 | `quiz.question` | Leader | `questionId`, `prompt`, `options`, `timeLimitSeconds` | Opens a question for everyone (never includes the answer) |
 | `quiz.results` | Leader | `quizId` | Shows the results board |
 | `recording.state` | Leader | `recording` | Shows or hides the recording indicator |
+| `room.refresh` | Anyone | `what`: `chat`, `hands` or `waiting` | Others reload that part from the API |

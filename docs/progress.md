@@ -1,15 +1,27 @@
 # Engineering progress
 
 The living record of the platform transformation. A new session should read this
-first, then [roadmap.md](roadmap.md). Last updated: 18 December 2026.
+first, then [roadmap.md](roadmap.md). Last updated: 21 December 2026.
 
 ## Current phase
 
-**Phase 3 (foundation) complete.** Next: phase 4 onwards (see "Next exact tasks").
+**Enterprise mandate (21 December 2026): all seven phases built and committed.**
+Nothing has been pushed. No migration has been run on a real database yet.
 
-- Baseline commit: `845de81`. Work since then is **not yet committed**.
-- Checks at the end of phase 3: API lint clean, **71 API tests pass**, TypeScript clean,
-  web production build passes (22 routes), no source line over 100 characters.
+| Phase | Commit | What is in it |
+| --- | --- | --- |
+| 1 Notifications | `3a8b099` | Notification centre, preferences, announcements, email outbox, Brevo, cron |
+| 2 Reminders | `2a32312` | Sent by the job; move with the session, cancel with it; church time zone |
+| 3 Scripture | `3afd634` | API.Bible passages behind `BibleProvider`, 24-hour cache, in the room |
+| 4 Live room | `318c930` | Waiting room enforced at join, saved chat, hand queue, mute/remove/end |
+| 5 Structure | `606afd1` | Campuses, groups, attendance (LiveKit webhooks and manual), reports |
+| 6 Platform admin | `1f115f4` | `/platform`: churches, accounts, suspension, audit, health, providers |
+| 7 Billing | `c86e2b5` | Paystack and Stripe checkout, server-side verification, webhooks, limits |
+| Formatting | `ae536c3` | Ruff and Prettier at 99 columns so code lines stay under 100 |
+
+Checks at the end: **169 API tests pass** (up from 71; fakes for email, Bible,
+LiveKit and payments; cross-church tests in every new file), ruff clean, TypeScript
+clean. `next build` was **not** run (the owner's `pnpm dev` may be running).
 
 ## Decisions (made with the owner)
 
@@ -65,36 +77,54 @@ first, then [roadmap.md](roadmap.md). Last updated: 18 December 2026.
 
 ## Next exact tasks
 
-1. Run the new migration on a real Supabase project and click through: register,
-   invite, accept, plan a session, join the room. Fix what that finds.
-2. Docs: README structure and diagrams, architecture (tenancy), database (new tables,
-   RLS), api (new endpoints). setup.md already covers running the migration.
-3. Self-host the two fonts (builds fail when Google Fonts times out on this network).
-4. Phase 6 live: waiting room, chat, hand raise, participant controls.
-5. Phase 7: Bible text provider, notes; phase 8 media; phase 9 church admin extras
-   (groups, campuses, reports); phase 10 platform admin; phase 11 billing (Paystack, Stripe).
-6. Email provider for invitations and reminders; rate limiting.
+1. Run all migrations on a fresh Supabase project (or a backed-up copy), in order,
+   up to `20261221000600_billing.sql`. Then click through: register, invite, plan a
+   session, wait in the waiting room, admit, chat, raise a hand, mute, end.
+2. Run `pnpm --filter @emmaus/web build` once, with `pnpm dev` stopped.
+3. Set `CRON_SECRET` in Vercel and the GitHub secrets `APP_URL` and `CRON_SECRET`.
+4. With test keys: a Paystack payment and a Stripe payment end to end, including the
+   webhooks (see setup.md, "Taking payments").
+5. Self-host the two fonts (builds fail when Google Fonts times out on this network).
 
 ## Known limitations and risks
 
-- The migration has only been syntax-checked. Run it on a copy or a fresh Supabase
-  project first; it drops `profiles.role`.
-- No email sending yet: invitations are links the admin shares; reminders are saved
-  but not sent.
-- No rate limiting yet on sign-up, join requests and quiz answers.
+- **Unverified against live providers.** The Paystack client was written without
+  access to Paystack's docs (they refused automated reading): endpoints
+  `/transaction/initialize`, `/transaction/verify/:reference` and the
+  `x-paystack-signature` HMAC-SHA512 check need a test-mode run. Stripe event names
+  (`checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`,
+  `customer.subscription.deleted`) and the default API.Bible Bible id are unverified.
+- **Paystack renews by hand.** A Paystack payment buys 31 days; there is no Paystack
+  subscription or automatic renewal yet. Stripe renews through `invoice.paid`.
+- **Stripe price must match.** The amount in `plans.prices` must equal the Stripe
+  Price, or the payment is refused as a mismatch (and audited).
+- **API.Bible terms.** Usage (FUMS) reporting is not sent, and the 24-hour cache
+  must be checked against the licence before launch.
+- **Brevo** has no idempotency key; a crash between sending and saving could send
+  one email twice. The outbox makes this rare, not impossible.
+- **Jobs run every 10 minutes** at best (GitHub Actions); reminders can be up to
+  about 10 minutes late. Vercel Hobby alone runs them once a day.
+- **Attendance duration** is first join to last leave; time away is not subtracted.
+- **Room chat and hands** reload by `room.refresh` messages and a 10-second poll;
+  they are not a realtime database subscription.
+- **Suspension** blocks the API; a suspended person's Supabase sign-in still works
+  until their token expires, but every API call answers 403.
 - Livestreams use LiveKit rooms: suitable for about 100 viewers, not thousands.
-- The development machine ran out of memory (about 0.3 GB free of 16 GB) during this
-  phase; close unused apps before builds.
+- A few older files (marketing components, README tables) still have lines over 99
+  characters inside long strings and Markdown tables.
 
 ## External dependencies still needed from the owner
 
-- Run the new migration in Supabase (SQL Editor), after a backup.
-- Paystack and Stripe accounts and keys (billing phase).
-- An email provider (for invitations and reminders): e.g. Resend or Brevo SMTP.
-- API.Bible key for Scripture text.
+- Run the migrations in Supabase (SQL Editor or `supabase db push`), after a backup.
+- Brevo account, verified sender and API key.
+- API.Bible key and the id of a translation the licence allows.
+- Paystack and Stripe accounts, keys, webhook endpoints, Stripe Price ids, and the
+  plan prices in `plans.prices`.
+- `CRON_SECRET` (Vercel) and the GitHub Actions secrets `APP_URL`, `CRON_SECRET`.
+- The first platform admin row (SQL in setup.md).
 - Legal text for terms and privacy pages.
 
-## Next mandate (received 21 December 2026): complete the enterprise platform
+## Enterprise mandate (received 21 December 2026, built: see "Current phase")
 
 The owner's full brief covers: Brevo notifications and real reminder delivery,
 API.Bible passage text, live room (waiting room, chat, hand raise, leader

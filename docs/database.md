@@ -140,6 +140,29 @@ erDiagram
 | `quiz_answers` | Members' answers, scored by the API | One answer per member per question |
 | `reminders` | "Remind me" requests | One per member, session and channel |
 
+### Added for the enterprise platform (migrations `20261221000000` to `20261221000600`)
+
+Every church table carries `org_id`; the API filters on it in every query.
+
+| Table or change | Purpose | Notable rules |
+| --- | --- | --- |
+| `notifications` | In-app notices per person per church | Members read their own (RLS) |
+| `notification_preferences` | Email reminders and announcements on or off | One row per person per church |
+| `email_outbox` | Emails waiting to send; the queue for the email job | Unique `idempotency_key`; retries with backoff, 5 attempts |
+| `reminders.minutes_before`, `cancelled_at` | Reminders move and cancel with their session | Due index skips sent and cancelled ones |
+| `bible_passages` | Cached API.Bible passages (24 hours) | API only |
+| `room_admissions` | Waiting room: waiting, admitted, denied, removed | One row per person per session |
+| `room_messages` | Saved room chat | 1 to 500 characters; leaders can remove |
+| `hand_raises` | The raised-hand queue | One row per person per session |
+| `attendance.source`, `duration_seconds`, `marked_by`, `note` | Online (LiveKit) or marked by a leader | Manual marks are audited |
+| `group_members.role` | Member or leader of a group | |
+| `profiles.suspended_at`, `suspended_reason` | Platform staff suspend an account | The API refuses suspended accounts |
+| `job_runs` | Each background job run and its result | For the platform health page |
+| `payment_checkouts` | One row per payment attempt | Unique `reference`; `paid` only after the provider confirms |
+
+`billing_events` (from the multi-church migration) stores each payment webhook once:
+`unique (provider, provider_event_id)`.
+
 ## Indexes
 
 | Index | Why |
