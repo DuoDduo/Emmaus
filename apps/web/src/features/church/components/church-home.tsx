@@ -6,9 +6,10 @@ import { RecordingList } from "@/features/recordings/components/recording-list";
 import { MyReminders } from "@/features/sessions/components/my-reminders";
 import { SessionList } from "@/features/sessions/components/session-list";
 import { useChurch } from "../church-context";
+import { ChurchAbout } from "./church-about";
 import { SetupChecklist } from "./setup-checklist";
 
-/** A church's home: welcome, setup (admins), what is coming up, recent recordings. */
+/** A church's home: welcome, setup (admins), what is coming up, recordings, about. */
 export function ChurchHome() {
   const { church, href, can } = useChurch();
 
@@ -40,6 +41,8 @@ export function ChurchHome() {
       </section>
 
       <MyReminders />
+
+      <ChurchAbout />
     </PageShell>
   );
 }

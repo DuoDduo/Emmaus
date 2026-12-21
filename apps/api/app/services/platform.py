@@ -78,7 +78,8 @@ async def list_churches(db: AsyncClient, search: str = "") -> list[PlatformChurc
         db.table("organizations")
         .select(
             "id, slug, name, status, created_at, created_by, city, country, website_url, "
-            "applicant_role, application_note, review_note, requested_plan"
+            "applicant_role, application_note, review_note, requested_plan, contact_email, "
+            "address, phone, denomination"
         )
         .order("created_at", desc=True)
         .limit(500)

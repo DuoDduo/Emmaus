@@ -22,6 +22,9 @@ CountryCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]
 Email = Annotated[
     str, StringConstraints(strip_whitespace=True, pattern=r"^[^@\s]+@[^@\s]+$", max_length=254)
 ]
+Phone = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^\+?[0-9 ()\-]{5,40}$", max_length=40)
+]
 WebUrl = Annotated[str, StringConstraints(pattern=r"^https://\S+$", max_length=500)]
 
 
@@ -46,6 +49,10 @@ class Organization(PublicOrganization):
     country: str | None
     website_url: str | None
     contact_email: str | None
+    city: str | None = None
+    address: str | None = None
+    phone: str | None = None
+    denomination: str | None = None
     status: OrgStatus
     is_public: bool
     created_at: datetime
@@ -69,6 +76,11 @@ class OrgCreate(ApiModel):
     applicant_role: _text(80, 2)
     website_url: WebUrl | None = None
     application_note: _text(1000) | None = None
+    description: _text(2000) | None = None
+    contact_email: Email | None = None
+    address: _text(240) | None = None
+    phone: Phone | None = None
+    denomination: _text(80) | None = None
     # The plan they would like. Every church starts on Free and upgrades from Billing.
     plan_id: Annotated[str, StringConstraints(max_length=30)] = "free"
 
@@ -86,6 +98,10 @@ class OrgUpdate(ApiModel):
     country: CountryCode | None = None
     website_url: WebUrl | None = None
     contact_email: Email | None = None
+    city: _text(120, 2) | None = None
+    address: _text(240) | None = None
+    phone: Phone | None = None
+    denomination: _text(80) | None = None
     is_public: bool | None = None
     allow_join_requests: bool | None = None
 

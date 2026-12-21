@@ -15,7 +15,10 @@ function timezones(current: string): string[] {
   }
 }
 
-/** Admins: the church's name, description, contact details, time zone and visibility. */
+/**
+ * Admins: the church's profile (name, denomination, about, address, phone, email,
+ * website), its time zone and who can find it. Members see the profile on the home page.
+ */
 const JOIN_HELP =
   "Signed-in people can request to join; an admin approves them. Invitations work either way.";
 
@@ -28,6 +31,10 @@ export function SettingsForm() {
   const [contact, setContact] = useState(church.contactEmail ?? "");
   const [timezone, setTimezone] = useState(church.timezone);
   const [country, setCountry] = useState(church.country ?? "");
+  const [city, setCity] = useState(church.city ?? "");
+  const [address, setAddress] = useState(church.address ?? "");
+  const [phone, setPhone] = useState(church.phone ?? "");
+  const [denomination, setDenomination] = useState(church.denomination ?? "");
   const [isPublic, setIsPublic] = useState(church.isPublic);
   const [allowJoin, setAllowJoin] = useState(church.allowJoinRequests);
 
@@ -38,9 +45,17 @@ export function SettingsForm() {
   const countryProblem =
     country && !/^[A-Za-z]{2}$/.test(country) ? "Use a two-letter code, e.g. NG or GB" : undefined;
 
+  const phoneProblem =
+    phone.trim() && !/^\+?[0-9 ()-]{5,40}$/.test(phone.trim())
+      ? "Use digits, spaces and a leading +"
+      : undefined;
+  const cityProblem =
+    city.trim() && city.trim().length < 2 ? "At least 2 letters, or leave it empty" : undefined;
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (websiteProblem || countryProblem || name.trim().length < 2) return;
+    if (websiteProblem || countryProblem || phoneProblem || cityProblem) return;
+    if (name.trim().length < 2) return;
     update.mutate({
       name: name.trim(),
       description: description.trim() || null,
@@ -48,6 +63,10 @@ export function SettingsForm() {
       contactEmail: contact.trim() || null,
       timezone,
       country: country ? country.toUpperCase() : null,
+      city: city.trim() || null,
+      address: address.trim() || null,
+      phone: phone.trim() || null,
+      denomination: denomination.trim() || null,
       isPublic,
       allowJoinRequests: allowJoin,
     });
@@ -64,6 +83,12 @@ export function SettingsForm() {
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
+        <Input
+          label="Denomination or network"
+          maxLength={80}
+          value={denomination}
+          onChange={(event) => setDenomination(event.target.value)}
+        />
         <Textarea
           label="About the church"
           hint="Shown to visitors on your public page."
@@ -79,6 +104,28 @@ export function SettingsForm() {
             value={website}
             error={websiteProblem}
             onChange={(event) => setWebsite(event.target.value)}
+          />
+          <Input
+            label="Street address"
+            autoComplete="street-address"
+            maxLength={240}
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+          />
+          <Input
+            label="Town or city"
+            maxLength={120}
+            value={city}
+            error={cityProblem}
+            onChange={(event) => setCity(event.target.value)}
+          />
+          <Input
+            label="Phone"
+            type="tel"
+            maxLength={40}
+            value={phone}
+            error={phoneProblem}
+            onChange={(event) => setPhone(event.target.value)}
           />
           <Input
             label="Contact email"

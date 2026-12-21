@@ -55,7 +55,24 @@ export function ApplicationsPanel() {
                 {church.applicantRole ?? "role not given"}
               </dd>
               <dt className="text-text-2">Where</dt>
-              <dd>{[church.city, church.country].filter(Boolean).join(", ") || "Not given"}</dd>
+              <dd>
+                {[church.address, church.city, church.country].filter(Boolean).join(", ") ||
+                  "Not given"}
+              </dd>
+              {church.denomination && (
+                <>
+                  <dt className="text-text-2">Denomination</dt>
+                  <dd>{church.denomination}</dd>
+                </>
+              )}
+              {(church.phone || church.contactEmail) && (
+                <>
+                  <dt className="text-text-2">Church contact</dt>
+                  <dd className="break-all">
+                    {[church.phone, church.contactEmail].filter(Boolean).join(" · ")}
+                  </dd>
+                </>
+              )}
               <dt className="text-text-2">Website</dt>
               <dd className="break-all">
                 {church.websiteUrl ? (

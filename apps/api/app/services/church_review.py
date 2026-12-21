@@ -13,7 +13,8 @@ from app.services import audit, email_outbox, email_templates
 
 REVIEW_COLUMNS = (
     "id, slug, name, status, created_at, created_by, city, country, website_url, "
-    "applicant_role, application_note, review_note, requested_plan"
+    "applicant_role, application_note, review_note, requested_plan, contact_email, "
+    "address, phone, denomination"
 )
 
 

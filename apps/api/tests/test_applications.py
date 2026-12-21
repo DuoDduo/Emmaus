@@ -122,3 +122,42 @@ def test_approving_one_church_leaves_others_alone(as_user, db, staff) -> None:
     as_user(STAFF).post(f"/platform/churches/{org_id}/approve")
     grace = next(o for o in db.tables["organizations"] if o["id"] == GRACE)
     assert grace["status"] == "active" and grace.get("reviewed_by") is None
+
+
+DETAILS = {
+    "description": "A family church in Ikeja.",
+    "contactEmail": "office@calvary.example.org",
+    "address": "12 Allen Avenue, Ikeja",
+    "phone": "+234 801 234 5678",
+    "denomination": "Pentecostal",
+}
+
+
+def test_the_application_keeps_the_church_details_and_staff_see_them(as_user, db, staff) -> None:
+    assert apply(as_user, **DETAILS).status_code == 201
+    row = church(db, "calvary")
+    assert row["address"] == "12 Allen Avenue, Ikeja"
+    assert row["phone"] == "+234 801 234 5678"
+    assert row["contact_email"] == "office@calvary.example.org"
+
+    listed = as_user(STAFF).get("/platform/churches").json()
+    calvary = next(c for c in listed if c["slug"] == "calvary")
+    assert calvary["denomination"] == "Pentecostal"
+    assert calvary["phone"] == "+234 801 234 5678"
+
+
+def test_a_phone_number_must_look_like_one(as_user, staff) -> None:
+    assert apply(as_user, phone="call me").status_code == 422
+
+
+def test_admins_edit_the_church_details(as_user, db) -> None:
+    changes = {"city": "Abuja", "address": "Plot 4, Wuse II", "phone": "09012345678"}
+    response = as_user(ADMIN).patch("/orgs/grace", json={**changes, "denomination": "Baptist"})
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["city"], body["address"], body["denomination"]) == (
+        "Abuja",
+        "Plot 4, Wuse II",
+        "Baptist",
+    )
+    assert as_user(ADMIN).patch("/orgs/grace", json={"phone": None}).json()["phone"] is None

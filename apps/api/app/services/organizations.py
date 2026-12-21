@@ -27,7 +27,7 @@ from app.services import audit, church_review
 COLUMNS = (
     "id, slug, name, tagline, description, welcome_message, logo_url, brand_color, "
     "timezone, country, website_url, contact_email, status, is_public, "
-    "allow_join_requests, onboarding, created_at"
+    "allow_join_requests, onboarding, created_at, city, address, phone, denomination"
 )
 
 

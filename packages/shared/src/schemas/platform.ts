@@ -20,6 +20,10 @@ export interface PlatformChurch {
   applicantName: string | null;
   applicantEmail: string | null;
   requestedPlan: string | null;
+  contactEmail?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  denomination?: string | null;
 }
 
 export interface PlatformUser {

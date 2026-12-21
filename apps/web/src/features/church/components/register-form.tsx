@@ -12,6 +12,10 @@ import { slugFromName } from "../slug";
 import { PlanPicker } from "./plan-picker";
 
 const STEP = "text-label font-semibold uppercase text-text-2";
+const GROUP = "flex flex-col gap-4 border-t border-line pt-5 first:border-0 first:pt-0";
+const GROUP_TITLE = "mb-1 text-small font-semibold";
+/** The same check the API makes: digits, spaces, brackets, dashes and a leading +. */
+const PHONE = /^\+?[0-9 ()-]{5,40}$/;
 
 function browserTimezone(): string {
   try {
@@ -21,7 +25,10 @@ function browserTimezone(): string {
   }
 }
 
-/** Apply for a church: choose a plan, then a name, an address and a few details. */
+/**
+ * Apply for a church: choose a plan, then the church's details. Everything here becomes
+ * the church's profile, which admins can change later under Manage > Settings.
+ */
 export function RegisterForm({ initialPlan }: { initialPlan?: string }) {
   const router = useRouter();
   const register = useRegisterChurch();
@@ -37,6 +44,12 @@ export function RegisterForm({ initialPlan }: { initialPlan?: string }) {
   const [role, setRole] = useState("");
   const [website, setWebsite] = useState("");
   const [note, setNote] = useState("");
+  const [about, setAbout] = useState("");
+  const [denomination, setDenomination] = useState("");
+  const [street, setStreet] = useState("");
+  const [country, setCountry] = useState("");
+  const [phone, setPhone] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
   const [sent, setSent] = useState<string | null>(null);
 
   const address = slugEdited ? slug : slugFromName(name);
@@ -49,9 +62,14 @@ export function RegisterForm({ initialPlan }: { initialPlan?: string }) {
   else if (check.data && !check.data.available) addressHint = check.data.reason ?? "Taken.";
   else if (available) addressHint = "This address is free.";
 
+  const phoneProblem =
+    phone.trim() && !PHONE.test(phone.trim()) ? "Use digits, spaces and a leading +" : undefined;
+  const countryProblem =
+    country && !/^[A-Za-z]{2}$/.test(country) ? "Use a two-letter code, e.g. NG or GB" : undefined;
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!available) return;
+    if (!available || phoneProblem || countryProblem) return;
     const site = website.trim();
     register.mutate(
       {
@@ -62,6 +80,12 @@ export function RegisterForm({ initialPlan }: { initialPlan?: string }) {
         applicantRole: role.trim(),
         websiteUrl: site ? (site.startsWith("https://") ? site : `https://${site}`) : undefined,
         applicationNote: note.trim() || undefined,
+        description: about.trim() || undefined,
+        denomination: denomination.trim() || undefined,
+        address: street.trim() || undefined,
+        country: country ? country.toUpperCase() : undefined,
+        phone: phone.trim() || undefined,
+        contactEmail: contactEmail.trim() || undefined,
         planId: plan.id,
       },
       {
@@ -113,69 +137,132 @@ export function RegisterForm({ initialPlan }: { initialPlan?: string }) {
         <p className={STEP}>Step 2 of 2</p>
         <h2 className="font-display text-title">Tell us about your church</h2>
         <Card>
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            <Input
-              label="Church name"
-              required
-              minLength={2}
-              maxLength={120}
-              placeholder="Grace Chapel"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-            <div className="flex flex-col gap-1.5">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+            <fieldset className={GROUP}>
+              <legend className={GROUP_TITLE}>The church</legend>
               <Input
-                label="Church address"
+                label="Church name"
                 required
-                maxLength={40}
-                value={address}
-                onChange={(event) => {
-                  setSlugEdited(true);
-                  setSlug(event.target.value.toLowerCase());
-                }}
+                minLength={2}
+                maxLength={120}
+                placeholder="Grace Chapel"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
               />
-              <p
-                aria-live="polite"
-                className={
-                  address && (!wellFormed || check.data?.available === false)
-                    ? "text-small text-error"
-                    : "text-small text-text-2"
-                }
-              >
-                {address ? `/c/${address} · ` : ""}
-                {addressHint}
-              </p>
-            </div>
-            <Input
-              label="Town or city"
-              required
-              minLength={2}
-              maxLength={120}
-              value={city}
-              onChange={(event) => setCity(event.target.value)}
-            />
-            <Input
-              label="Your role at the church"
-              required
-              minLength={2}
-              maxLength={80}
-              placeholder="Senior pastor"
-              value={role}
-              onChange={(event) => setRole(event.target.value)}
-            />
-            <Input
-              label="Church website (optional)"
-              maxLength={480}
-              placeholder="https://"
-              value={website}
-              onChange={(event) => setWebsite(event.target.value)}
-            />
-            <Textarea
-              label="Anything we should know? (optional)"
-              maxLength={1000}
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-            />
+              <div className="flex flex-col gap-1.5">
+                <Input
+                  label="Church address"
+                  required
+                  maxLength={40}
+                  value={address}
+                  onChange={(event) => {
+                    setSlugEdited(true);
+                    setSlug(event.target.value.toLowerCase());
+                  }}
+                />
+                <p
+                  aria-live="polite"
+                  className={
+                    address && (!wellFormed || check.data?.available === false)
+                      ? "text-small text-error"
+                      : "text-small text-text-2"
+                  }
+                >
+                  {address ? `/c/${address} · ` : ""}
+                  {addressHint}
+                </p>
+              </div>
+              <Input
+                label="Denomination or network (optional)"
+                maxLength={80}
+                placeholder="Anglican, Baptist, independent…"
+                value={denomination}
+                onChange={(event) => setDenomination(event.target.value)}
+              />
+              <Textarea
+                label="About the church (optional)"
+                hint="A few words your members will see on the church's home page."
+                maxLength={2000}
+                value={about}
+                onChange={(event) => setAbout(event.target.value)}
+              />
+            </fieldset>
+            <fieldset className={GROUP}>
+              <legend className={GROUP_TITLE}>Where it meets</legend>
+              <Input
+                label="Street address (optional)"
+                autoComplete="street-address"
+                maxLength={240}
+                value={street}
+                onChange={(event) => setStreet(event.target.value)}
+              />
+              <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
+                <Input
+                  label="Town or city"
+                  required
+                  minLength={2}
+                  maxLength={120}
+                  value={city}
+                  onChange={(event) => setCity(event.target.value)}
+                />
+                <Input
+                  label="Country code"
+                  maxLength={2}
+                  placeholder="NG"
+                  value={country}
+                  error={countryProblem}
+                  onChange={(event) => setCountry(event.target.value)}
+                />
+              </div>
+            </fieldset>
+            <fieldset className={GROUP}>
+              <legend className={GROUP_TITLE}>How people reach it</legend>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Input
+                  label="Phone (optional)"
+                  type="tel"
+                  autoComplete="tel"
+                  maxLength={40}
+                  value={phone}
+                  error={phoneProblem}
+                  onChange={(event) => setPhone(event.target.value)}
+                />
+                <Input
+                  label="Church email (optional)"
+                  type="email"
+                  maxLength={254}
+                  placeholder="office@yourchurch.org"
+                  value={contactEmail}
+                  onChange={(event) => setContactEmail(event.target.value)}
+                />
+              </div>
+              <Input
+                label="Church website (optional)"
+                maxLength={480}
+                placeholder="https://"
+                value={website}
+                onChange={(event) => setWebsite(event.target.value)}
+              />
+            </fieldset>
+            <fieldset className={GROUP}>
+              <legend className={GROUP_TITLE}>About you</legend>
+              <Input
+                label="Your role at the church"
+                required
+                minLength={2}
+                maxLength={80}
+                placeholder="Senior pastor"
+                value={role}
+                onChange={(event) => setRole(event.target.value)}
+              />
+              <Textarea
+                label="Anything Emmaus should know? (optional)"
+                hint="Only Emmaus staff see this, while they review the church."
+                maxLength={1000}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            </fieldset>
             {register.isError && <ErrorText>{register.error.message}</ErrorText>}
             <Button
               type="submit"
@@ -184,6 +271,7 @@ export function RegisterForm({ initialPlan }: { initialPlan?: string }) {
                 !name.trim() ||
                 city.trim().length < 2 ||
                 role.trim().length < 2 ||
+                Boolean(phoneProblem || countryProblem) ||
                 register.isPending
               }
             >

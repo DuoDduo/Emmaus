@@ -23,6 +23,11 @@ export const OrganizationSchema = PublicOrganizationSchema.extend({
   country: z.string().nullable(),
   websiteUrl: z.string().nullable(),
   contactEmail: z.string().nullable(),
+  /** Where and how to reach the church. Optional; older rows may not have them. */
+  city: z.string().nullable().optional(),
+  address: z.string().nullable().optional(),
+  phone: z.string().nullable().optional(),
+  denomination: z.string().nullable().optional(),
   status: z.enum(ORG_STATUSES),
   isPublic: z.boolean(),
   createdAt: DateTimeSchema,
@@ -46,6 +51,12 @@ export interface CreateOrganizationInput {
   applicantRole: string;
   websiteUrl?: string;
   applicationNote?: string;
+  description?: string;
+  contactEmail?: string;
+  /** Street address where the church meets. */
+  address?: string;
+  phone?: string;
+  denomination?: string;
   /** The plan they would like. Every church starts on Free and upgrades. */
   planId?: string;
 }
@@ -65,6 +76,10 @@ export type UpdateOrganizationInput = Partial<{
   country: string | null;
   websiteUrl: string | null;
   contactEmail: string | null;
+  city: string | null;
+  address: string | null;
+  phone: string | null;
+  denomination: string | null;
 }>;
 
 export interface SlugCheck {

@@ -28,6 +28,10 @@ class PlatformChurch(ApiModel):
     applicant_name: str | None = None
     applicant_email: str | None = None
     requested_plan: str | None = None
+    contact_email: str | None = None
+    address: str | None = None
+    phone: str | None = None
+    denomination: str | None = None
 
 
 class ChurchDecline(ApiModel):
