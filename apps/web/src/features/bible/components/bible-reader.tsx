@@ -1,47 +1,53 @@
 "use client";
 
 import type { BibleNote } from "@emmaus/shared";
-import { Bookmark } from "lucide-react";
+import { Bookmark, CircleCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Button, Card, CardEyebrow, EmptyState, Input, Textarea } from "@/components/ui";
+import { Button, ConfirmButton, EmptyState, Input, Textarea } from "@/components/ui";
 import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
 import { useBiblePassage } from "@/features/room/bible-api";
 import { TranslationSelect } from "@/features/room/components/translation-select";
+import { cn } from "@/lib/cn";
 import { useBibleNotes, useCreateBibleNote, useDeleteBibleNote, useUpdateBibleNote } from "../api";
 
-function NoteRow({ note, onOpen }: { note: BibleNote; onOpen: (reference: string) => void }) {
+const SAVED = "inline-flex items-center gap-1.5 text-small text-success";
+const NOTES_COLUMN = cn(
+  "flex flex-col gap-4",
+  "lg:sticky lg:top-24 lg:max-h-[calc(100dvh-8rem)] lg:self-start",
+);
+
+function NoteRow({
+  note,
+  current,
+  onOpen,
+}: {
+  note: BibleNote;
+  current: boolean;
+  onOpen: (reference: string) => void;
+}) {
   const update = useUpdateBibleNote();
   const remove = useDeleteBibleNote();
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState(note.body ?? "");
 
   return (
-    <li className="flex flex-col gap-2 border-b border-line pb-3">
-      <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          className="text-left font-semibold text-action hover:underline"
-          onClick={() => onOpen(note.reference)}
-        >
-          {note.body === null && (
-            <Bookmark size={14} aria-label="Bookmark" className="mr-1 inline" />
-          )}
-          {note.reference}
-        </button>
-        <div className="flex gap-1">
-          <Button size="sm" variant="ghost" onClick={() => setEditing((open) => !open)}>
-            {editing ? "Close" : "Edit"}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={remove.isPending}
-            onClick={() => remove.mutate(note.id)}
-          >
-            Remove
-          </Button>
-        </div>
-      </div>
+    <li
+      className={cn(
+        "flex flex-col gap-2 border-l-2 py-1 pl-4",
+        current ? "border-action" : "border-line",
+      )}
+    >
+      <button
+        type="button"
+        aria-current={current ? "true" : undefined}
+        className="self-start text-left font-semibold text-link hover:underline"
+        onClick={() => onOpen(note.reference)}
+      >
+        {note.body === null && (
+          <Bookmark size={14} aria-label="Bookmark" className="mr-1 inline" />
+        )}
+        {note.reference}
+      </button>
       {!editing && note.body && (
         <p className="whitespace-pre-line text-small text-text-2">{note.body}</p>
       )}
@@ -62,18 +68,34 @@ function NoteRow({ note, onOpen }: { note: BibleNote; onOpen: (reference: string
             value={body}
             onChange={(event) => setBody(event.target.value)}
           />
-          <Button type="submit" size="sm" disabled={update.isPending}>
+          <Button type="submit" size="sm" className="self-start" disabled={update.isPending}>
             Save note
           </Button>
         </form>
       )}
+      <div className="-ml-3 flex flex-wrap gap-1">
+        <Button size="sm" variant="ghost" onClick={() => setEditing((open) => !open)}>
+          {editing ? "Close" : "Edit"}
+        </Button>
+        <ConfirmButton
+          question={note.body === null ? "Remove this bookmark?" : "Remove this note?"}
+          confirmLabel="Remove"
+          disabled={remove.isPending}
+          onConfirm={() => remove.mutate(note.id)}
+        >
+          Remove
+        </ConfirmButton>
+      </div>
       {update.isError && <ErrorText>{update.error.message}</ErrorText>}
       {remove.isError && <ErrorText>{remove.error.message}</ErrorText>}
     </li>
   );
 }
 
-/** Read any passage, bookmark it, and keep private notes on it. */
+/**
+ * Read any passage, bookmark it, and keep private notes on it. The passage is
+ * set like a printed page: one calm column, the Scripture serif, nothing around it.
+ */
 export function BibleReader() {
   const [draft, setDraft] = useState("Luke 24:13-35");
   const [reference, setReference] = useState("Luke 24:13-35");
@@ -81,15 +103,17 @@ export function BibleReader() {
   const passage = useBiblePassage(reference);
   const notes = useBibleNotes();
   const create = useCreateBibleNote();
+  const shownReference = passage.data?.reference || reference;
 
   function open(next: string) {
     setDraft(next);
     setReference(next);
+    create.reset();
   }
 
   function go(event: FormEvent) {
     event.preventDefault();
-    if (draft.trim()) setReference(draft.trim());
+    if (draft.trim()) open(draft.trim());
   }
 
   function save(body?: string) {
@@ -100,56 +124,92 @@ export function BibleReader() {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-      <Card className="flex flex-col gap-4">
-        <form onSubmit={go} className="flex flex-wrap items-end gap-3">
+    <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem] xl:gap-16">
+      <div className="flex min-w-0 flex-col gap-8">
+        <form
+          onSubmit={go}
+          className={cn(
+            "grid gap-3 rounded-card border border-line bg-surface p-4",
+            "sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end",
+            "xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,16rem)]",
+          )}
+        >
           <Input
             label="Passage"
+            hint="A book, chapter and verses, e.g. John 3:16 or Psalm 23"
             placeholder="Luke 24:13-35"
             maxLength={60}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
           />
-          <Button type="submit">Read</Button>
-          <TranslationSelect />
+          <Button type="submit" className="h-12">
+            Read
+          </Button>
+          <div className="sm:col-span-2 xl:col-span-1">
+            <TranslationSelect />
+          </div>
         </form>
 
-        <h2 className="font-display text-h2" aria-live="polite">
-          {passage.data?.reference || reference}
-        </h2>
-        {passage.isLoading && <LoadingText />}
-        {passage.isError && <ErrorText>{passage.error.message}</ErrorText>}
-        {passage.data && (
-          <>
-            <p className="whitespace-pre-line text-body leading-relaxed">{passage.data.text}</p>
-            {passage.data.copyright && (
-              <p className="text-small text-text-2">{passage.data.copyright}</p>
-            )}
-          </>
-        )}
+        <article className="flex max-w-[40rem] flex-col gap-5">
+          <h2 className="font-display text-h1" aria-live="polite">
+            {shownReference}
+          </h2>
+          {passage.isLoading && <LoadingText>Opening the passage…</LoadingText>}
+          {passage.isError && <ErrorText>{passage.error.message}</ErrorText>}
+          {passage.data && (
+            <>
+              <p className="whitespace-pre-line font-display text-scripture text-text">
+                {passage.data.text}
+              </p>
+              {passage.data.copyright && (
+                <p className="border-t border-line pt-3 text-small text-text-2">
+                  {passage.data.copyright}
+                </p>
+              )}
+            </>
+          )}
+        </article>
 
-        <div className="flex flex-col gap-3 border-t border-line pt-4">
+        <section
+          aria-labelledby="note-heading"
+          className="flex max-w-[40rem] flex-col gap-3 rounded-card bg-panel p-5"
+        >
+          <h3 id="note-heading" className="text-title">
+            Your note on {shownReference}
+          </h3>
           <Textarea
-            label="Your note on this passage (only you can see it)"
+            label="Note (only you can see it)"
             maxLength={4000}
             value={noteText}
-            onChange={(event) => setNoteText(event.target.value)}
+            onChange={(event) => {
+              setNoteText(event.target.value);
+              if (create.isSuccess) create.reset();
+            }}
           />
-          <div className="flex flex-wrap gap-3">
-            <Button onClick={() => save(noteText)} disabled={!noteText.trim() || create.isPending}>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              onClick={() => save(noteText)}
+              disabled={!noteText.trim() || create.isPending}
+            >
               Save note
             </Button>
             <Button variant="secondary" onClick={() => save()} disabled={create.isPending}>
               <Bookmark size={16} aria-hidden /> Bookmark
             </Button>
+            {create.isSuccess && (
+              <p role="status" className={SAVED}>
+                <CircleCheck size={16} aria-hidden /> Saved to your notes
+              </p>
+            )}
           </div>
-          {create.isSuccess && <p className="text-small text-text-2">Saved.</p>}
           {create.isError && <ErrorText>{create.error.message}</ErrorText>}
-        </div>
-      </Card>
+        </section>
+      </div>
 
-      <Card className="flex flex-col gap-4">
-        <CardEyebrow>My notes and bookmarks</CardEyebrow>
+      <aside aria-labelledby="notes-heading" className={NOTES_COLUMN}>
+        <h2 id="notes-heading" className="font-sans text-label font-semibold uppercase text-text-2">
+          My notes and bookmarks
+        </h2>
         {notes.isPending && <LoadingText />}
         {notes.isError && <ErrorText>{notes.error.message}</ErrorText>}
         {notes.data?.length === 0 && (
@@ -158,12 +218,17 @@ export function BibleReader() {
             description="Bookmark a passage or write a note, and it is kept here."
           />
         )}
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-5 overflow-y-auto">
           {notes.data?.map((note) => (
-            <NoteRow key={note.id} note={note} onOpen={open} />
+            <NoteRow
+              key={note.id}
+              note={note}
+              current={note.reference === reference}
+              onOpen={open}
+            />
           ))}
         </ul>
-      </Card>
+      </aside>
     </div>
   );
 }
