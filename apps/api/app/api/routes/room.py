@@ -8,8 +8,16 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 
 from app.api.deps import Db, LiveKit, OrgLeader, OrgMember, get_current_user
-from app.schemas.room import ChatCreate, ChatMessage, HandUpdate, RaisedHand, WaitingPerson
-from app.services import audit
+from app.schemas.room import (
+    ChatCreate,
+    ChatMessage,
+    HandUpdate,
+    MicPolicyUpdate,
+    RaisedHand,
+    SpeakUpdate,
+    WaitingPerson,
+)
+from app.services import audit, mics
 from app.services import live_room as service
 from app.services.sessions import get_session_row
 
@@ -122,6 +130,41 @@ async def mute(
     muted = await service.mute(livekit, session["room_name"], profile_id)
     await _audit(db, ctx, "room.muted", session_id, profile_id)
     return {"muted": muted}
+
+
+@router.post("/mute-all")
+async def mute_all(session_id: UUID, ctx: OrgLeader, db: Db, livekit: LiveKit) -> dict[str, int]:
+    """Mute every guest's microphone at once. Hosts keep theirs."""
+    session = await get_session_row(db, ctx.org_id, session_id)
+    muted = await mics.mute_all(livekit, session)
+    await _audit(db, ctx, "room.muted_all", session_id)
+    return {"muted": muted}
+
+
+@router.put("/mic-policy", status_code=204)
+async def set_mic_policy(
+    session_id: UUID, body: MicPolicyUpdate, ctx: OrgLeader, db: Db, livekit: LiveKit
+) -> None:
+    """Change who may use their microphone, for people here now and people who join later."""
+    session = await get_session_row(db, ctx.org_id, session_id)
+    await mics.set_policy(db, livekit, ctx.org_id, session, body.mic_policy)
+    await _audit(db, ctx, f"room.mic_policy.{body.mic_policy}", session_id)
+
+
+@router.post("/participants/{profile_id}/speak", status_code=204)
+async def allow_speaking(
+    session_id: UUID,
+    profile_id: UUID,
+    body: SpeakUpdate,
+    ctx: OrgLeader,
+    db: Db,
+    livekit: LiveKit,
+) -> None:
+    """Let one person use their microphone while only hosts may speak, or stop them."""
+    session = await get_session_row(db, ctx.org_id, session_id)
+    await mics.allow_speaking(livekit, session, profile_id, body.allowed)
+    action = "room.allowed_to_speak" if body.allowed else "room.stopped_speaking"
+    await _audit(db, ctx, action, session_id, profile_id)
 
 
 @router.post("/participants/{profile_id}/remove", status_code=204)

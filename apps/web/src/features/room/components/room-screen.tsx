@@ -52,5 +52,14 @@ export function RoomScreen({ sessionId }: { sessionId: string }) {
     );
   }
 
-  return <RoomView session={session.data} join={{ token: join.data.token, url: join.data.url }} />;
+  return (
+    <RoomView
+      session={session.data}
+      join={{
+        token: join.data.token,
+        url: join.data.url,
+        startMuted: join.data.startMuted ?? false,
+      }}
+    />
+  );
 }

@@ -4,7 +4,10 @@ import { useConfirm } from "@/components/ui/dialog-provider";
 import { useLocalParticipant, useParticipants } from "@livekit/components-react";
 import { Button, Card, CardEyebrow } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
+import { useSession } from "@/features/sessions/api";
+import { canUseMic, isHost } from "../mic-access";
 import {
+  useAllowSpeaking,
   useDecide,
   useHands,
   useLowerHand,
@@ -14,10 +17,12 @@ import {
 } from "../room-api";
 import { useIsLeader } from "../use-is-leader";
 import { useRoomMessages } from "../use-room-messages";
+import { MicControls, MicNotice } from "./mic-controls";
 
 /**
- * Who is here: the waiting room (leaders), the raised-hand queue, and everyone in
- * the room, with mute and remove for leaders. Identities are profile ids.
+ * Who is here: microphone controls (leaders), the waiting room (leaders), the
+ * raised-hand queue, and everyone in the room, with mute, "let speak" and remove for
+ * leaders. Identities are profile ids.
  */
 export function PeoplePanel({ sessionId }: { sessionId: string }) {
   const isLeader = useIsLeader();
@@ -31,9 +36,23 @@ export function PeoplePanel({ sessionId }: { sessionId: string }) {
   const lowerHand = useLowerHand(sessionId);
   const confirm = useConfirm();
   const act = useParticipantAction(sessionId);
+  const speak = useAllowSpeaking(sessionId);
+  const session = useSession(sessionId).data;
+  const hostsOnly = session?.micPolicy === "hosts_only";
 
   const myHandUp = hands.data?.some((hand) => hand.profileId === localParticipant.identity);
-  const error = decide.error ?? setHand.error ?? act.error ?? lowerHand.error;
+  const error = decide.error ?? setHand.error ?? act.error ?? lowerHand.error ?? speak.error;
+
+  /** Whether this person in the room may use their mic now (for "Let speak" / "Stop"). */
+  function micAllowed(identity: string): boolean {
+    const person = participants.find((p) => p.identity === identity);
+    return canUseMic(person?.permissions);
+  }
+
+  function guest(identity: string): boolean {
+    const person = participants.find((p) => p.identity === identity);
+    return Boolean(session && person && !isHost(session, identity, person.metadata));
+  }
 
   function toggleHand() {
     setHand.mutate(!myHandUp, {
@@ -59,6 +78,8 @@ export function PeoplePanel({ sessionId }: { sessionId: string }) {
 
   return (
     <Card className="flex flex-col gap-4">
+      {session && (isLeader ? <MicControls session={session} /> : <MicNotice session={session} />)}
+
       {isLeader && (waiting.data?.length ?? 0) > 0 && (
         <section className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
@@ -111,9 +132,24 @@ export function PeoplePanel({ sessionId }: { sessionId: string }) {
                 {index + 1}. {hand.displayName}
               </span>
               {isLeader && (
-                <Button size="sm" variant="ghost" onClick={() => lower(hand.profileId)}>
-                  Lower
-                </Button>
+                <span className="flex gap-1">
+                  {hostsOnly && guest(hand.profileId) && !micAllowed(hand.profileId) && (
+                    <Button
+                      size="sm"
+                      onClick={() =>
+                        speak.mutate(
+                          { profileId: hand.profileId, allowed: true },
+                          { onSuccess: () => lower(hand.profileId) },
+                        )
+                      }
+                    >
+                      Let speak
+                    </Button>
+                  )}
+                  <Button size="sm" variant="ghost" onClick={() => lower(hand.profileId)}>
+                    Lower
+                  </Button>
+                </span>
               )}
             </li>
           ))}
@@ -135,6 +171,20 @@ export function PeoplePanel({ sessionId }: { sessionId: string }) {
                 </span>
                 {isLeader && !isMe && (
                   <span className="flex gap-1">
+                    {hostsOnly && guest(person.identity) && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          speak.mutate({
+                            profileId: person.identity,
+                            allowed: !canUseMic(person.permissions),
+                          })
+                        }
+                      >
+                        {canUseMic(person.permissions) ? "Stop speaking" : "Let speak"}
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="ghost"

@@ -168,7 +168,7 @@ Each is checked with Zod when it arrives; anything invalid is ignored.
 | `quiz.question` | Leader | `questionId`, `prompt`, `options`, `timeLimitSeconds` | Opens a question for everyone (never includes the answer) |
 | `quiz.results` | Leader | `quizId` | Shows the results board |
 | `recording.state` | Leader | `recording` | Shows or hides the recording indicator |
-| `room.refresh` | Anyone | `what`: `chat`, `hands` or `waiting` | Others reload that part from the API |
+| `room.refresh` | Anyone | `what`: `chat`, `hands`, `waiting` or `session` | Others reload that part from the API |
 
 ### Added after the enterprise phases
 
@@ -224,3 +224,22 @@ cancelled ones, so a session marked complete leaves the schedule.
 
 The share link opens `/invite/session/:token` in the web app. `sessions.share_token`
 is added by `supabase/migrations/20261221001500_session_share_links.sql`.
+
+### Microphone settings (host controls)
+
+Each session has `micPolicy`, chosen when it is planned (`POST /sessions`) and changeable
+with `PATCH /sessions/:id` or live from the room: `open` (everyone can talk),
+`muted_on_join` (people join muted and can unmute) or `hosts_only` (people join muted and
+stay muted until a host lets them speak). Hosts are pastors, admins, owners and the
+session's host; they are never held back. `POST /sessions/:id/join` answers `startMuted`,
+and under `hosts_only` a guest's LiveKit token leaves out the microphone, so LiveKit
+itself stops them unmuting.
+
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| POST | `/sessions/:id/room/mute-all` | Leader | Mutes every guest; `{ muted }` (audited) |
+| PUT | `/sessions/:id/room/mic-policy` | Leader | `{ micPolicy }`; saved, and applied to everyone in the room (audited) |
+| POST | `/sessions/:id/room/participants/:profileId/speak` | Leader | `{ allowed }`; lets one guest use their mic under `hosts_only`, or stops them (audited) |
+
+`room.refresh` also takes `what: "session"`, so other leaders reload the session after a
+change. The column is added by `supabase/migrations/20261221001600_session_mic_policy.sql`.

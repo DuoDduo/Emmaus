@@ -1,0 +1,33 @@
+import type { Session } from "@emmaus/shared";
+
+/** LiveKit's TrackSource.MICROPHONE, as it appears in participant permissions. */
+const MICROPHONE = 2;
+
+interface Permissions {
+  canPublish?: boolean;
+  canPublishSources?: number[];
+}
+
+/** Whether these LiveKit permissions let the person turn their microphone on. An empty
+ * list of sources means "anything", as LiveKit reads it. */
+export function canUseMic(permissions: Permissions | undefined): boolean {
+  if (!permissions) return true;
+  if (permissions.canPublish === false) return false;
+  const sources = permissions.canPublishSources ?? [];
+  return sources.length === 0 || sources.includes(MICROPHONE);
+}
+
+const HOST_ROLES = new Set(["pastor", "admin", "owner"]);
+
+/** Hosts always keep their microphone: pastors, admins and owners (their role is in the
+ * LiveKit metadata the API puts in the token) and the session's own host. Matches
+ * services/mics.py on the server. */
+export function isHost(session: Session, identity: string, metadata: string | undefined): boolean {
+  if (identity === session.hostId) return true;
+  try {
+    const role = (JSON.parse(metadata || "{}") as { role?: string }).role;
+    return role ? HOST_ROLES.has(role) : false;
+  } catch {
+    return false;
+  }
+}

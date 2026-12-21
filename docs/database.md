@@ -206,6 +206,7 @@ one leader (`leader@emmaus.test`), one group and three upcoming sessions.
 | `bible_notes` | Personal notes and bookmarks | Readable only by their writer |
 | `sessions.capacity`, `recurrence_id` | Places, and weekly series | |
 | `sessions.share_token` | The secret part of a session's share link | Unique; one per session, shown to leaders only by the API |
+| `sessions.mic_policy` | Who may use their microphone: `open`, `muted_on_join` or `hosts_only` | Hosts are never held back |
 | `session_registrations` | Who said they are coming | One per person per session |
 | `profiles.deletion_requested_at` | Account deletion requests | Staff delete from `/platform` |
 

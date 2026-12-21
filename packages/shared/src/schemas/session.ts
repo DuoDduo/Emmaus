@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SESSION_KINDS, SESSION_STATUSES } from "../constants";
+import { MIC_POLICIES, SESSION_KINDS, SESSION_STATUSES } from "../constants";
 import { DateTimeSchema, IdSchema } from "./common";
 import type { PublicOrganization } from "./organization";
 
@@ -20,6 +20,8 @@ export const SessionSchema = z.object({
   capacity: z.number().int().nullable().optional(),
   /** Shared by the weekly copies of one session. */
   recurrenceId: IdSchema.nullable().optional(),
+  /** Who may use their microphone (hosts always may). */
+  micPolicy: z.enum(MIC_POLICIES).default("open"),
 });
 
 export type Session = z.infer<typeof SessionSchema>;
@@ -36,6 +38,7 @@ export const CreateSessionSchema = z
     passage: z.string().trim().max(60).optional(),
     waitingRoom: z.boolean().default(true),
     capacity: z.number().int().min(1).max(100000).optional(),
+    micPolicy: z.enum(MIC_POLICIES).default("open"),
     /** Extra weekly copies after the first (0 to 26). */
     repeatWeekly: z.number().int().min(0).max(26).optional(),
   })
@@ -54,6 +57,7 @@ export interface UpdateSessionInput {
   endsAt?: string;
   passage?: string;
   waitingRoom?: boolean;
+  micPolicy?: (typeof MIC_POLICIES)[number];
 }
 
 /** GET/PUT/DELETE /sessions/:id/registration. */

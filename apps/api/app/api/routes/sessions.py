@@ -10,7 +10,7 @@ from app.schemas.registration import Registrant, RegistrationStatus
 from app.schemas.room import JoinResult
 from app.schemas.session import Session, SessionCreate, SessionUpdate
 from app.schemas.session_link import SessionShareLink
-from app.services import audit, live_room, registrations, reminders, session_links
+from app.services import audit, live_room, mics, registrations, reminders, session_links
 from app.services import sessions as service
 from app.services.room import create_room_token
 
@@ -135,8 +135,22 @@ async def join_session(session_id: UUID, ctx: OrgMember, db: Db, settings: AppSe
     if await live_room.admit_or_wait(db, ctx.org_id, session, ctx.user.id, is_leader) == "waiting":
         return JoinResult(status="waiting")
     session = await service.join_session(db, ctx.org_id, session_id, ctx.user.id, is_leader)
-    token = create_room_token(settings, ctx.user, ctx.role, session["room_name"], session["kind"])
-    return JoinResult(status="admitted", token=token.token, url=token.url)
+    host = mics.is_host(ctx.role, session["kind"], session["host_id"], ctx.user.id)
+    policy = session.get("mic_policy") or "open"
+    token = create_room_token(
+        settings,
+        ctx.user,
+        ctx.role,
+        session["room_name"],
+        session["kind"],
+        mics.token_sources(policy, host),
+    )
+    return JoinResult(
+        status="admitted",
+        token=token.token,
+        url=token.url,
+        start_muted=mics.starts_muted(policy, host),
+    )
 
 
 @router.get("/{session_id}/registration", response_model=RegistrationStatus)

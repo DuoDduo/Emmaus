@@ -23,7 +23,8 @@ import { useIsLeader } from "../use-is-leader";
 
 interface RoomViewProps {
   session: Session;
-  join: { token: string; url: string };
+  /** startMuted: the session's microphone setting says to join with the mic off. */
+  join: { token: string; url: string; startMuted: boolean };
 }
 
 /** Plain words for the errors people actually hit when a room will not open. */
@@ -96,7 +97,7 @@ export function RoomView({ session, join }: RoomViewProps) {
       token={join.token}
       connect
       // Livestream viewers only watch; the leader goes live from their controls.
-      audio={!isLivestream}
+      audio={!isLivestream && !join.startMuted}
       video={isStudy}
       onConnected={() => {
         connected.current = true;
