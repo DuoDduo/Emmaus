@@ -1,7 +1,7 @@
 "use client";
 
 import { SLUG_PATTERN } from "@emmaus/shared";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Button, buttonStyles, Card, Input, Notice, Textarea } from "@/components/ui";
@@ -29,8 +29,10 @@ function browserTimezone(): string {
  * Apply for a church: choose a plan, then the church's details. Everything here becomes
  * the church's profile, which admins can change later under Manage > Settings.
  */
-export function RegisterForm({ initialPlan }: { initialPlan?: string }) {
+export function RegisterForm() {
   const router = useRouter();
+  // The plan chosen on the pricing page, e.g. /register?plan=growth.
+  const initialPlan = useSearchParams().get("plan");
   const register = useRegisterChurch();
   const [plan, setPlan] = useState<{ id: string; name: string }>({
     id: initialPlan || "free",

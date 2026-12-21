@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { SplitPage } from "@/components/layout/split-page";
 import { RequireSignIn } from "@/features/auth/components/require-sign-in";
 import { RegisterForm } from "@/features/church/components/register-form";
@@ -11,12 +12,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "register/" },
 };
 
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<{ plan?: string | string[] }>;
-}) {
-  const { plan } = await searchParams;
+/** Static page: the form reads ?plan= in the browser, so GitHub Pages can export it. */
+export default function Page() {
   return (
     <SplitPage
       eyebrow="For church leaders"
@@ -27,7 +24,9 @@ export default async function Page({
       narrowPhoto
     >
       <RequireSignIn>
-        <RegisterForm initialPlan={typeof plan === "string" ? plan : undefined} />
+        <Suspense>
+          <RegisterForm />
+        </Suspense>
       </RequireSignIn>
     </SplitPage>
   );
