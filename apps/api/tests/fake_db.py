@@ -35,6 +35,17 @@ TABLE_DEFAULTS: dict[str, dict[str, Any]] = {
     "organization_members": {"role": "member", "status": "active"},
     "invitations": {"accepted_at": None, "revoked_at": None},
     "sessions": {"status": "scheduled", "description": None, "ends_at": None},
+    "notifications": {"read_at": None, "body": None, "link": None},
+    "email_outbox": {
+        "status": "queued",
+        "attempts": 0,
+        "max_attempts": 5,
+        "locked_at": None,
+        "last_error": None,
+        "sent_at": None,
+        "provider_message_id": None,
+    },
+    "reminders": {"sent_at": None, "cancelled_at": None},
 }
 
 # Embedded selects the fake can resolve: name -> (table, foreign key column).
@@ -105,8 +116,28 @@ class Query:
         self.filters.append(lambda row: str(_value(row, column)) <= str(value))
         return self
 
+    def lt(self, column: str, value: Any) -> "Query":
+        self.filters.append(
+            lambda row: _value(row, column) is not None and str(_value(row, column)) < str(value)
+        )
+        return self
+
+    def gt(self, column: str, value: Any) -> "Query":
+        self.filters.append(
+            lambda row: _value(row, column) is not None and str(_value(row, column)) > str(value)
+        )
+        return self
+
+    def in_(self, column: str, values: list[Any]) -> "Query":
+        wanted = {str(v) for v in values}
+        self.filters.append(lambda row: str(_value(row, column)) in wanted)
+        return self
+
     def is_(self, column: str, value: str) -> "Query":
-        self.filters.append(lambda row: _value(row, column) is None)
+        if value == "not.null":
+            self.filters.append(lambda row: _value(row, column) is not None)
+        else:
+            self.filters.append(lambda row: _value(row, column) is None)
         return self
 
     def order(self, column: str, desc: bool = False) -> "Query":

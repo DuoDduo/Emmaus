@@ -2,6 +2,7 @@
 
 import { AppHeader, type NavLink } from "@/components/layout/app-header";
 import { AccountNav } from "@/features/auth/components/account-nav";
+import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { useChurch } from "../church-context";
 import { ChurchMark } from "./church-mark";
 
@@ -31,7 +32,12 @@ export function ChurchHeader() {
         </span>
       }
       links={links}
-      account={<AccountNav />}
+      account={
+        <>
+          <NotificationBell />
+          <AccountNav />
+        </>
+      }
     />
   );
 }

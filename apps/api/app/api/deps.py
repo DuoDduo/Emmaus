@@ -9,6 +9,7 @@ That is the single place where church membership and roles are checked, so no
 route can forget to check them or trust a church id sent by the browser.
 """
 
+import hmac
 from dataclasses import dataclass
 from typing import Annotated, Any
 
@@ -16,6 +17,9 @@ from fastapi import Depends, Header, Path, Request
 from livekit import api
 from supabase import AsyncClient
 
+from app.clients.bible import BibleProvider, create_bible_provider
+from app.clients.email import EmailProvider, create_email_provider
+from app.clients.payments import PaymentProvider, create_payment_providers
 from app.core.config import Settings, get_settings
 from app.core.constants import OrgRole
 from app.core.errors import AppError, not_found
@@ -134,6 +138,36 @@ async def require_platform_admin(user: CurrentUser, db: Db) -> AuthUser:
     return user
 
 
+def get_email_provider(request: Request) -> EmailProvider:
+    provider = getattr(request.app.state, "email", None)
+    return provider or create_email_provider(get_settings())
+
+
+def get_bible_provider(request: Request) -> BibleProvider:
+    provider = getattr(request.app.state, "bible", None)
+    return provider or create_bible_provider(get_settings())
+
+
+def get_payment_providers(request: Request) -> dict[str, PaymentProvider]:
+    providers = getattr(request.app.state, "payments", None)
+    return providers if providers is not None else create_payment_providers(get_settings())
+
+
+async def require_cron(
+    settings: Annotated[Settings, Depends(get_settings)],
+    authorization: Annotated[str | None, Header()] = None,
+) -> None:
+    """Jobs run only with `Authorization: Bearer <CRON_SECRET>` (what Vercel Cron sends)."""
+    if not settings.cron_secret:
+        raise AppError(503, "Background jobs are not set up: CRON_SECRET is missing")
+    given = (authorization or "").removeprefix("Bearer ").strip()
+    if not hmac.compare_digest(given.encode(), settings.cron_secret.encode()):
+        raise AppError(401, "Invalid job secret")
+
+
+Email = Annotated[EmailProvider, Depends(get_email_provider)]
+Bible = Annotated[BibleProvider, Depends(get_bible_provider)]
+Payments = Annotated[dict[str, PaymentProvider], Depends(get_payment_providers)]
 LiveKit = Annotated[api.LiveKitAPI, Depends(get_livekit)]
 R2 = Annotated[Any, Depends(get_r2)]
 AppSettings = Annotated[Settings, Depends(get_settings)]

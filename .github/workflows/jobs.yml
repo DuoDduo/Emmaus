@@ -1,0 +1,31 @@
+# Runs the API's background jobs every 10 minutes (reminders, emails).
+# Vercel's Hobby plan only allows one cron run per day, so this calls the same
+# protected endpoint more often. Needs two repository secrets:
+#   APP_URL      e.g. https://emmaus.vercel.app (no trailing slash)
+#   CRON_SECRET  the same value as CRON_SECRET in Vercel
+# Without them the job does nothing. GitHub may run scheduled jobs a few minutes late.
+name: Background jobs
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run due jobs
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "APP_URL or CRON_SECRET is not set; skipping."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 60 -X POST \
+            -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/jobs/tick"

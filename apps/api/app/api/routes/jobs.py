@@ -1,0 +1,25 @@
+"""Background jobs, run by a scheduler instead of always-on workers.
+
+Vercel Cron calls these with GET and `Authorization: Bearer <CRON_SECRET>`; any
+other scheduler may use POST with the same header. The database is the queue,
+so running a job twice at once, or late, is safe.
+"""
+
+from fastapi import APIRouter, Depends
+
+from app.api.deps import Db, Email, require_cron
+from app.services import email_outbox
+
+router = APIRouter(prefix="/jobs", tags=["Jobs"], dependencies=[Depends(require_cron)])
+
+
+@router.api_route("/emails", methods=["GET", "POST"])
+async def send_emails(db: Db, email: Email) -> dict[str, int]:
+    """Sends due emails from the outbox, with retries."""
+    return await email_outbox.send_due(db, email)
+
+
+@router.api_route("/tick", methods=["GET", "POST"])
+async def tick(db: Db, email: Email) -> dict[str, dict[str, int]]:
+    """Every job in order. This is what the schedulers call."""
+    return {"emails": await email_outbox.send_due(db, email)}

@@ -1,0 +1,106 @@
+"""Stand-ins for every outside service, so tests never touch the network."""
+
+from typing import Any
+
+from app.clients.bible import BibleError, Passage
+from app.clients.email import EmailError, EmailMessage
+from app.clients.payments import (
+    CheckoutRequest,
+    CheckoutStart,
+    PaymentCheck,
+    PaymentError,
+    WebhookEvent,
+)
+
+
+class FakeEmail:
+    """Records sent emails. `fail_with` makes the next sends fail."""
+
+    name = "fake"
+
+    def __init__(self) -> None:
+        self.sent: list[EmailMessage] = []
+        self.fail_with: EmailError | None = None
+
+    async def send(self, message: EmailMessage) -> str:
+        if self.fail_with:
+            raise self.fail_with
+        self.sent.append(message)
+        return f"<msg-{len(self.sent)}@fake>"
+
+
+class FakeBible:
+    name = "fake"
+    bible_id = "fake-bible"
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+        self.verses: dict[str, str] = {"LUK.24.13-LUK.24.15": "[13] Two of them were going..."}
+
+    async def get_passage(self, passage_id: str) -> Passage:
+        self.calls.append(passage_id)
+        if passage_id not in self.verses:
+            raise BibleError("That passage was not found in this translation", 404)
+        return Passage(
+            passage_id=passage_id,
+            reference="Luke 24:13-15",
+            text=self.verses[passage_id],
+            copyright="Test translation, public domain",
+            bible_id=self.bible_id,
+        )
+
+
+class FakePayments:
+    """A payment provider whose answers the test controls."""
+
+    def __init__(self, name: str = "paystack") -> None:
+        self.name = name
+        self.checkouts: list[CheckoutRequest] = []
+        self.paid: dict[str, PaymentCheck] = {}
+        self.events: dict[str, WebhookEvent] = {}
+
+    async def start_checkout(self, request: CheckoutRequest) -> CheckoutStart:
+        self.checkouts.append(request)
+        return CheckoutStart(
+            url=f"https://pay.example/{request.reference}", provider_ref=request.reference
+        )
+
+    async def verify(self, provider_ref: str) -> PaymentCheck:
+        return self.paid.get(provider_ref, PaymentCheck(paid=False, amount_minor=0, currency=""))
+
+    def parse_webhook(self, body: bytes, headers: dict[str, str]) -> WebhookEvent:
+        signature = headers.get("x-test-signature", "")
+        if signature not in self.events:
+            raise PaymentError("Invalid signature", 401)
+        return self.events[signature]
+
+
+class FakeLiveKit:
+    """Records server API calls (mute, remove, end room, permissions)."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, Any]] = []
+        self.room = self
+
+    async def mute_published_track(self, request: Any) -> None:
+        self.calls.append(("mute", request))
+
+    async def remove_participant(self, request: Any) -> None:
+        self.calls.append(("remove", request))
+
+    async def delete_room(self, request: Any) -> None:
+        self.calls.append(("delete_room", request))
+
+    async def update_participant(self, request: Any) -> None:
+        self.calls.append(("update_participant", request))
+
+    async def get_participant(self, request: Any) -> Any:
+        self.calls.append(("get_participant", request))
+        return _Participant()
+
+    async def send_data(self, request: Any) -> None:
+        self.calls.append(("send_data", request))
+
+
+class _Participant:
+    tracks: list[Any] = []

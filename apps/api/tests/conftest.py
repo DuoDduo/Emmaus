@@ -19,3 +19,27 @@ TEST_ENV = {
 
 for name, value in TEST_ENV.items():
     os.environ.setdefault(name, value)
+
+import pytest  # noqa: E402  (after the environment is set)
+
+from tests.fakes import FakeBible, FakeEmail, FakeLiveKit, FakePayments  # noqa: E402
+from tests.test_tenancy import as_user, db  # noqa: E402, F401  (shared church fixtures)
+
+
+@pytest.fixture
+def fakes(as_user):  # noqa: F811
+    """Every outside service replaced by a fake for the duration of one test."""
+    from app.api import deps
+    from app.main import app
+
+    bag = {
+        "email": FakeEmail(),
+        "bible": FakeBible(),
+        "livekit": FakeLiveKit(),
+        "payments": {"paystack": FakePayments("paystack"), "stripe": FakePayments("stripe")},
+    }
+    app.dependency_overrides[deps.get_email_provider] = lambda: bag["email"]
+    app.dependency_overrides[deps.get_bible_provider] = lambda: bag["bible"]
+    app.dependency_overrides[deps.get_livekit] = lambda: bag["livekit"]
+    app.dependency_overrides[deps.get_payment_providers] = lambda: bag["payments"]
+    return bag

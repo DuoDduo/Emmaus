@@ -9,6 +9,7 @@
       "entrypoint": "app.main:app"
     }
   },
+  "crons": [{ "path": "/api/jobs/tick", "schedule": "0 6 * * *" }],
   "rewrites": [
     { "source": "/api/(.*)", "destination": { "service": "api" } },
     { "source": "/(.*)", "destination": { "service": "web" } }
