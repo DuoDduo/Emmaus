@@ -6,6 +6,7 @@ import { useMembers } from "@/features/members/api";
 import { useRecordings } from "@/features/recordings/api";
 import { useSessions } from "@/features/sessions/api";
 import { useChurch } from "../church-context";
+import { ManageShortcuts } from "./manage-shortcuts";
 import { SetupChecklist } from "./setup-checklist";
 
 function Stat({ label, value, href }: { label: string; value?: number; href: string }) {
@@ -47,6 +48,10 @@ export function AdminOverview() {
           />
         )}
       </div>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-title">Your tools</h2>
+        <ManageShortcuts />
+      </section>
       {isAdmin && <SetupChecklist />}
     </div>
   );
