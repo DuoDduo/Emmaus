@@ -2,12 +2,7 @@
 
 import "@livekit/components-styles";
 import type { GuestPass, SessionLinkPreview } from "@emmaus/shared";
-import {
-  AudioConference,
-  LiveKitRoom,
-  RoomAudioRenderer,
-  useRoomContext,
-} from "@livekit/components-react";
+import { AudioConference, LiveKitRoom, useRoomContext } from "@livekit/components-react";
 import { decodeMessage, encodeMessage } from "@emmaus/shared";
 import { useDataChannel } from "@livekit/components-react";
 import { Hand } from "lucide-react";
@@ -16,6 +11,11 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { Badge, Button, Card, CardEyebrow } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
 import { Conference } from "@/features/room/components/conference";
+import {
+  RoomStartAudio,
+  RoomVoiceAudio,
+  SpeakerVolumeButton,
+} from "@/features/room/components/speaker-volume";
 import { QuestionBox } from "@/features/questions/components/question-box";
 import { HandsQueue } from "@/features/room/components/hands-queue";
 import { ScreenNotice } from "@/features/room/components/mic-controls";
@@ -341,6 +341,7 @@ export function GuestRoom({ token, preview, pass, join, onLeft }: GuestRoomProps
               {church.name} · you are a guest as {pass.displayName}
             </p>
           </div>
+          <SpeakerVolumeButton />
           <GuestHandButton token={token} pass={pass} identity={join.identity} />
           <Badge>Guest</Badge>
         </header>
@@ -353,6 +354,7 @@ export function GuestRoom({ token, preview, pass, join, onLeft }: GuestRoomProps
           <div className="relative min-h-0 overflow-hidden">
             {isStudy || isLivestream ? <Conference /> : <AudioConference />}
             <GuestHands token={token} pass={pass} identity={join.identity} />
+            <RoomStartAudio />
           </div>
           <aside className="relative z-10 min-h-0 overflow-y-auto border-t border-line bg-bg p-3 text-text lg:border-l lg:border-t-0">
             <div className="mb-3 empty:hidden">
@@ -362,7 +364,7 @@ export function GuestRoom({ token, preview, pass, join, onLeft }: GuestRoomProps
           </aside>
         </div>
       </div>
-      {!isStudy && !isLivestream && <RoomAudioRenderer />}
+      {!isStudy && !isLivestream && <RoomVoiceAudio />}
     </LiveKitRoom>
   );
 }

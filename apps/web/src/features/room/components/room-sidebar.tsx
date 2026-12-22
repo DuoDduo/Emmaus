@@ -16,7 +16,7 @@ import { RecordingControl } from "@/features/recordings/components/recording-con
 import { cn } from "@/lib/cn";
 import { useChat, useEndRoom, useHands, useRefreshRoom, useWaiting } from "../room-api";
 import { useIsLeader } from "../use-is-leader";
-import { useRoomMessages } from "../use-room-messages";
+import { canLead, useRoomMessages } from "../use-room-messages";
 import { BiblePanel } from "./bible-panel";
 import { ChatPanel } from "./chat-panel";
 import { PeoplePanel } from "./people-panel";
@@ -115,7 +115,7 @@ export function RoomSidebar({ session }: { session: Session }) {
   }
 
   // Another person changed chat, hands or the waiting room: reload that part.
-  useRoomMessages((message) => {
+  useRoomMessages((message, _from, sender) => {
     if (message.type === "room.refresh") {
       if (message.what === "session") {
         // A leader changed a setting such as who may use their microphone.
@@ -132,7 +132,7 @@ export function RoomSidebar({ session }: { session: Session }) {
       refresh(message.what);
       flag(message.what === "chat" ? "chat" : "people");
     }
-    if (message.type === "bible.goto") flag("bible");
+    if (message.type === "bible.goto" && canLead(sender)) flag("bible");
     // A question has a time limit: take members straight to it.
     if (message.type === "quiz.question" && !isLeader) open("quiz");
     // The answer and the board, and the end of the quiz: take members there too.
