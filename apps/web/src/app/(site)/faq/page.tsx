@@ -103,7 +103,9 @@ export default function Page() {
         ))}
       </div>
       <p className="text-body">
-        Still stuck? <Link href="/contact">Write to us</Link>.
+        Still stuck? If you have an Emmaus account,{" "}
+        <Link href="/support">ask the Emmaus team</Link> and follow the answer in the app.
+        Otherwise, <Link href="/contact">write to us</Link>.
       </p>
     </PageShell>
   );

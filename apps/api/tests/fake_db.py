@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+_TICKET_NUMBERS = itertools.count(1)
+
 # Defaults the real schema applies on insert (see supabase/migrations).
 TABLE_DEFAULTS: dict[str, dict[str, Any]] = {
     "organizations": {
@@ -47,6 +49,32 @@ TABLE_DEFAULTS: dict[str, dict[str, Any]] = {
         "guest_id": None,
     },
     "notifications": {"read_at": None, "body": None, "link": None},
+    "platform_admins": {"role": "owner", "title": None},
+    "support_tickets": {
+        "status": "open",
+        "priority": "normal",
+        "category": "question",
+        "assignee_id": None,
+        "team_id": None,
+        "org_id": None,
+        "page": None,
+        "last_requester_reply_at": None,
+        "last_staff_reply_at": None,
+        "requester_seen_at": None,
+        "resolved_at": None,
+    },
+    "support_messages": {"internal": False, "from_staff": False},
+    "app_errors": {
+        "occurrences": 1,
+        "status": "new",
+        "assignee_id": None,
+        "team_id": None,
+        "last_profile_id": None,
+        "last_org_id": None,
+        "location": None,
+        "detail": None,
+        "resolved_at": None,
+    },
     "email_outbox": {
         "status": "queued",
         "attempts": 0,
@@ -156,6 +184,10 @@ class Query:
     def eq(self, column: str, value: Any) -> "Query":
         self.filters.append(lambda row: _same(_value(row, column), value))
         return self
+
+    @property
+    def not_(self) -> "_Not":
+        return _Not(self)
 
     def neq(self, column: str, value: Any) -> "Query":
         self.filters.append(lambda row: not _same(_value(row, column), value))
@@ -286,6 +318,19 @@ class Query:
         )
 
 
+class _Not:
+    """`query.not_.is_("column", "null")`: the column has a value."""
+
+    def __init__(self, query: Query) -> None:
+        self.query = query
+
+    def is_(self, column: str, value: Any) -> Query:
+        if value != "null":
+            raise AssertionError("the fake only supports not_.is_(column, 'null')")
+        self.query.filters.append(lambda row: _value(row, column) is not None)
+        return self.query
+
+
 class FakeDb:
     """`db.table(name)` like the real client; rows live in `tables`."""
 
@@ -306,6 +351,12 @@ class FakeDb:
             base["started_at"] = now
         if table == "bible_notes":
             base["updated_at"] = now
+        if table == "support_tickets":
+            base["number"] = 1000 + next(_TICKET_NUMBERS)
+            base["updated_at"] = now
+        if table == "app_errors":
+            base["first_seen_at"] = now
+            base["last_seen_at"] = now
         return {**base, **TABLE_DEFAULTS.get(table, {}), **row}
 
 

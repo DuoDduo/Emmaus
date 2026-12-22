@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
+import { ErrorReporter } from "@/components/layout/error-reporter";
 import { DialogProvider } from "@/components/ui/dialog-provider";
 import { UndoProvider } from "@/components/ui/undo";
 
@@ -18,6 +19,7 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <ErrorReporter />
       <DialogProvider>
         <UndoProvider>{children}</UndoProvider>
       </DialogProvider>

@@ -2,10 +2,10 @@
 
 import { useAsk, useConfirm } from "@/components/ui/dialog-provider";
 import type { ChurchStatus } from "@emmaus/shared";
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Badge, Button, Input, LoadingRows, Table, Td, Th } from "@/components/ui";
-import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
-import { useMe } from "@/features/auth/api";
+import { ErrorText } from "@/components/ui/spinner-text";
 import {
   usePlatformAudit,
   usePlatformChurches,
@@ -17,22 +17,8 @@ import {
   useSetUserSuspended,
 } from "../api";
 import { useDebounced } from "@/lib/use-debounced";
-import { ApplicationsPanel } from "./applications-panel";
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "Never");
-
-const SECTIONS = [
-  { id: "health", label: "Health" },
-  { id: "applications", label: "Applications" },
-  { id: "services", label: "Services" },
-  { id: "churches", label: "Churches" },
-  { id: "accounts", label: "Accounts" },
-  { id: "audit", label: "Audit log" },
-];
-
-const JUMP_LINK =
-  "flex h-10 shrink-0 items-center rounded-input px-3 text-small font-semibold " +
-  "text-text-2 no-underline hover:bg-panel hover:text-text";
 
 const LIST = "divide-y divide-line rounded-card border border-line bg-surface px-4";
 
@@ -43,41 +29,8 @@ const STATUS_TONE: Record<string, "success" | "warning" | "error" | "neutral"> =
   declined: "neutral",
 };
 
-/** Emmaus staff only. The API checks platform_admins on every call. */
-export function PlatformScreen() {
-  const me = useMe();
-  if (me.isPending) return <LoadingText>Checking your access…</LoadingText>;
-  if (!me.data?.isPlatformAdmin) {
-    return <p className="text-body text-text-2">This area is for Emmaus staff only.</p>;
-  }
-  return (
-    <div className="grid gap-8 lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-12">
-      <nav
-        aria-label="Platform sections"
-        className="-mx-1 flex gap-1 overflow-x-auto lg:sticky lg:top-24 lg:flex-col lg:self-start"
-      >
-        {SECTIONS.map((section) => (
-          <a key={section.id} href={`#${section.id}`} className={JUMP_LINK}>
-            {section.label}
-          </a>
-        ))}
-      </nav>
-      <div className="flex min-w-0 flex-col gap-12">
-        <HealthPanel />
-        <Panel id="applications" title="Church applications">
-          <ApplicationsPanel />
-        </Panel>
-        <ProvidersPanel />
-        <ChurchesPanel />
-        <UsersPanel />
-        <AuditPanel />
-      </div>
-    </div>
-  );
-}
-
 /** One section of the page: a heading on a rule, then its content. */
-function Panel({
+export function Panel({
   id,
   title,
   aside,
@@ -116,7 +69,7 @@ function Check({ label, ok, detail }: { label: string; ok?: boolean; detail?: st
   );
 }
 
-function HealthPanel() {
+export function HealthPanel() {
   const health = usePlatformHealth();
   const data = health.data;
   return (
@@ -168,7 +121,7 @@ function HealthPanel() {
   );
 }
 
-function ProvidersPanel() {
+export function ProvidersPanel() {
   const providers = useProviders();
   return (
     <Panel id="services" title="Services">
@@ -191,7 +144,13 @@ function ProvidersPanel() {
   );
 }
 
-function ChurchesPanel() {
+export function ChurchesPanel({
+  onOpen,
+  canAct,
+}: {
+  onOpen: (id: string) => void;
+  canAct: boolean;
+}) {
   const [search, setSearch] = useState("");
   const churches = usePlatformChurches(search);
   const ask = useAsk();
@@ -242,7 +201,13 @@ function ChurchesPanel() {
             {churches.data.map((church) => (
               <tr key={church.id}>
                 <Td>
-                  <span className="block font-semibold">{church.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => onOpen(church.id)}
+                    className="block text-left font-semibold underline-offset-2 hover:underline"
+                  >
+                    {church.name}
+                  </button>
                   <span className="text-text-2">/c/{church.slug}</span>
                 </Td>
                 <Td className="text-right tabular-nums">{church.members}</Td>
@@ -251,10 +216,12 @@ function ChurchesPanel() {
                   <Badge tone={STATUS_TONE[church.status] ?? "neutral"}>{church.status}</Badge>
                 </Td>
                 <Td className="text-right">
-                  <ChurchAction
-                    status={church.status}
-                    onChange={(next) => change(church.id, church.name, next)}
-                  />
+                  {canAct && (
+                    <ChurchAction
+                      status={church.status}
+                      onChange={(next) => change(church.id, church.name, next)}
+                    />
+                  )}
                 </Td>
               </tr>
             ))}
@@ -275,9 +242,12 @@ function ChurchAction({
 }) {
   if (status === "pending") {
     return (
-      <a href="#applications" className="whitespace-nowrap text-small font-semibold">
+      <Link
+        href="/platform?view=applications"
+        className="whitespace-nowrap text-small font-semibold"
+      >
         See applications
-      </a>
+      </Link>
     );
   }
   if (status === "declined") return null;
@@ -295,7 +265,15 @@ function ChurchAction({
   );
 }
 
-function UsersPanel() {
+export function UsersPanel({
+  onOpen,
+  canAct,
+  canDelete,
+}: {
+  onOpen: (id: string) => void;
+  canAct: boolean;
+  canDelete: boolean;
+}) {
   const [search, setSearch] = useState("");
   const users = usePlatformUsers(search);
   const suspend = useSetUserSuspended();
@@ -321,7 +299,7 @@ function UsersPanel() {
   }
 
   return (
-    <Panel id="accounts" title="Accounts">
+    <Panel id="accounts" title="People">
       <div className="max-w-md">
         <Input
           label="Search by name or email"
@@ -354,7 +332,13 @@ function UsersPanel() {
               return (
                 <tr key={user.id}>
                   <Td>
-                    <span className="block font-semibold">{user.displayName}</span>
+                    <button
+                      type="button"
+                      onClick={() => onOpen(user.id)}
+                      className="block text-left font-semibold underline-offset-2 hover:underline"
+                    >
+                      {user.displayName}
+                    </button>
                     <span className="break-all text-text-2">{user.email}</span>
                   </Td>
                   <Td className="text-right tabular-nums">{user.churches}</Td>
@@ -375,7 +359,7 @@ function UsersPanel() {
                   </Td>
                   <Td>
                     <span className="flex flex-wrap justify-end gap-2">
-                      {user.deletionRequestedAt && !user.isPlatformAdmin && (
+                      {canDelete && user.deletionRequestedAt && !user.isPlatformAdmin && (
                         <Button
                           size="sm"
                           variant="danger"
@@ -393,7 +377,7 @@ function UsersPanel() {
                           Delete account
                         </Button>
                       )}
-                      {!user.isPlatformAdmin && (
+                      {canAct && !user.isPlatformAdmin && (
                         <Button
                           size="sm"
                           variant={user.suspendedAt ? "secondary" : "ghost"}
@@ -414,13 +398,13 @@ function UsersPanel() {
   );
 }
 
-function AuditPanel() {
+export function AuditPanel() {
   const [filter, setFilter] = useState("");
   const action = useDebounced(filter);
   const audit = usePlatformAudit(action);
   const entries = audit.data?.pages.flat() ?? [];
   return (
-    <Panel id="audit" title="Audit log">
+    <Panel id="audit" title="Activity log">
       <Input
         label="Filter by action"
         hint="For example church_approved, suspended or member."

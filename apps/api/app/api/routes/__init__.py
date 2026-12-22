@@ -7,6 +7,7 @@ dependencies in app/api/deps.py.
 from app.api.routes import (
     bible,
     billing,
+    console,
     health,
     invitations,
     jobs,
@@ -23,6 +24,7 @@ from app.api.routes import (
     sessions,
     structure,
     study_questions,
+    support,
     webhooks,
 )
 
@@ -35,6 +37,9 @@ ROUTERS = [
     profiles.router,
     organizations.router,
     platform.router,
+    console.router,
+    support.router,
+    support.public_router,
     members.router,
     invitations.church_router,
     sessions.router,

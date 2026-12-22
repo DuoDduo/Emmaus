@@ -69,7 +69,9 @@ async def get_current_user(
         raise AppError(403, "No profile found for this account")
     if result.data[0].get("suspended_at"):
         raise AppError(403, "This account is suspended. Contact Emmaus support.")
-    return AuthUser.model_validate(result.data[0])
+    user = AuthUser.model_validate(result.data[0])
+    request.state.profile_id = user.id  # so an unexpected error can say whose request it was
+    return user
 
 
 CurrentUser = Annotated[AuthUser, Depends(get_current_user)]
@@ -137,14 +139,55 @@ def require_org_role(minimum: OrgRole):
     return check
 
 
-async def require_platform_admin(user: CurrentUser, db: Db) -> AuthUser:
-    """Emmaus staff only. The list is kept in platform_admins, edited only by SQL."""
+# Emmaus staff roles, lowest first. Viewers read; agents also answer support and work
+# errors; admins also act on churches and accounts and run teams; owners also manage staff.
+STAFF_ROLES = ("viewer", "agent", "admin", "owner")
+
+
+@dataclass
+class StaffContext:
+    """A member of Emmaus staff and their role in the console."""
+
+    user: AuthUser
+    role: str
+
+    @property
+    def id(self) -> Any:
+        return self.user.id
+
+    def at_least(self, minimum: str) -> bool:
+        return STAFF_ROLES.index(self.role) >= STAFF_ROLES.index(minimum)
+
+
+async def get_staff(user: CurrentUser, db: Db) -> StaffContext:
+    """Emmaus staff only. The list is kept in platform_admins; owners manage it from the
+    staff console (and the first owner is added with SQL)."""
     result = await (
-        db.table("platform_admins").select("profile_id").eq("profile_id", str(user.id)).execute()
+        db.table("platform_admins")
+        .select("profile_id, role")
+        .eq("profile_id", str(user.id))
+        .execute()
     )
     if not result.data:
         raise AppError(403, "This area is for Emmaus platform staff")
-    return user
+    role = result.data[0].get("role") or "owner"
+    return StaffContext(user=user, role=role if role in STAFF_ROLES else "viewer")
+
+
+async def require_platform_admin(staff: Annotated[StaffContext, Depends(get_staff)]) -> AuthUser:
+    """Any member of Emmaus staff (read access), as the signed-in person."""
+    return staff.user
+
+
+def require_staff(minimum: str):
+    """A dependency that lets Emmaus staff with `minimum` role or above through."""
+
+    async def check(staff: Annotated[StaffContext, Depends(get_staff)]) -> StaffContext:
+        if not staff.at_least(minimum):
+            raise AppError(403, f"Only Emmaus staff with the {minimum} role or above can do this")
+        return staff
+
+    return check
 
 
 def get_email_provider(request: Request) -> EmailProvider:
@@ -187,3 +230,7 @@ OrgPastor = Annotated[OrgContext, Depends(require_org_role("pastor"))]
 OrgAdmin = Annotated[OrgContext, Depends(require_org_role("admin"))]
 OrgOwner = Annotated[OrgContext, Depends(require_org_role("owner"))]
 PlatformAdmin = Annotated[AuthUser, Depends(require_platform_admin)]
+StaffViewer = Annotated[StaffContext, Depends(require_staff("viewer"))]
+StaffAgent = Annotated[StaffContext, Depends(require_staff("agent"))]
+StaffAdmin = Annotated[StaffContext, Depends(require_staff("admin"))]
+StaffOwner = Annotated[StaffContext, Depends(require_staff("owner"))]

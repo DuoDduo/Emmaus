@@ -232,3 +232,15 @@ without that key keeps library items until a leader deletes them. `organizations
 | `session_question_votes` | One vote per person per question | `voter` is a profile id or `guest_<id>` |
 
 Row-level security is on with no policies, so only the API reads and writes them.
+
+### Staff console (`20261222000200`)
+
+| Table | What it holds | Notes |
+| --- | --- | --- |
+| `platform_admins.role`, `title`, `added_by` | Each staff member's role | `owner`, `admin`, `agent` or `viewer`; existing staff became owners |
+| `staff_teams`, `staff_team_members` | Teams and who is on them | Starts with Support, Church success, Billing and Engineering |
+| `support_tickets` | Requests from members, leaders and applicants | Numbered from 1001; status, priority, category, assignee, team |
+| `support_messages` | The conversation | `internal` notes are never shown to the requester |
+| `app_errors` | Unexpected errors, grouped by a fingerprint | Count, first and last seen, status, assignee, team |
+
+Row-level security is on with no policies, so only the API reads and writes them.

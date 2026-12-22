@@ -43,7 +43,7 @@ export function AccountScreen() {
     <div className="flex flex-col gap-8">
       {me.isPlatformAdmin && (
         <Link href="/platform" className="self-start text-small font-semibold">
-          Open the platform admin area
+          Open the staff console
         </Link>
       )}
       {/* Who you are on the left; where you belong on the right. */}

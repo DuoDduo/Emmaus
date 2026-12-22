@@ -1,6 +1,16 @@
 "use client";
 
-import { Church, CircleHelp, House, LogOut, Moon, Sun, UserRound } from "lucide-react";
+import {
+  Church,
+  CircleHelp,
+  House,
+  LifeBuoy,
+  LogOut,
+  Moon,
+  ShieldCheck,
+  Sun,
+  UserRound,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -147,9 +157,17 @@ export function UserMenu() {
             <Item href="/" icon={<House size={18} aria-hidden />} onClick={close}>
               Emmaus home page
             </Item>
-            <Item href="/help" icon={<CircleHelp size={18} aria-hidden />} onClick={close}>
-              Help
+            <Item href="/support" icon={<LifeBuoy size={18} aria-hidden />} onClick={close}>
+              Help and support
             </Item>
+            <Item href="/help" icon={<CircleHelp size={18} aria-hidden />} onClick={close}>
+              Questions and answers
+            </Item>
+            {me?.isPlatformAdmin && (
+              <Item href="/platform" icon={<ShieldCheck size={18} aria-hidden />} onClick={close}>
+                Staff console
+              </Item>
+            )}
             <Item
               icon={dark ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
               onClick={toggleTheme}

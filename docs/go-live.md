@@ -134,12 +134,16 @@ fixed at build time.
 In the Supabase SQL Editor, with the email you signed up with:
 
 ```sql
-insert into platform_admins (profile_id, note)
-select id, 'Founder' from profiles where email = 'you@example.com';
+insert into platform_admins (profile_id, note, role)
+select id, 'Founder', 'owner' from profiles where email = 'you@example.com';
 ```
 
-**Check:** `https://<your address>/platform` opens, and **Services** shows which
-providers are set up (yes or no, never keys).
+That makes you the first owner. Everyone after you is added from the staff console
+(**Staff and teams**), by the email of their Emmaus account, as an owner, admin, agent or
+viewer.
+
+**Check:** `https://<your address>/platform` opens the staff console, and **System** shows
+which providers are set up (yes or no, never keys).
 
 ## 8. Email (Brevo)
 

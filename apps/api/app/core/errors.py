@@ -48,7 +48,39 @@ def register_error_handlers(app: FastAPI) -> None:
         return _error(exc.status_code, str(exc.detail))
 
     @app.exception_handler(Exception)
-    async def handle_unexpected(_: Request, exc: Exception) -> JSONResponse:
-        # Details go to the log, never to the caller.
+    async def handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
+        # Details go to the log and the staff console's error log, never to the caller.
         logger.exception("Unexpected error", exc_info=exc)
+        await _record_for_staff(request, exc)
         return _error(500, "Something went wrong. Please try again.")
+
+
+async def _record_for_staff(request: Request, exc: Exception) -> None:
+    """Adds the error to the staff console. Never raises."""
+    try:
+        from app.core.config import get_settings
+        from app.services import app_errors
+
+        db = getattr(request.app.state, "db", None)
+        if db is None:
+            return
+        route = request.scope.get("route")
+        location = f"{request.method} {getattr(route, 'path', request.url.path)}"
+        await app_errors.record(
+            db,
+            source="api",
+            kind=type(exc).__name__,
+            message=str(exc) or type(exc).__name__,
+            location=location,
+            detail=_trace(exc),
+            profile_id=getattr(request.state, "profile_id", None),
+            web_origin=get_settings().web_origin,
+        )
+    except Exception:
+        logger.exception("Could not record the error for staff")
+
+
+def _trace(exc: BaseException) -> str:
+    import traceback
+
+    return "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
