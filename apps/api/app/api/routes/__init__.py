@@ -22,6 +22,7 @@ from app.api.routes import (
     session_links,
     sessions,
     structure,
+    study_questions,
     webhooks,
 )
 
@@ -45,6 +46,7 @@ ROUTERS = [
     bible.router,
     billing.router,
     room.router,
+    study_questions.router,
     structure.router,
     webhooks.router,
     jobs.router,

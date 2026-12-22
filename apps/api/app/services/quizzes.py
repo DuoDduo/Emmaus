@@ -8,15 +8,25 @@ from uuid import UUID
 from postgrest.exceptions import APIError
 from supabase import AsyncClient
 
-from app.core.constants import UNIQUE_VIOLATION
+from app.core.constants import QUIZ_ANSWER_GRACE_MS, UNIQUE_VIOLATION
 from app.core.errors import AppError, not_found
+from app.core.quiz_templates import BY_ID as TEMPLATES_BY_ID
+from app.core.quiz_templates import TEMPLATES
 from app.schemas.quiz import (
     AnswerReceipt,
     LeaderboardEntry,
+    MyQuestionResult,
+    MyStanding,
     PublicQuestion,
+    QuestionCreate,
+    QuestionProgress,
+    QuestionResults,
     QuizCreate,
     QuizDetail,
     QuizSummary,
+    QuizTemplate,
+    RankedEntry,
+    Standings,
 )
 from app.services.quiz_scoring import is_within_time, score_answer
 from app.services.sessions import get_session_row
@@ -209,3 +219,231 @@ async def get_leaderboard(
         entry.correct += 1 if row["is_correct"] else 0
 
     return sorted(totals.values(), key=lambda e: e.points, reverse=True)[:10]
+
+
+# --- Ready-made quizzes ------------------------------------------------------------------
+
+
+def list_templates() -> list[QuizTemplate]:
+    return [
+        QuizTemplate(
+            id=t["id"],
+            title=t["title"],
+            description=t["description"],
+            questions=len(t["questions"]),
+        )
+        for t in TEMPLATES
+    ]
+
+
+async def create_from_template(
+    db: AsyncClient, org_id: UUID, session_id: UUID, template_id: str, created_by: UUID
+) -> QuizSummary:
+    """Copies a ready-made quiz into this session as a draft the church can run or edit."""
+    template = TEMPLATES_BY_ID.get(template_id)
+    if not template:
+        raise not_found("Ready-made quiz")
+    data = QuizCreate(
+        session_id=session_id,
+        title=template["title"],
+        questions=[QuestionCreate.model_validate(q) for q in template["questions"]],
+    )
+    return await create_quiz(db, org_id, data, created_by)
+
+
+# --- After each question: answer, counts and the board ---------------------------------------
+
+
+def _parse(value: str | datetime) -> datetime:
+    if isinstance(value, datetime):
+        return value
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def _rank(totals: dict[str, dict[str, Any]]) -> list[tuple[str, dict[str, Any]]]:
+    """Highest points first; equal points by name, so the order stays steady."""
+    return sorted(totals.items(), key=lambda item: (-item[1]["points"], item[1]["name"].lower()))
+
+
+def _totals(answers: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    totals: dict[str, dict[str, Any]] = {}
+    for row in answers:
+        entry = totals.setdefault(
+            row["profile_id"],
+            {
+                "name": (row.get("profiles") or {}).get("display_name") or "Member",
+                "points": 0,
+                "correct": 0,
+            },
+        )
+        entry["points"] += row["points"]
+        entry["correct"] += 1 if row["is_correct"] else 0
+    return totals
+
+
+async def _quiz_questions(db: AsyncClient, quiz_id: str) -> list[dict[str, Any]]:
+    result = await (
+        db.table("quiz_questions")
+        .select("id, position, opened_at")
+        .eq("quiz_id", quiz_id)
+        .order("position")
+        .execute()
+    )
+    return sorted(result.data, key=lambda q: q["position"])
+
+
+async def _answers(db: AsyncClient, question_ids: list[str]) -> list[dict[str, Any]]:
+    if not question_ids:
+        return []
+    result = await (
+        db.table("quiz_answers")
+        .select(
+            "question_id, profile_id, choice_index, is_correct, points, "
+            "profiles!profile_id(display_name)"
+        )
+        .in_("question_id", question_ids)
+        .execute()
+    )
+    return result.data
+
+
+async def question_results(
+    db: AsyncClient,
+    org_id: UUID,
+    question_id: UUID,
+    viewer_id: UUID,
+    viewer_is_leader: bool,
+    now: datetime | None = None,
+) -> QuestionResults:
+    """The right answer, how many picked each option, the top five so far (with where
+    each stood before this question) and the viewer's own result. Members see it once
+    the question's time is up; the leader running it can see it any time."""
+    now = now or datetime.now(UTC)
+    question = await _question_in_church(
+        db,
+        org_id,
+        question_id,
+        "id, quiz_id, position, prompt, options, correct_index, time_limit_seconds, opened_at",
+    )
+    if not question["opened_at"]:
+        raise AppError(409, "This question has not been shown yet")
+    quiz_status = (question.get("quizzes") or {}).get("status")
+    ends = _parse(question["opened_at"]).timestamp() * 1000 + (
+        question["time_limit_seconds"] * 1000 + QUIZ_ANSWER_GRACE_MS
+    )
+    if not viewer_is_leader and quiz_status != "closed" and now.timestamp() * 1000 < ends:
+        raise AppError(409, "Results appear when time is up")
+
+    questions = await _quiz_questions(db, question["quiz_id"])
+    shown = [q for q in questions if q["opened_at"] and q["position"] <= question["position"]]
+    answers = await _answers(db, [q["id"] for q in shown])
+    this_id = str(question["id"])
+    now_totals = _totals(answers)
+    before_totals = _totals([a for a in answers if a["question_id"] != this_id])
+    before_rank = {pid: i + 1 for i, (pid, _) in enumerate(_rank(before_totals))}
+    ranked = _rank(now_totals)
+    rank_of = {pid: i + 1 for i, (pid, _) in enumerate(ranked)}
+
+    mine = [a for a in answers if a["question_id"] == this_id]
+    counts = [0] * len(question["options"])
+    for row in mine:
+        if 0 <= row["choice_index"] < len(counts):
+            counts[row["choice_index"]] += 1
+
+    me = None
+    viewer = str(viewer_id)
+    if not viewer_is_leader or viewer in now_totals:
+        own = next((a for a in mine if a["profile_id"] == viewer), None)
+        by_question = {a["question_id"]: a for a in answers if a["profile_id"] == viewer}
+        streak = 0
+        for q in reversed(shown):
+            answer = by_question.get(q["id"])
+            if not answer or not answer["is_correct"]:
+                break
+            streak += 1
+        me = MyQuestionResult(
+            answered=own is not None,
+            correct=bool(own and own["is_correct"]),
+            points=own["points"] if own else 0,
+            total_points=now_totals.get(viewer, {}).get("points", 0),
+            rank=rank_of.get(viewer),
+            streak=streak,
+        )
+
+    return QuestionResults(
+        question_id=question["id"],
+        quiz_id=question["quiz_id"],
+        position=question["position"],
+        total_questions=len(questions),
+        is_last=question["position"] == questions[-1]["position"],
+        prompt=question["prompt"],
+        options=question["options"],
+        correct_index=question["correct_index"],
+        counts=counts,
+        answered=len(mine),
+        leaderboard=[
+            RankedEntry(
+                profile_id=pid,
+                display_name=entry["name"],
+                points=entry["points"],
+                correct=entry["correct"],
+                rank=i + 1,
+                previous_rank=before_rank.get(pid),
+            )
+            for i, (pid, entry) in enumerate(ranked[:5])
+        ],
+        me=me,
+    )
+
+
+async def question_progress(db: AsyncClient, org_id: UUID, question_id: UUID) -> QuestionProgress:
+    """How many have answered so far, for the leader's screen while the clock runs."""
+    await _question_in_church(db, org_id, question_id, "id")
+    result = await (
+        db.table("quiz_answers")
+        .select("profile_id", count="exact")
+        .eq("question_id", str(question_id))
+        .execute()
+    )
+    return QuestionProgress(answered=result.count or len(result.data))
+
+
+async def standings(
+    db: AsyncClient, org_id: UUID, quiz_id: UUID, viewer_id: UUID, viewer_is_leader: bool
+) -> Standings:
+    """The final board for the celebration. Members see it once the quiz has ended."""
+    quiz = await (
+        db.table("quizzes")
+        .select("status")
+        .eq("org_id", str(org_id))
+        .eq("id", str(quiz_id))
+        .limit(1)
+        .execute()
+    )
+    if not quiz.data:
+        raise not_found("Quiz")
+    if quiz.data[0]["status"] != "closed" and not viewer_is_leader:
+        raise AppError(409, "Results appear when the quiz ends")
+    questions = await _quiz_questions(db, str(quiz_id))
+    shown = [q for q in questions if q["opened_at"]]
+    totals = _totals(await _answers(db, [q["id"] for q in shown]))
+    ranked = _rank(totals)
+    me = None
+    for i, (pid, entry) in enumerate(ranked):
+        if pid == str(viewer_id):
+            me = MyStanding(rank=i + 1, points=entry["points"], correct=entry["correct"])
+    return Standings(
+        leaderboard=[
+            RankedEntry(
+                profile_id=pid,
+                display_name=entry["name"],
+                points=entry["points"],
+                correct=entry["correct"],
+                rank=i + 1,
+            )
+            for i, (pid, entry) in enumerate(ranked[:10])
+        ],
+        players=len(ranked),
+        questions=len(shown),
+        me=me,
+    )

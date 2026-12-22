@@ -75,3 +75,52 @@ export const QuizDetailSchema = QuizSummarySchema.extend({
 });
 
 export type QuizDetail = z.infer<typeof QuizDetailSchema>;
+
+/** A place on the board; `previousRank` is where they stood before this question. */
+export interface RankedEntry extends LeaderboardEntry {
+  rank: number;
+  previousRank: number | null;
+}
+
+export interface MyQuestionResult {
+  answered: boolean;
+  correct: boolean;
+  /** Points for this question. */
+  points: number;
+  totalPoints: number;
+  rank: number | null;
+  /** Correct answers in a row, ending with this one. */
+  streak: number;
+}
+
+/** After a question's time is up: the answer, the counts and the board so far. */
+export interface QuestionResults {
+  questionId: string;
+  quizId: string;
+  position: number;
+  totalQuestions: number;
+  isLast: boolean;
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  counts: number[];
+  answered: number;
+  leaderboard: RankedEntry[];
+  me: MyQuestionResult | null;
+}
+
+/** The final board, for the celebration. */
+export interface Standings {
+  leaderboard: RankedEntry[];
+  players: number;
+  questions: number;
+  me: { rank: number; points: number; correct: number } | null;
+}
+
+/** A ready-made quiz a leader can add in one tap. */
+export interface QuizTemplate {
+  id: string;
+  title: string;
+  description: string;
+  questions: number;
+}

@@ -28,7 +28,8 @@ from app.core.errors import AppError, not_found
 from app.core.identity import guest_identity
 from app.schemas.guest import GuestJoinResult, GuestPass, GuestRequest
 from app.schemas.room import ChatMessage, RaisedHand
-from app.services import attendance, live_room, mics
+from app.schemas.study_question import StudyQuestion, StudyQuestionCreate
+from app.services import attendance, live_room, mics, study_questions
 
 # Guests one session can hold, so a shared link cannot be used to flood the room.
 MAX_GUESTS = 300
@@ -237,4 +238,42 @@ async def set_hand(
         .update({"hand_raised_at": _now() if raised else None})
         .eq("id", str(guest["id"]))
         .execute()
+    )
+
+
+# --- The question box -------------------------------------------------------------------
+
+
+async def list_questions(
+    db: AsyncClient, token: str, guest_id: UUID, key: str | None
+) -> list[StudyQuestion]:
+    session, guest = await _guest(db, token, guest_id, key)
+    _require_in_room(guest)
+    return await study_questions.list_questions(
+        db, session["org_id"], session["id"], guest_identity(guest["id"]), False
+    )
+
+
+async def ask_question(
+    db: AsyncClient, token: str, guest_id: UUID, key: str | None, data: StudyQuestionCreate
+) -> StudyQuestion:
+    session, guest = await _guest(db, token, guest_id, key)
+    _require_in_room(guest)
+    return await study_questions.ask(
+        db,
+        session["org_id"],
+        session,
+        data,
+        guest=guest,
+        name=live_room.guest_label(guest["display_name"]),
+    )
+
+
+async def vote_question(
+    db: AsyncClient, token: str, guest_id: UUID, key: str | None, question_id: UUID, on: bool
+) -> StudyQuestion:
+    session, guest = await _guest(db, token, guest_id, key)
+    _require_in_room(guest)
+    return await study_questions.vote(
+        db, session["org_id"], session["id"], question_id, guest_identity(guest["id"]), on
     )

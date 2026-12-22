@@ -77,6 +77,11 @@ schemas in [`packages/shared/src/schemas`](../packages/shared/src/schemas).
 | POST | `/quizzes/questions/:id/answers` | Member | `{ choiceIndex }` | `{ accepted: true }` (201) |
 | POST | `/quizzes/:id/close` | Leader | | 204 |
 | GET | `/quizzes/:id/results` | Member (after close) | | `LeaderboardEntry[]` (top 10) |
+| GET | `/quizzes/questions/:id/results` | Member (after the clock, plus 2 s) | | `QuestionResults`: the answer, how many picked each option, the top five with their earlier place, and your own points, place and streak |
+| GET | `/quizzes/questions/:id/progress` | Leader | | `{ answered }` while a question is open |
+| GET | `/quizzes/:id/standings` | Member (after close) | | `Standings`: top ten, players, questions and your own place |
+| GET | `/quizzes/templates` | Leader | | Ready-made Bible quizzes (`QuizTemplate[]`) |
+| POST | `/quizzes/from-template` | Leader | `{ sessionId, templateId }` | Copies a ready-made quiz into the session as a draft |
 
 ### Recordings
 
@@ -170,11 +175,12 @@ Each is checked with Zod when it arrives; anything invalid is ignored.
 | `bible.seen` | Member | `reference` | Tells the leader that passage is now on this person's screen; the leader sees how many people have it. The leader sends `bible.goto` again when someone joins late |
 | `bible.highlight` | Leader | `reference`, `verses` | Highlights verses |
 | `hand.raise` | Anyone | `raised` | Shows a raised hand |
-| `reaction` | Anyone | `emoji` (🙏 ❤️ 🙌 👍 🔥) | Shows a reaction |
+| `reaction` | Anyone | `emoji` (🙏 ❤️ 👏 🙌 🔥 😂 👍) | Shows a reaction |
 | `quiz.question` | Leader | `questionId`, `prompt`, `options`, `timeLimitSeconds` | Opens a question for everyone (never includes the answer) |
-| `quiz.results` | Leader | `quizId` | Shows the results board |
+| `quiz.reveal` | Leader | `quizId`, `questionId` | Shows the answer and the leaderboard after a question |
+| `quiz.results` | Leader | `quizId` | Ends the quiz with the podium and celebration |
 | `recording.state` | Leader | `recording` | Shows or hides the recording indicator |
-| `room.refresh` | Anyone | `what`: `chat`, `hands`, `waiting` or `session` | Others reload that part from the API |
+| `room.refresh` | Anyone | `what`: `chat`, `hands`, `waiting`, `session` or `questions` | Others reload that part from the API |
 
 ### Added after the enterprise phases
 
@@ -264,8 +270,26 @@ account. The guest's private key comes back once and is sent as the `X-Guest-Key
 | GET, POST | `/public/session-links/:token/guests/:guestId/messages` | Guest | Room chat |
 | GET | `/public/session-links/:token/guests/:guestId/hands` | Guest | Raised hands |
 | PUT | `/public/session-links/:token/guests/:guestId/hand` | Guest | `{ raised }` |
+| GET, POST | `/public/session-links/:token/guests/:guestId/questions` | Guest | The study's question box; `{ body, anonymous }` |
+| PUT | `/public/session-links/:token/guests/:guestId/questions/:questionId/vote` | Guest | `{ voted }` |
 
 In the room a guest's identity is `guest_<id>` and their name shows as "Name (guest)". The
 leader routes for the waiting room, hands, mute, "let speak" and remove take a member's
 profile id or a guest's `guest_<id>`. Removing someone (member or guest) takes them out of the
 room; if they ask to join again they wait until a leader lets them back in.
+
+### Question box for a study
+
+Questions people send in for the person leading a study, kept apart from the chat. Anyone in
+the session can ask (three a minute), with or without their name, and vote for questions
+they also want answered. Leaders mark them answered, open them again or hide them.
+
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| GET | `/sessions/:id/questions` | Member | Waiting first, then by votes. Hidden ones only for leaders |
+| POST | `/sessions/:id/questions` | Member | `{ body, anonymous }` (3 to 500 characters) |
+| PUT | `/sessions/:id/questions/:questionId/vote` | Member | `{ voted }` |
+| PATCH | `/sessions/:id/questions/:questionId` | Leader | `{ status }`: `open`, `answered` or `hidden` |
+| DELETE | `/sessions/:id/questions/:questionId` | Member (own) | Only while it is still waiting |
+
+The tables come from `supabase/migrations/20261222000100_study_questions.sql`.

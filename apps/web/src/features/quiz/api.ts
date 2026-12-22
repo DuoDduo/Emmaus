@@ -4,8 +4,11 @@ import type {
   CreateQuizInput,
   LeaderboardEntry,
   PublicQuestion,
+  QuestionResults,
   QuizDetail,
   QuizSummary,
+  QuizTemplate,
+  Standings,
 } from "@emmaus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useChurch } from "@/features/church/church-context";
@@ -16,6 +19,12 @@ export const quizKeys = {
   forSession: (slug: string, sessionId: string) =>
     ["quizzes", slug, "session", sessionId] as const,
   results: (slug: string, quizId: string) => ["quizzes", slug, quizId, "results"] as const,
+  standings: (slug: string, quizId: string) => ["quizzes", slug, quizId, "standings"] as const,
+  question: (slug: string, questionId: string) =>
+    ["quizzes", slug, "question", questionId] as const,
+  progress: (slug: string, questionId: string) =>
+    ["quizzes", slug, "question", questionId, "progress"] as const,
+  templates: (slug: string) => ["quizzes", slug, "templates"] as const,
 };
 
 interface AnswerInput {
@@ -81,5 +90,64 @@ export function useCloseQuiz(sessionId: string) {
     mutationFn: (quizId: string) => post<void>(church.api(`/quizzes/${quizId}/close`)),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: quizKeys.forSession(church.slug, sessionId) }),
+  });
+}
+
+/** After a question's time is up: the answer, how many picked each option, the board. */
+export function useQuestionResults(questionId: string | undefined) {
+  const church = useChurch();
+  return useQuery({
+    queryKey: quizKeys.question(church.slug, questionId ?? ""),
+    queryFn: () => api<QuestionResults>(church.api(`/quizzes/questions/${questionId}/results`)),
+    enabled: Boolean(questionId),
+    // The clock may end a moment before the server agrees; try again shortly.
+    retry: 3,
+    retryDelay: 1500,
+  });
+}
+
+/** Leaders: how many have answered the open question, every two seconds. */
+export function useQuestionProgress(questionId: string | undefined, running: boolean) {
+  const church = useChurch();
+  return useQuery({
+    queryKey: quizKeys.progress(church.slug, questionId ?? ""),
+    queryFn: () =>
+      api<{ answered: number }>(church.api(`/quizzes/questions/${questionId}/progress`)),
+    enabled: Boolean(questionId) && running,
+    refetchInterval: running ? 2000 : false,
+  });
+}
+
+/** The final board, for the celebration. */
+export function useStandings(quizId: string | undefined) {
+  const church = useChurch();
+  return useQuery({
+    queryKey: quizKeys.standings(church.slug, quizId ?? ""),
+    queryFn: () => api<Standings>(church.api(`/quizzes/${quizId}/standings`)),
+    enabled: Boolean(quizId),
+    retry: 3,
+    retryDelay: 1500,
+  });
+}
+
+/** Leaders: the ready-made Bible quizzes. */
+export function useQuizTemplates(enabled = true) {
+  const church = useChurch();
+  return useQuery({
+    queryKey: quizKeys.templates(church.slug),
+    queryFn: () => api<QuizTemplate[]>(church.api("/quizzes/templates")),
+    enabled,
+    staleTime: Infinity,
+  });
+}
+
+/** Leaders: add a ready-made quiz to a session. */
+export function useAddTemplate(sessionId: string) {
+  const church = useChurch();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (templateId: string) =>
+      post<QuizSummary>(church.api("/quizzes/from-template"), { sessionId, templateId }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: quizKeys.all(church.slug) }),
   });
 }

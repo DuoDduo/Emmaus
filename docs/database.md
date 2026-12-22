@@ -223,3 +223,12 @@ one leader (`leader@emmaus.test`), one group and three upcoming sessions.
 The Free plan gains recording, 5 GB of storage and `recording_retention_days: 7`. A plan
 without that key keeps library items until a leader deletes them. `organizations` gains
 `requested_plan`, the plan chosen when applying (every church starts on Free).
+
+### Question box (`20261222000100`)
+
+| Table | What it holds | Notes |
+| --- | --- | --- |
+| `session_questions` | Questions sent in for a study | `profile_id` or `guest_id`; `author_name` is empty when asked without a name; `status` is `open`, `answered` or `hidden`; `votes` is a count |
+| `session_question_votes` | One vote per person per question | `voter` is a profile id or `guest_<id>` |
+
+Row-level security is on with no policies, so only the API reads and writes them.

@@ -36,6 +36,16 @@ TABLE_DEFAULTS: dict[str, dict[str, Any]] = {
     "organization_members": {"role": "member", "status": "active"},
     "invitations": {"accepted_at": None, "revoked_at": None},
     "sessions": {"status": "scheduled", "description": None, "ends_at": None},
+    "quizzes": {"status": "draft"},
+    "quiz_questions": {"opened_at": None, "time_limit_seconds": 20},
+    "session_questions": {
+        "status": "open",
+        "votes": 0,
+        "answered_at": None,
+        "answered_by": None,
+        "profile_id": None,
+        "guest_id": None,
+    },
     "notifications": {"read_at": None, "body": None, "link": None},
     "email_outbox": {
         "status": "queued",
@@ -77,6 +87,7 @@ RELATIONS: dict[str, tuple[str, str]] = {
     "plans": ("plans", "plan_id"),
     "profiles": ("profiles", "profile_id"),
     "media_series": ("media_series", "series_id"),
+    "quizzes": ("quizzes", "quiz_id"),
 }
 
 # Tables with two foreign keys to profiles. PostgREST answers an unhinted
@@ -232,10 +243,11 @@ class Query:
         return self
 
     def _matching(self) -> list[dict[str, Any]]:
+        # Filters on an embedded table ("quizzes.org_id") read the embedded row.
         return [
             row
             for row in self.db.tables.setdefault(self.table, [])
-            if all(check(row) for check in self.filters)
+            if all(check(self._embed(row) if self.embeds else row) for check in self.filters)
         ]
 
     async def execute(self) -> Result:

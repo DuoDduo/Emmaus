@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Badge, Button, buttonStyles, Card, CardEyebrow, Checkbox, Notice } from "@/components/ui";
 import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
 import { useChurch } from "@/features/church/church-context";
+import { SessionQuestionBox } from "@/features/questions/components/session-question-box";
 import { SessionQuizzes } from "@/features/quiz/components/session-quizzes";
 import { SessionRecordings } from "@/features/recordings/components/session-recordings";
 import { AttendancePanel } from "@/features/structure/components/attendance-panel";
@@ -144,6 +145,16 @@ export function SessionManage({ sessionId }: { sessionId: string }) {
         <AttendancePanel sessionId={session.id} title={session.title} />
       )}
       <SessionQuizzes sessionId={session.id} />
+      {session.status !== "cancelled" && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-title">Questions for the study</h2>
+          <p className="text-small text-text-2">
+            Questions people sent in, before or during the session. Mark each one answered when it
+            has been dealt with.
+          </p>
+          <SessionQuestionBox sessionId={session.id} isLeader />
+        </section>
+      )}
       <SessionRecordings sessionId={session.id} />
     </div>
   );

@@ -15,3 +15,4 @@ export * from "./schemas/quiz";
 export * from "./schemas/recording";
 export * from "./schemas/reminder";
 export * from "./schemas/session";
+export * from "./schemas/study-question";

@@ -20,11 +20,14 @@ import { useRoomMessages } from "../use-room-messages";
 import { BiblePanel } from "./bible-panel";
 import { ChatPanel } from "./chat-panel";
 import { PeoplePanel } from "./people-panel";
+import { questionKeys } from "@/features/questions/api";
+import { RoomQuestionBox } from "@/features/questions/components/session-question-box";
 
-type Tab = "bible" | "chat" | "people" | "quiz";
+type Tab = "bible" | "chat" | "questions" | "people" | "quiz";
 const TABS: { id: Tab; label: string }[] = [
   { id: "bible", label: "Bible" },
   { id: "chat", label: "Chat" },
+  { id: "questions", label: "Q&A" },
   { id: "people", label: "People" },
   { id: "quiz", label: "Quiz" },
 ];
@@ -88,6 +91,7 @@ export function RoomSidebar({ session }: { session: Session }) {
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({
     bible: null,
     chat: null,
+    questions: null,
     people: null,
     quiz: null,
   });
@@ -118,13 +122,23 @@ export function RoomSidebar({ session }: { session: Session }) {
         void queryClient.invalidateQueries({ queryKey: sessionKeys.detail(slug, session.id) });
         return;
       }
+      if (message.what === "questions") {
+        void queryClient.invalidateQueries({
+          queryKey: questionKeys.forSession(slug, session.id),
+        });
+        flag("questions");
+        return;
+      }
       refresh(message.what);
       flag(message.what === "chat" ? "chat" : "people");
     }
     if (message.type === "bible.goto") flag("bible");
     // A question has a time limit: take members straight to it.
     if (message.type === "quiz.question" && !isLeader) open("quiz");
-    if (message.type === "quiz.results") flag("quiz");
+    // The answer and the board, and the end of the quiz: take members there too.
+    if ((message.type === "quiz.reveal" || message.type === "quiz.results") && !isLeader) {
+      open("quiz");
+    }
   });
 
   function onTabKey(event: KeyboardEvent<HTMLButtonElement>) {
@@ -163,7 +177,7 @@ export function RoomSidebar({ session }: { session: Session }) {
         <div className="hidden lg:block">
           <RecordingControl sessionId={session.id} isLeader={isLeader} />
         </div>
-        <div role="tablist" aria-label="Session tools" className="grid grid-cols-4 gap-1">
+        <div role="tablist" aria-label="Session tools" className="grid grid-cols-5 gap-1">
           {TABS.map((item) => {
             const selected = tab === item.id;
             const count = counts[item.id] ?? 0;
@@ -210,6 +224,9 @@ export function RoomSidebar({ session }: { session: Session }) {
         </TabPanel>
         <TabPanel id="chat" current={tab}>
           <ChatPanel sessionId={session.id} />
+        </TabPanel>
+        <TabPanel id="questions" current={tab}>
+          <RoomQuestionBox sessionId={session.id} isLeader={isLeader} />
         </TabPanel>
         <TabPanel id="people" current={tab}>
           <PeoplePanel sessionId={session.id} />
