@@ -16,6 +16,8 @@ import { RaiseHandButton } from "./raise-hand-button";
 import { RoomHands } from "./room-hands";
 import { Conference } from "./conference";
 import { RoomSidebar } from "./room-sidebar";
+import { ScriptureStage } from "./scripture-stage";
+import { SharedScriptureProvider } from "../shared-scripture";
 import { useIsLeader } from "../use-is-leader";
 import { ROOM_OPTIONS } from "../room-options";
 
@@ -108,48 +110,52 @@ export function RoomView({ session, join }: RoomViewProps) {
       data-lk-theme="default"
       className="emmaus-room h-dvh"
     >
-      <div className="flex h-full flex-col">
-        {/* Where am I: the session's name and kind, always in view. */}
-        <header
-          className={cn(
-            "flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4 text-text",
-          )}
-        >
-          <div className="flex min-w-0 flex-1 flex-col">
-            <p className="truncate font-display text-title text-text">{session.title}</p>
-            <p className="truncate text-small text-text-2">
-              {KIND_LABELS[session.kind]}
-              {session.passage && ` · ${session.passage}`}
-            </p>
-          </div>
-          <RaiseHandButton sessionId={session.id} />
-          {/* Phones: recording lives here, always in view (the side panel has it on wide
+      <SharedScriptureProvider>
+        <div className="flex h-full flex-col">
+          {/* Where am I: the session's name and kind, always in view. */}
+          <header
+            className={cn(
+              "flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4 text-text",
+            )}
+          >
+            <div className="flex min-w-0 flex-1 flex-col">
+              <p className="truncate font-display text-title text-text">{session.title}</p>
+              <p className="truncate text-small text-text-2">
+                {KIND_LABELS[session.kind]}
+                {session.passage && ` · ${session.passage}`}
+              </p>
+            </div>
+            <RaiseHandButton sessionId={session.id} />
+            {/* Phones: recording lives here, always in view (the side panel has it on wide
               screens). */}
-          <div className="lg:hidden">
-            <HeaderRecording sessionId={session.id} />
-          </div>
-          {session.status === "live" && <Badge tone="live">Live</Badge>}
-        </header>
+            <div className="lg:hidden">
+              <HeaderRecording sessionId={session.id} />
+            </div>
+            {session.status === "live" && <Badge tone="live">Live</Badge>}
+          </header>
 
-        {/* Phones: video on top, tools below, each with its share of the height. */}
-        <div
-          className={cn(
-            "grid min-h-0 flex-1 grid-rows-[minmax(0,0.9fr)_minmax(0,1.1fr)]",
-            "lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-1",
-          )}
-        >
-          {/* overflow-hidden keeps the video's controls from spilling over the tools below. */}
-          <div className="relative min-h-0 overflow-hidden">
-            {isStudy || isLivestream ? <Conference /> : <AudioConference />}
-            <RoomHands sessionId={session.id} />
-            <Reactions />
-          </div>
+          {/* Phones: video on top, tools below, each with its share of the height. */}
+          <div
+            className={cn(
+              "grid min-h-0 flex-1 grid-rows-[minmax(0,0.9fr)_minmax(0,1.1fr)]",
+              "lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-1",
+            )}
+          >
+            {/* overflow-hidden keeps the video's controls from spilling over the tools below. */}
+            <div className="relative min-h-0 overflow-hidden">
+              {isStudy || isLivestream ? <Conference /> : <AudioConference />}
+              <RoomHands sessionId={session.id} />
+              {/* The passage a leader shows goes over the video, for everyone. */}
+              <ScriptureStage />
+              <Reactions />
+            </div>
 
-          <div className="relative z-10 grid min-h-0">
-            <RoomSidebar session={session} />
+            <div className="relative z-10 grid min-h-0">
+              <RoomSidebar session={session} />
+            </div>
           </div>
         </div>
-      </div>
+      </SharedScriptureProvider>
 
       {/* VideoConference plays audio itself; the voice layout needs the renderer. */}
       {!isStudy && !isLivestream && <RoomAudioRenderer />}

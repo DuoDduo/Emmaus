@@ -1,0 +1,122 @@
+"use client";
+
+import { BookOpen, ChevronDown } from "lucide-react";
+import { useState } from "react";
+import { Button } from "@/components/ui";
+import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
+import { cn } from "@/lib/cn";
+import { useBiblePassage } from "../bible-api";
+import { useSharedScripture } from "../shared-scripture";
+import { useIsLeader } from "../use-is-leader";
+
+/**
+ * The passage a leader is showing, over the video, so nobody has to find the Bible tab.
+ * Everyone can tuck it away to see faces again and bring it back with one tap. Leaders
+ * also see how many screens have it, and can stop showing it for everyone.
+ * Must be inside <SharedScriptureProvider>.
+ */
+export function ScriptureStage() {
+  const isLeader = useIsLeader();
+  const scripture = useSharedScripture();
+  const passage = useBiblePassage(scripture.showing ?? "");
+  const [stopping, setStopping] = useState(false);
+  const [error, setError] = useState<string>();
+
+  if (!scripture.showing) return null;
+  const title = passage.data?.reference || scripture.showing;
+
+  if (scripture.hidden) {
+    return (
+      <button
+        type="button"
+        onClick={() => scripture.setHidden(false)}
+        className={cn(
+          "absolute left-3 top-3 z-20 flex max-w-[calc(100%-1.5rem)] items-center gap-2",
+          "rounded-pill border border-line bg-surface px-3 py-2 text-small font-semibold",
+          "text-text shadow-md hover:bg-panel",
+        )}
+      >
+        <BookOpen size={16} aria-hidden className="shrink-0" />
+        <span className="truncate">{title}</span>
+        <span className="shrink-0 text-text-2">Show</span>
+      </button>
+    );
+  }
+
+  async function stop() {
+    setStopping(true);
+    setError(undefined);
+    try {
+      await scripture.stop();
+    } catch {
+      setError("The room did not get that. Check your connection and try again.");
+    } finally {
+      setStopping(false);
+    }
+  }
+
+  const status =
+    scripture.total === 0
+      ? "Nobody else is here yet"
+      : `On ${scripture.seen} of ${scripture.total} screens`;
+
+  return (
+    <section
+      aria-label={`Scripture: ${title}`}
+      aria-live="polite"
+      className="absolute inset-2 z-20 flex justify-center sm:inset-4"
+    >
+      <div
+        className={cn(
+          "flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-card border",
+          "border-line bg-surface text-text shadow-lg",
+        )}
+      >
+        <header className="flex items-start gap-3 border-b border-line px-4 py-3">
+          <BookOpen size={20} aria-hidden className="mt-1 shrink-0 text-text-2" />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <p className="text-label font-semibold uppercase text-text-2">
+              {isLeader ? `Showing to everyone · ${status}` : "The leader is showing"}
+            </p>
+            <h2 className="font-display text-title text-text sm:text-h2">{title}</h2>
+          </div>
+          <div className="flex shrink-0 flex-wrap justify-end gap-2">
+            {isLeader && (
+              <Button size="sm" variant="secondary" disabled={stopping} onClick={stop}>
+                {stopping ? "Stopping…" : "Stop showing"}
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => scripture.setHidden(true)}
+              aria-label="Hide the passage to see the video"
+            >
+              <ChevronDown size={18} aria-hidden />
+              <span className="hidden sm:inline">Hide</span>
+            </Button>
+          </div>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+          {passage.isLoading && <LoadingText />}
+          {passage.isError && <ErrorText>{passage.error.message}</ErrorText>}
+          {passage.data && (
+            <>
+              <p className="whitespace-pre-line font-display text-scripture text-text">
+                {passage.data.text}
+              </p>
+              {passage.data.copyright && (
+                <p className="mt-3 text-small text-text-2">{passage.data.copyright}</p>
+              )}
+            </>
+          )}
+        </div>
+        {error && (
+          <div className="border-t border-line px-4 py-2">
+            <ErrorText>{error}</ErrorText>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

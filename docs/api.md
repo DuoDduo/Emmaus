@@ -172,7 +172,8 @@ Each is checked with Zod when it arrives; anything invalid is ignored.
 
 | Type | Sent by | Fields | Effect |
 | --- | --- | --- | --- |
-| `bible.goto` | Leader | `reference` | Everyone's Bible panel moves to the passage |
+| `bible.goto` | Leader | `reference` | The passage appears over the video on everyone's screen, and their Bible panel moves to it |
+| `bible.clear` | Leader | | Takes the passage off everyone's screen |
 | `bible.seen` | Member | `reference` | Tells the leader that passage is now on this person's screen; the leader sees how many people have it. The leader sends `bible.goto` again when someone joins late |
 | `bible.highlight` | Leader | `reference`, `verses` | Highlights verses |
 | `hand.raise` | Anyone | `raised` | Shows a raised hand |

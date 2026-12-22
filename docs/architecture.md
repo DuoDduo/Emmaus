@@ -98,8 +98,16 @@ sequenceDiagram
     L->>LB: Types "Luke 24:13-35", presses "Show everyone"
     LB->>LK: data message { type: "bible.goto", reference }
     LK->>MB: Same message to everyone in the room
-    MB->>MB: Validate with Zod, then move the Bible panel
+    MB->>MB: Validate with Zod, show the passage over the video, move the Bible panel
+    MB->>LK: { type: "bible.seen", reference }
+    LK->>LB: The leader sees "On 12 of 14 screens"
+    L->>LB: Presses "Stop showing"
+    LB->>LK: { type: "bible.clear" }
+    LK->>MB: The passage leaves everyone's screen
 ```
+
+Each member can tuck the passage away to see the video and bring it back with one tap.
+The Bible tab keeps the passage for reading after it leaves the screen.
 
 All message types are defined once in `packages/shared/src/realtime.ts` and
 listed in [api.md](api.md#room-messages).
