@@ -56,11 +56,11 @@ export function ErrorsView() {
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex items-center gap-2">
                     <Badge>{entry.source === "api" ? "Server" : "Browser"}</Badge>
-                    <span className="truncate text-body font-semibold text-text">
+                    <span className="min-w-0 truncate text-body font-semibold text-text">
                       {entry.kind}: {entry.message}
                     </span>
                   </span>
-                  <span className="truncate text-small text-text-2">
+                  <span className="min-w-0 truncate text-small text-text-2">
                     {entry.location ?? "Unknown place"}
                     {entry.assigneeName ? ` · ${entry.assigneeName}` : ""}
                   </span>
@@ -105,9 +105,9 @@ export function ErrorDetail({ id, me }: { id: string; me: StaffMember }) {
         <h2 className="text-h2 break-words">{data.kind}</h2>
         <p className="text-body text-text">{data.message}</p>
       </div>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-w-0 flex-col gap-3">
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-3">
             <Card className="flex flex-col gap-1">
               <CardEyebrow>Times seen</CardEyebrow>
               <span className="font-display text-h2 tabular-nums">{data.occurrences}</span>

@@ -81,7 +81,7 @@ export function HealthPanel() {
       {health.isPending && <LoadingRows rows={1} />}
       {health.isError && <ErrorText>{health.error.message}</ErrorText>}
       {data && (
-        <div className="grid gap-6 xl:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-2">
           <ul className={LIST}>
             <Check
               label="Database"

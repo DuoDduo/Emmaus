@@ -40,7 +40,7 @@ export function StaffView({ me }: { me: StaffMember }) {
       <section className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <h2 className="text-title">Staff</h2>
-          <ul className="grid gap-1 text-small text-text-2 sm:grid-cols-2">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-1 text-small text-text-2 sm:grid-cols-2">
             {STAFF_ROLES.map((role) => (
               <li key={role}>
                 <span className="font-semibold text-text">{ROLE_LABELS[role]}:</span>{" "}
@@ -134,7 +134,7 @@ function InviteStaff({ teams }: { teams: Team[] }) {
             then set up two-step sign-in with an authenticator app. The link works for 7 days.
           </p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
           <Input
             label="Email"
             type="email"
@@ -299,7 +299,7 @@ function StaffCard({
       </div>
       {editing && (
         <div className="flex flex-col gap-3 border-t border-line pt-3">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
             <Select
               label="Role"
               value={person.role}
@@ -388,7 +388,7 @@ function TeamsSection({ canManage }: { canManage: boolean }) {
       </div>
       {teams.isPending && <LoadingRows rows={2} />}
       {teams.isError && <ErrorText>{teams.error.message}</ErrorText>}
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
         {teams.data?.map((team) => (
           <Card key={team.id} className="flex flex-col gap-2">
             <div className="flex items-start justify-between gap-3">

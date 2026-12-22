@@ -48,7 +48,7 @@ export function ApplicationsPanel() {
               <p className="font-display text-title">{church.name}</p>
               <p className="text-small text-text-2">/c/{church.slug}</p>
             </div>
-            <dl className="grid gap-x-6 gap-y-1.5 text-small sm:grid-cols-[9rem_1fr]">
+            <dl className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-1.5 text-small sm:grid-cols-[9rem_1fr]">
               <dt className="text-text-2">Applied by</dt>
               <dd>
                 {church.applicantName ?? "Unknown"} ({church.applicantEmail ?? "no email"}),{" "}
