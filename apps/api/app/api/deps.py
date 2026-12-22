@@ -9,7 +9,10 @@ That is the single place where church membership and roles are checked, so no
 route can forget to check them or trust a church id sent by the browser.
 """
 
+import base64
+import binascii
 import hmac
+import json
 from dataclasses import dataclass
 from typing import Annotated, Any
 
@@ -69,9 +72,22 @@ async def get_current_user(
         raise AppError(403, "No profile found for this account")
     if result.data[0].get("suspended_at"):
         raise AppError(403, "This account is suspended. Contact Emmaus support.")
-    user = AuthUser.model_validate(result.data[0])
+    user = AuthUser.model_validate({**result.data[0], "aal": assurance_level(token)})
     request.state.profile_id = user.id  # so an unexpected error can say whose request it was
     return user
+
+
+def assurance_level(token: str) -> str:
+    """The `aal` claim of a Supabase access token: "aal2" once a two-step code was entered.
+
+    Read only after Supabase has accepted the token (get_user above), so it can be trusted.
+    """
+    try:
+        payload = token.split(".")[1]
+        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    except (IndexError, ValueError, binascii.Error):
+        return "aal1"
+    return claims.get("aal") if claims.get("aal") in ("aal1", "aal2") else "aal1"
 
 
 CurrentUser = Annotated[AuthUser, Depends(get_current_user)]
@@ -159,9 +175,12 @@ class StaffContext:
         return STAFF_ROLES.index(self.role) >= STAFF_ROLES.index(minimum)
 
 
-async def get_staff(user: CurrentUser, db: Db) -> StaffContext:
-    """Emmaus staff only. The list is kept in platform_admins; owners manage it from the
-    staff console (and the first owner is added with SQL)."""
+TWO_STEP_REQUIRED = "two_step_required"
+
+
+async def get_staff_signed_in(user: CurrentUser, db: Db) -> StaffContext:
+    """Emmaus staff, whether or not they have entered their two-step code yet. Only the
+    console's own "who am I" route uses this, so it can ask for the code."""
     result = await (
         db.table("platform_admins")
         .select("profile_id, role")
@@ -172,6 +191,21 @@ async def get_staff(user: CurrentUser, db: Db) -> StaffContext:
         raise AppError(403, "This area is for Emmaus platform staff")
     role = result.data[0].get("role") or "owner"
     return StaffContext(user=user, role=role if role in STAFF_ROLES else "viewer")
+
+
+async def get_staff(
+    staff: Annotated[StaffContext, Depends(get_staff_signed_in)],
+) -> StaffContext:
+    """Emmaus staff only, and only after two-step sign-in. The list is kept in
+    platform_admins; owners manage it from the staff console (the first owner is added
+    with SQL)."""
+    if staff.user.aal != "aal2":
+        raise AppError(
+            403,
+            "Staff need two-step sign-in. Enter the code from your authenticator app.",
+            code=TWO_STEP_REQUIRED,
+        )
+    return staff
 
 
 async def require_platform_admin(staff: Annotated[StaffContext, Depends(get_staff)]) -> AuthUser:
@@ -230,6 +264,7 @@ OrgPastor = Annotated[OrgContext, Depends(require_org_role("pastor"))]
 OrgAdmin = Annotated[OrgContext, Depends(require_org_role("admin"))]
 OrgOwner = Annotated[OrgContext, Depends(require_org_role("owner"))]
 PlatformAdmin = Annotated[AuthUser, Depends(require_platform_admin)]
+StaffSignedIn = Annotated[StaffContext, Depends(get_staff_signed_in)]
 StaffViewer = Annotated[StaffContext, Depends(require_staff("viewer"))]
 StaffAgent = Annotated[StaffContext, Depends(require_staff("agent"))]
 StaffAdmin = Annotated[StaffContext, Depends(require_staff("admin"))]

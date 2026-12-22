@@ -239,6 +239,7 @@ Row-level security is on with no policies, so only the API reads and writes them
 | --- | --- | --- |
 | `platform_admins.role`, `title`, `added_by` | Each staff member's role | `owner`, `admin`, `agent` or `viewer`; existing staff became owners |
 | `staff_teams`, `staff_team_members` | Teams and who is on them | Starts with Support, Church success, Billing and Engineering |
+| `staff_invites` | Email invitations to join the staff | Only a hash of each link is kept; links work for 7 days |
 | `support_tickets` | Requests from members, leaders and applicants | Numbered from 1001; status, priority, category, assignee, team |
 | `support_messages` | The conversation | `internal` notes are never shown to the requester |
 | `app_errors` | Unexpected errors, grouped by a fingerprint | Count, first and last seen, status, assignee, team |

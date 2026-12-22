@@ -213,3 +213,103 @@ def test_overview_and_detail_pages(as_user, staffed) -> None:
     person = as_user(WATCHER).get(f"/platform/users/{AGENT.id}/detail").json()
     assert person["staffRole"] == "agent"
     assert [c["role"] for c in person["churches"]] == ["admin"]
+
+
+# --- Two-step sign-in ---------------------------------------------------------------------
+
+
+def test_staff_need_two_step_sign_in_but_can_still_see_who_they_are(as_user, staffed) -> None:
+    half_signed_in = BOSS.model_copy(update={"aal": "aal1"})
+    client = as_user(half_signed_in)
+    refused = client.get("/platform/overview")
+    assert refused.status_code == 403
+    assert refused.json()["error"]["code"] == "two_step_required"
+    assert client.get("/platform/users").status_code == 403  # the older tools too
+    me = client.get("/platform/me").json()
+    assert me["role"] == "owner" and me["twoStepDone"] is False
+    assert as_user(BOSS).get("/platform/me").json()["twoStepDone"] is True
+
+
+def test_owners_see_and_reset_two_step_sign_in(as_user, staffed) -> None:
+    staffed.auth.admin.mfa.give(str(AGENT.id))
+    staffed.auth.admin.mfa.give(str(WATCHER.id), status="unverified")
+    staff = {s["profileId"]: s for s in as_user(BOSS).get("/platform/staff").json()}
+    assert staff[str(AGENT.id)]["twoStepOn"] is True
+    assert staff[str(WATCHER.id)]["twoStepOn"] is False
+
+    path = f"/platform/staff/{AGENT.id}/reset-two-step"
+    assert as_user(AGENT).post(path).status_code == 403
+    assert as_user(BOSS).post(path).status_code == 204
+    assert staffed.auth.admin.mfa.factors[str(AGENT.id)] == []
+    own = as_user(BOSS).post(f"/platform/staff/{BOSS.id}/reset-two-step")
+    assert own.status_code == 409
+
+
+# --- Invitations --------------------------------------------------------------------------
+
+
+def invite_link(db) -> str:
+    """The token in the newest staff invitation email."""
+    text = outbox(db, "staff_invite")[-1]["text_body"]
+    return text.split("/invite/staff/")[1].split()[0]
+
+
+def test_an_owner_invites_a_new_hire_who_joins_with_their_role_and_teams(as_user, staffed) -> None:
+    new = {"email": "Grace@Example.com", "role": "agent", "teamIds": [SUPPORT_TEAM]}
+    assert as_user(AGENT).post("/platform/staff/invites", json=new).status_code == 403
+    created = as_user(BOSS).post("/platform/staff/invites", json=new)
+    assert created.status_code == 201
+    body = created.json()
+    assert body["email"] == "grace@example.com" and body["state"] == "open"
+    assert body["teams"][0]["name"] == "Support" and "/invite/staff/" in body["link"]
+    token = invite_link(staffed)
+    assert token in body["link"]
+    assert [i["email"] for i in as_user(WATCHER).get("/platform/staff/invites").json()] == [
+        "grace@example.com"
+    ]
+
+    preview = as_user(MEMBER).get(f"/staff-invites/{token}").json()
+    assert preview["role"] == "agent" and preview["email"].startswith("g*")
+
+    wrong = as_user(MEMBER).post(f"/staff-invites/{token}/accept")
+    assert wrong.status_code == 403  # Cara's email is not the invited one
+
+    grace = MEMBER.model_copy(update={"email": "grace@example.com", "aal": "aal1"})
+    assert as_user(grace).post(f"/staff-invites/{token}/accept").status_code == 204
+    me = as_user(grace).get("/platform/me").json()
+    assert me["role"] == "agent" and me["teams"][0]["name"] == "Support"
+    assert me["twoStepDone"] is False
+    assert as_user(grace).post(f"/staff-invites/{token}/accept").status_code == 409
+    assert as_user(WATCHER).get("/platform/staff/invites").json() == []
+
+
+def test_inviting_again_replaces_the_link_and_owners_can_withdraw(as_user, staffed) -> None:
+    new = {"email": "joy@example.com", "role": "viewer"}
+    first = as_user(BOSS).post("/platform/staff/invites", json=new).json()
+    old_token = invite_link(staffed)
+    second = as_user(BOSS).post("/platform/staff/invites", json=new).json()
+    assert as_user(MEMBER).get(f"/staff-invites/{old_token}").json()["state"] == "revoked"
+    assert first["id"] != second["id"]
+
+    assert as_user(BOSS).delete(f"/platform/staff/invites/{second['id']}").status_code == 204
+    assert as_user(WATCHER).get("/platform/staff/invites").json() == []
+
+    already = {"email": AGENT.email, "role": "agent"}
+    assert as_user(BOSS).post("/platform/staff/invites", json=already).status_code == 409
+    assert as_user(MEMBER).get("/staff-invites/not-a-real-link-at-all-0000").status_code == 404
+
+
+def test_the_two_step_level_is_read_from_the_sign_in_token() -> None:
+    import base64
+    import json
+
+    from app.api.deps import assurance_level
+
+    def token(claims: dict) -> str:
+        body = base64.urlsafe_b64encode(json.dumps(claims).encode()).decode().rstrip("=")
+        return f"header.{body}.signature"
+
+    assert assurance_level(token({"aal": "aal2"})) == "aal2"
+    assert assurance_level(token({"aal": "aal1"})) == "aal1"
+    assert assurance_level(token({"aal": "aal9"})) == "aal1"
+    assert assurance_level("not-a-token") == "aal1"

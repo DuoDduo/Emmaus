@@ -31,6 +31,42 @@ export interface StaffMember {
   teams: TeamRef[];
   grantedAt: string | null;
   openTickets: number;
+  /** Whether they have set up an authenticator app; null if it could not be checked. */
+  twoStepOn: boolean | null;
+}
+
+/** The signed-in member of staff. */
+export interface StaffMe extends StaffMember {
+  /** False until they enter their two-step code in this sign-in. */
+  twoStepDone: boolean;
+}
+
+export type StaffInviteState = "open" | "accepted" | "revoked" | "expired";
+
+export interface StaffInvite {
+  id: string;
+  email: string;
+  role: StaffRole;
+  title: string | null;
+  teams: TeamRef[];
+  invitedByName: string | null;
+  createdAt: string;
+  expiresAt: string;
+  state: StaffInviteState;
+}
+
+/** Returned once, when the invitation is made. */
+export interface StaffInviteCreated extends StaffInvite {
+  link: string;
+}
+
+/** What someone opening an invitation link sees. The email is partly hidden. */
+export interface StaffInvitePreview {
+  email: string;
+  role: StaffRole;
+  title: string | null;
+  invitedByName: string | null;
+  state: StaffInviteState;
 }
 
 export interface Team {

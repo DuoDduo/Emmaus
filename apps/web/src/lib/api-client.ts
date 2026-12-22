@@ -7,6 +7,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** A short machine-readable reason from the API, e.g. "two_step_required". */
+    readonly code?: string,
   ) {
     super(message);
     this.name = "ApiError";
@@ -29,8 +31,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    const message = (body as ApiErrorBody | null)?.error.message ?? "Something went wrong";
-    throw new ApiError(response.status, message);
+    const error = (body as ApiErrorBody | null)?.error;
+    throw new ApiError(response.status, error?.message ?? "Something went wrong", error?.code);
   }
   return body as T;
 }

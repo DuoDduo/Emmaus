@@ -6,6 +6,10 @@ import type {
   ConsoleOverview,
   ErrorStatus,
   PersonDetail,
+  StaffInvite,
+  StaffInviteCreated,
+  StaffInvitePreview,
+  StaffMe,
   StaffMember,
   StaffRole,
   StaffTicket,
@@ -24,21 +28,28 @@ function useRefresh() {
   return () => queryClient.invalidateQueries({ queryKey: ["platform"] });
 }
 
-/** The signed-in member of staff: role, title and teams. 403 for everyone else. */
+/** The signed-in member of staff: role, title, teams and whether they have entered
+ * their two-step code. 403 for everyone else. */
 export function useStaffMe() {
   return useQuery({
     queryKey: key("me"),
-    queryFn: () => api<StaffMember>("/platform/me"),
+    queryFn: () => api<StaffMe>("/platform/me"),
     retry: false,
   });
 }
 
-export function useOverview() {
+export function useOverview(enabled = true) {
   return useQuery({
     queryKey: key("overview"),
     queryFn: () => api<ConsoleOverview>("/platform/overview"),
     refetchInterval: 60_000,
+    enabled,
   });
+}
+
+/** Reloads everything in the console, e.g. after the two-step code is entered. */
+export function useRefreshConsole() {
+  return useRefresh();
 }
 
 // --- Staff and teams -----------------------------------------------------------------
@@ -54,11 +65,34 @@ export function useTeams() {
   return useQuery({ queryKey: key("teams"), queryFn: () => api<Team[]>("/platform/teams") });
 }
 
-export function useAddStaff() {
+export function useStaffInvites() {
+  return useQuery({
+    queryKey: key("invites"),
+    queryFn: () => api<StaffInvite[]>("/platform/staff/invites"),
+  });
+}
+
+export function useInviteStaff() {
   const refresh = useRefresh();
   return useMutation({
     mutationFn: (body: { email: string; role: StaffRole; title?: string; teamIds: string[] }) =>
-      post<StaffMember>("/platform/staff", body),
+      post<StaffInviteCreated>("/platform/staff/invites", body),
+    onSuccess: refresh,
+  });
+}
+
+export function useWithdrawInvite() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (id: string) => del(`/platform/staff/invites/${id}`),
+    onSuccess: refresh,
+  });
+}
+
+export function useResetTwoStep() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (id: string) => post<void>(`/platform/staff/${id}/reset-two-step`),
     onSuccess: refresh,
   });
 }
@@ -204,5 +238,24 @@ export function usePersonDetail(id: string | null) {
     queryKey: key("person", id ?? ""),
     queryFn: () => api<PersonDetail>(`/platform/users/${id}/detail`),
     enabled: Boolean(id),
+  });
+}
+
+// --- Joining the staff from an invitation link -------------------------------------------
+
+/** What a staff invitation link is for. Works signed out. */
+export function useStaffInvitePreview(token: string) {
+  return useQuery({
+    queryKey: ["staff-invite", token],
+    queryFn: () => api<StaffInvitePreview>(`/staff-invites/${encodeURIComponent(token)}`),
+    retry: false,
+  });
+}
+
+export function useAcceptStaffInvite(token: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => post<void>(`/staff-invites/${encodeURIComponent(token)}/accept`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["platform"] }),
   });
 }

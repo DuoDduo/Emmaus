@@ -375,6 +375,31 @@ class _FakeAdmin:
             self.db.tables[table] = [r for r in rows if str(r.get(key)) != user_id]
 
 
+class _FakeFactor:
+    def __init__(self, factor_id: str, status: str = "verified") -> None:
+        self.id = factor_id
+        self.status = status
+        self.factor_type = "totp"
+
+
+class _FakeAdminMfa:
+    """supabase.auth.admin.mfa: two-step sign-in methods, kept per user id."""
+
+    def __init__(self) -> None:
+        self.factors: dict[str, list[_FakeFactor]] = {}
+
+    def give(self, user_id: str, status: str = "verified") -> None:
+        self.factors.setdefault(user_id, []).append(_FakeFactor(str(uuid.uuid4()), status))
+
+    async def list_factors(self, params: dict[str, str]) -> list[_FakeFactor]:
+        return list(self.factors.get(params["user_id"], []))
+
+    async def delete_factor(self, params: dict[str, str]) -> None:
+        user = params["user_id"]
+        self.factors[user] = [f for f in self.factors.get(user, []) if f.id != params["id"]]
+
+
 class _FakeAuth:
     def __init__(self, db: "FakeDb") -> None:
         self.admin = _FakeAdmin(db)
+        self.admin.mfa = _FakeAdminMfa()

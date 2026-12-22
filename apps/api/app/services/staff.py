@@ -5,6 +5,8 @@ errors), admin (also acts on churches and accounts and runs teams), owner (also 
 changes and removes staff). There is always at least one owner.
 """
 
+import asyncio
+import logging
 from typing import Any
 from uuid import UUID
 
@@ -26,6 +28,7 @@ from app.schemas.console import (
 from app.services import audit
 
 OPEN = ("open", "pending")
+logger = logging.getLogger(__name__)
 
 
 async def profiles_by_id(db: AsyncClient, ids: list[str]) -> dict[str, dict[str, Any]]:
@@ -66,14 +69,30 @@ async def _open_ticket_counts(db: AsyncClient) -> tuple[dict[str, int], dict[str
     return by_person, by_team
 
 
+async def _factors(db: AsyncClient, profile_id: str) -> list[Any]:
+    """Their two-step sign-in methods, from Supabase Auth (verified and not)."""
+    return list(await db.auth.admin.mfa.list_factors({"user_id": profile_id}))
+
+
+async def two_step_on(db: AsyncClient, profile_id: str) -> bool | None:
+    """True if they have a verified authenticator app; None if Supabase can't be asked."""
+    try:
+        factors = await _factors(db, profile_id)
+    except Exception:
+        logger.warning("Could not read two-step sign-in for %s", profile_id, exc_info=True)
+        return None
+    return any(getattr(f, "status", None) == "verified" for f in factors)
+
+
 async def list_staff(db: AsyncClient) -> list[StaffMember]:
     rows = (await db.table("platform_admins").select("*").execute()).data
     people = await profiles_by_id(db, [row["profile_id"] for row in rows])
+    two_step = await asyncio.gather(*(two_step_on(db, str(r["profile_id"])) for r in rows))
     teams = await teams_by_id(db)
     memberships = await _memberships(db)
     open_by_person, _ = await _open_ticket_counts(db)
     staff = []
-    for row in rows:
+    for row, has_two_step in zip(rows, two_step, strict=True):
         pid = str(row["profile_id"])
         person = people.get(pid, {})
         staff.append(
@@ -93,16 +112,17 @@ async def list_staff(db: AsyncClient) -> list[StaffMember]:
                     key=lambda team: team.name.lower(),
                 ),
                 open_tickets=open_by_person.get(pid, 0),
+                two_step_on=has_two_step,
             )
         )
     order = {"owner": 0, "admin": 1, "agent": 2, "viewer": 3}
     return sorted(staff, key=lambda s: (order.get(s.role, 9), s.display_name.lower()))
 
 
-async def me(db: AsyncClient, profile_id: UUID) -> StaffMe:
+async def me(db: AsyncClient, profile_id: UUID, aal: str) -> StaffMe:
     for member in await list_staff(db):
         if member.profile_id == profile_id:
-            return StaffMe(**member.model_dump())
+            return StaffMe(**member.model_dump(), two_step_done=aal == "aal2")
     raise AppError(403, "This area is for Emmaus platform staff")
 
 
@@ -356,3 +376,24 @@ async def alert_recipients(
         ids |= {str(m["profile_id"]) for m in await _memberships(db) if str(m["team_id"]) == team}
     people = await profiles_by_id(db, sorted(ids))
     return [p for p in people.values() if p.get("email")]
+
+
+async def reset_two_step(db: AsyncClient, actor_id: UUID, profile_id: UUID) -> None:
+    """Removes someone's authenticator app (a lost or new phone), so they set it up again
+    the next time they open the console. Owners only; never your own."""
+    pid = str(profile_id)
+    if pid == str(actor_id):
+        raise AppError(409, "Ask another owner to reset your own two-step sign-in")
+    row = await db.table("platform_admins").select("profile_id").eq("profile_id", pid).execute()
+    if not row.data:
+        raise not_found("Staff member")
+    for factor in await _factors(db, pid):
+        await db.auth.admin.mfa.delete_factor({"id": factor.id, "user_id": pid})
+    await audit.record(
+        db,
+        org_id=None,
+        actor_id=actor_id,
+        action="staff.two_step_reset",
+        target_type="profile",
+        target_id=pid,
+    )

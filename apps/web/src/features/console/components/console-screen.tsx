@@ -22,6 +22,7 @@ import { ErrorDetail, ErrorsView } from "./errors-view";
 import { InboxView, TicketView } from "./inbox-view";
 import { OverviewView } from "./overview-view";
 import { StaffView } from "./staff-view";
+import { TwoStepGate } from "./two-step-gate";
 
 const NAV_LINK = cn(
   "flex h-10 shrink-0 items-center justify-between gap-3 rounded-input px-3",
@@ -36,7 +37,7 @@ export function ConsoleScreen() {
   const view: ConsoleView = isView(raw) ? raw : "overview";
   const id = params.get("id");
   const me = useStaffMe();
-  const overview = useOverview();
+  const overview = useOverview(me.data?.twoStepDone === true);
 
   if (me.isPending) return <LoadingText>Checking your access…</LoadingText>;
   if (me.isError || !me.data) {
@@ -48,6 +49,7 @@ export function ConsoleScreen() {
     );
   }
   const staff = me.data;
+  if (!staff.twoStepDone) return <TwoStepGate />;
   const counts: Partial<Record<ConsoleView, number>> = overview.data
     ? {
         support: overview.data.ticketsOpen,

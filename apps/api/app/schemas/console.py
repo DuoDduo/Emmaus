@@ -43,10 +43,15 @@ class StaffMember(ApiModel):
     teams: list[TeamRef] = []
     granted_at: datetime | None = None
     open_tickets: int = 0
+    # Whether they have set up an authenticator app (None if Supabase could not be asked).
+    two_step_on: bool | None = None
 
 
 class StaffMe(StaffMember):
     """The signed-in member of staff, so the console can show what they may do."""
+
+    # False until they enter their two-step code in this sign-in; the console asks for it.
+    two_step_done: bool = False
 
 
 class StaffAdd(ApiModel):
@@ -56,6 +61,46 @@ class StaffAdd(ApiModel):
     role: StaffRole = "agent"
     title: Title | None = None
     team_ids: list[UUID] = Field(default_factory=list, max_length=20)
+
+
+InviteState = Literal["open", "accepted", "revoked", "expired"]
+
+
+class StaffInviteCreate(ApiModel):
+    """Invite a new hire by email. They make their account (or sign in) from the link."""
+
+    email: Email
+    role: StaffRole = "agent"
+    title: Title | None = None
+    team_ids: list[UUID] = Field(default_factory=list, max_length=20)
+
+
+class StaffInvite(ApiModel):
+    id: UUID
+    email: str
+    role: StaffRole
+    title: str | None = None
+    teams: list[TeamRef] = []
+    invited_by_name: str | None = None
+    created_at: datetime
+    expires_at: datetime
+    state: InviteState
+
+
+class StaffInviteCreated(StaffInvite):
+    """Shown once to the owner: the link, to send another way if the email is slow."""
+
+    link: str
+
+
+class StaffInvitePreview(ApiModel):
+    """What the invited person sees before they accept. The email is partly hidden."""
+
+    email: str
+    role: StaffRole
+    title: str | None = None
+    invited_by_name: str | None = None
+    state: InviteState
 
 
 class StaffUpdate(ApiModel):

@@ -9,7 +9,15 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query
 
-from app.api.deps import AppSettings, Db, StaffAdmin, StaffAgent, StaffOwner, StaffViewer
+from app.api.deps import (
+    AppSettings,
+    Db,
+    StaffAdmin,
+    StaffAgent,
+    StaffOwner,
+    StaffSignedIn,
+    StaffViewer,
+)
 from app.schemas.console import (
     AppErrorEntry,
     ChurchDetail,
@@ -17,6 +25,9 @@ from app.schemas.console import (
     Overview,
     PersonDetail,
     StaffAdd,
+    StaffInvite,
+    StaffInviteCreate,
+    StaffInviteCreated,
     StaffMe,
     StaffMember,
     StaffReply,
@@ -27,7 +38,7 @@ from app.schemas.console import (
     TeamUpdate,
     TicketUpdate,
 )
-from app.services import app_errors, console, staff, support
+from app.services import app_errors, console, staff, staff_invites, support
 
 router = APIRouter(prefix="/platform", tags=["Staff console"])
 
@@ -35,9 +46,10 @@ Search = Annotated[str, Query(max_length=80)]
 
 
 @router.get("/me", response_model=StaffMe)
-async def me(who: StaffViewer, db: Db):
-    """Your role, title and teams, so the console shows what you may do."""
-    return await staff.me(db, who.id)
+async def me(who: StaffSignedIn, db: Db):
+    """Your role, title and teams, so the console shows what you may do, and whether you
+    have entered your two-step code in this sign-in (everything else needs it)."""
+    return await staff.me(db, who.id, who.user.aal)
 
 
 @router.get("/overview", response_model=Overview)
@@ -57,6 +69,30 @@ async def list_staff(who: StaffViewer, db: Db):
 async def add_staff(body: StaffAdd, who: StaffOwner, db: Db):
     """Add someone with an Emmaus account to the staff, by their sign-in email (owners)."""
     return await staff.add_staff(db, who.id, body)
+
+
+@router.get("/staff/invites", response_model=list[StaffInvite])
+async def list_invites(who: StaffViewer, db: Db):
+    """Invitations that are still waiting to be accepted."""
+    return await staff_invites.list_open(db)
+
+
+@router.post("/staff/invites", response_model=StaffInviteCreated, status_code=201)
+async def invite_staff(body: StaffInviteCreate, who: StaffOwner, db: Db, settings: AppSettings):
+    """Email a new hire a link to join the staff. Inviting again replaces the old link
+    (owners)."""
+    return await staff_invites.create(db, settings, who.user, body)
+
+
+@router.delete("/staff/invites/{invite_id}", status_code=204)
+async def withdraw_invite(invite_id: UUID, who: StaffOwner, db: Db) -> None:
+    await staff_invites.revoke(db, who.user, invite_id)
+
+
+@router.post("/staff/{profile_id}/reset-two-step", status_code=204)
+async def reset_two_step(profile_id: UUID, who: StaffOwner, db: Db) -> None:
+    """Remove someone's authenticator app after a lost or new phone (owners)."""
+    await staff.reset_two_step(db, who.id, profile_id)
 
 
 @router.patch("/staff/{profile_id}", response_model=StaffMember)

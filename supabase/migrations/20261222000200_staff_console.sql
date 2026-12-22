@@ -9,6 +9,10 @@
 --   support_tickets        one conversation with a member, leader or applicant
 --   support_messages       the replies; `internal` notes are for staff only
 --   app_errors             unexpected errors from the API and the website, grouped
+--   staff_invites          email invitations to join the staff
+--
+-- Staff must also use two-step sign-in (an authenticator app). That uses Supabase
+-- Auth's built-in TOTP, which is on by default, so it needs no table here.
 --
 -- Safe to run twice.
 -- =============================================================================
@@ -114,9 +118,30 @@ create table if not exists app_errors (
 
 create index if not exists app_errors_status_idx on app_errors (status, last_seen_at desc);
 
+-- Staff invitations: an owner enters a new hire's email; they get a link to make their
+-- account (or sign in) and join the staff. Only a SHA-256 hash of the link is kept.
+create table if not exists staff_invites (
+  id           uuid primary key default gen_random_uuid(),
+  email        text not null check (char_length(email) between 3 and 254),
+  role         text not null default 'agent'
+    check (role in ('viewer', 'agent', 'admin', 'owner')),
+  title        text check (char_length(title) <= 60),
+  team_ids     uuid[] not null default '{}',
+  token_hash   text not null unique,
+  invited_by   uuid references profiles (id) on delete set null,
+  created_at   timestamptz not null default now(),
+  expires_at   timestamptz not null,
+  accepted_at  timestamptz,
+  accepted_by  uuid references profiles (id) on delete set null,
+  revoked_at   timestamptz
+);
+
+create index if not exists staff_invites_email_idx on staff_invites (lower(email));
+
 alter table staff_teams        enable row level security;
 alter table staff_team_members enable row level security;
 alter table support_tickets    enable row level security;
 alter table support_messages   enable row level security;
 alter table app_errors         enable row level security;
+alter table staff_invites      enable row level security;
 -- No policies: only the API (service role) reads and writes these tables.

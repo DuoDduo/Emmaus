@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 
@@ -22,3 +22,5 @@ class AuthUser(ApiModel):
     id: UUID
     display_name: str
     email: str | None = None
+    # How this sign-in was checked: "aal2" once a two-step code was entered. Staff need it.
+    aal: str = Field(default="aal1", exclude=True)

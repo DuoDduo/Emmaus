@@ -303,12 +303,21 @@ others, runs teams and reviews applications) and **owner** (also adds, changes a
 staff). There is always at least one owner. Suspending churches and people and reviewing
 applications need an admin; deleting an account needs an owner.
 
+Every staff route needs two-step sign-in: the Supabase access token must carry
+`aal: "aal2"`, which it does once the person enters a code from their authenticator app.
+Without it the API answers 403 with `error.code` `two_step_required`. Only `/platform/me`
+works before that, and says `twoStepDone: false` so the console can ask for the code.
+
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
-| GET | `/platform/me` | Staff | Your role, title and teams |
+| GET | `/platform/me` | Staff | Your role, title, teams and `twoStepDone` (works before two-step) |
 | GET | `/platform/overview` | Staff | Counts for the overview, including late background jobs |
-| GET | `/platform/staff` | Staff | Everyone on the staff, with teams and open requests |
-| POST | `/platform/staff` | Owner | `{ email, role, title?, teamIds }`; the email of an existing account |
+| GET | `/platform/staff` | Staff | Everyone on the staff, with teams, open requests and `twoStepOn` |
+| GET | `/platform/staff/invites` | Staff | Invitations not yet accepted or withdrawn |
+| POST | `/platform/staff/invites` | Owner | `{ email, role, title?, teamIds }`; emails a link that works for 7 days and returns it once. Inviting the same email again replaces the old link |
+| DELETE | `/platform/staff/invites/:id` | Owner | Withdraw an invitation |
+| POST | `/platform/staff/:profileId/reset-two-step` | Owner | Removes their authenticator app (lost phone); not your own |
+| POST | `/platform/staff` | Owner | `{ email, role, title?, teamIds }`; adds an existing account straight away (the console uses invitations) |
 | PATCH, DELETE | `/platform/staff/:profileId` | Owner | Role, title, teams; removing puts their work back in the queue |
 | GET | `/platform/teams` | Staff | With members and open requests |
 | POST, PATCH, DELETE | `/platform/teams[/:id]` | Admin | Deleting keeps its requests and errors, without a team |
@@ -319,6 +328,8 @@ applications need an admin; deleting an account needs an owner.
 | GET | `/platform/errors?status=`, `/platform/errors/:id` | Staff | Grouped errors from the API and browsers |
 | PATCH | `/platform/errors/:id` | Agent | `{ status, assigneeId, teamId }` |
 | GET | `/platform/churches/:id/detail`, `/platform/users/:id/detail` | Staff | Leaders, churches and their support requests |
+| GET | `/staff-invites/:token` | Anyone | What a staff invitation is for; the email is masked |
+| POST | `/staff-invites/:token/accept` | Signed in | Joins the staff; the signed-in email must be the invited one |
 
 ### Help and support (anyone signed in)
 

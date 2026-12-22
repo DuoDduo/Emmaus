@@ -17,10 +17,11 @@ logger = logging.getLogger("emmaus.api")
 class AppError(Exception):
     """An expected error with an HTTP status, raised by services and dependencies."""
 
-    def __init__(self, status_code: int, message: str) -> None:
+    def __init__(self, status_code: int, message: str, code: str | None = None) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.message = message
+        self.code = code  # a short machine-readable reason, when the website acts on it
 
 
 def not_found(thing: str) -> AppError:
@@ -37,6 +38,8 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(AppError)
     async def handle_app_error(_: Request, exc: AppError) -> JSONResponse:
+        if exc.code:
+            return _error(exc.status_code, exc.message, code=exc.code)
         return _error(exc.status_code, exc.message)
 
     @app.exception_handler(RequestValidationError)
