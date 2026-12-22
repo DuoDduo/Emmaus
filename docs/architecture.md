@@ -96,9 +96,9 @@ sequenceDiagram
     participant MB as Members' browsers
 
     L->>LB: Types "Luke 24:13-35", presses "Show everyone"
-    LB->>LK: data message { type: "bible.goto", reference }
+    LB->>LK: data message { type: "bible.goto", reference, bible }
     LK->>MB: Same message to everyone in the room
-    MB->>MB: Validate with Zod, show the passage over the video, move the Bible panel
+    MB->>MB: Check the sender leads, show the passage over the video in the presenter's translation, move the Bible panel
     MB->>LK: { type: "bible.seen", reference }
     LK->>LB: The leader sees "On 12 of 14 screens"
     L->>LB: Presses "Stop showing"
@@ -108,6 +108,20 @@ sequenceDiagram
 
 Each member can tuck the passage away to see the video and bring it back with one tap.
 The Bible tab keeps the passage for reading after it leaves the screen.
+
+Everyone reads a shown passage in the presenter's translation, whatever they chose for
+their own reading, and it switches if the presenter changes translation. Any leader,
+pastor, admin or owner can show or stop a passage, so an admin can run the scriptures
+while the pastor preaches. Screens check the sender's role from their LiveKit token
+before accepting, and name who is showing.
+
+## Room sound
+
+Voices play through the browser's audio mixer (`webAudioMix` in
+`features/room/room-options.ts`), so the speaker button in the room's title bar can turn
+everyone up to 300% (rooms start at 150%, saved per device). If the browser holds the
+sound back until a tap, a "Tap to turn on sound" button appears over the video.
+Microphones keep LiveKit's automatic gain, echo cancelling and noise suppression.
 
 All message types are defined once in `packages/shared/src/realtime.ts` and
 listed in [api.md](api.md#room-messages).

@@ -5,20 +5,22 @@ import { useState } from "react";
 import { Button } from "@/components/ui";
 import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
 import { cn } from "@/lib/cn";
-import { useBiblePassage } from "../bible-api";
+import { useBiblePassage, useTranslationName } from "../bible-api";
 import { useSharedScripture } from "../shared-scripture";
 import { useIsLeader } from "../use-is-leader";
 
 /**
  * The passage a leader is showing, over the video, so nobody has to find the Bible tab.
- * Everyone can tuck it away to see faces again and bring it back with one tap. Leaders
- * also see how many screens have it, and can stop showing it for everyone.
+ * Everyone reads it in the presenter's translation. Everyone can tuck it away to see faces
+ * again and bring it back with one tap. Any leader can stop showing it for everyone, and
+ * the one who showed it also sees how many screens have it.
  * Must be inside <SharedScriptureProvider>.
  */
 export function ScriptureStage() {
   const isLeader = useIsLeader();
   const scripture = useSharedScripture();
-  const passage = useBiblePassage(scripture.showing ?? "");
+  const passage = useBiblePassage(scripture.showing ?? "", scripture.translation);
+  const translationName = useTranslationName(passage.data?.bibleId);
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -59,6 +61,10 @@ export function ScriptureStage() {
     scripture.total === 0
       ? "Nobody else is here yet"
       : `On ${scripture.seen} of ${scripture.total} screens`;
+  const heading =
+    scripture.shownBy === null
+      ? `You're showing everyone · ${status}`
+      : `${scripture.shownBy} is showing${isLeader ? " everyone" : ""}`;
 
   return (
     <section
@@ -75,10 +81,15 @@ export function ScriptureStage() {
         <header className="flex items-start gap-3 border-b border-line px-4 py-3">
           <BookOpen size={20} aria-hidden className="mt-1 shrink-0 text-text-2" />
           <div className="flex min-w-0 flex-1 flex-col">
-            <p className="text-label font-semibold uppercase text-text-2">
-              {isLeader ? `Showing to everyone · ${status}` : "The leader is showing"}
-            </p>
-            <h2 className="font-display text-title text-text sm:text-h2">{title}</h2>
+            <p className="text-label font-semibold uppercase text-text-2">{heading}</p>
+            <h2 className="font-display text-title text-text sm:text-h2">
+              {title}
+              {translationName && (
+                <span className="ml-2 align-middle text-small font-semibold text-text-2">
+                  {translationName}
+                </span>
+              )}
+            </h2>
           </div>
           <div className="flex shrink-0 flex-wrap justify-end gap-2">
             {isLeader && (

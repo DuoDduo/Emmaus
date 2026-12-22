@@ -169,11 +169,14 @@ record attendance. A suspended account gets 403 from every endpoint.
 Sent between browsers over LiveKit's data channel, defined in
 [`packages/shared/src/realtime.ts`](../packages/shared/src/realtime.ts).
 Each is checked with Zod when it arrives; anything invalid is ignored.
+"Leader or above" means the sender's room token says leader, pastor, admin or owner
+(the API writes the role into the token's metadata); screens ignore `bible.goto` and
+`bible.clear` from anyone else.
 
 | Type | Sent by | Fields | Effect |
 | --- | --- | --- | --- |
-| `bible.goto` | Leader | `reference` | The passage appears over the video on everyone's screen, and their Bible panel moves to it |
-| `bible.clear` | Leader | | Takes the passage off everyone's screen |
+| `bible.goto` | Leader or above | `reference`, `bible` (optional translation id, `""` for the church's default) | The passage appears over the video on everyone's screen in the presenter's translation, and their Bible panel moves to it. Sent again when the presenter changes translation |
+| `bible.clear` | Leader or above | | Takes the passage off everyone's screen |
 | `bible.seen` | Member | `reference` | Tells the leader that passage is now on this person's screen; the leader sees how many people have it. The leader sends `bible.goto` again when someone joins late |
 | `bible.highlight` | Leader | `reference`, `verses` | Highlights verses |
 | `hand.raise` | Anyone | `raised` | Shows a raised hand |

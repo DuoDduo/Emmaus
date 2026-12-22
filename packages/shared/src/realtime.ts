@@ -7,9 +7,15 @@ import { IdSchema } from "./schemas/common";
  * instead of breaking the room.
  */
 export const RealtimeMessageSchema = z.discriminatedUnion("type", [
-  // The leader moves everyone's Bible panel to a passage.
-  z.object({ type: z.literal("bible.goto"), reference: z.string().max(60) }),
-  // The leader stops showing the passage: it leaves everyone's screen.
+  // A leader (pastor, admin...) shows everyone a passage, over the video. `bible` is the
+  // presenter's translation, which every screen follows ("" means the church's default).
+  // Screens only accept it from people whose room role is leader or above.
+  z.object({
+    type: z.literal("bible.goto"),
+    reference: z.string().max(60),
+    bible: z.string().max(100).optional(),
+  }),
+  // A leader stops showing the passage: it leaves everyone's screen.
   z.object({ type: z.literal("bible.clear") }),
   // A member's panel now shows that passage. The leader counts these to know it arrived.
   z.object({ type: z.literal("bible.seen"), reference: z.string().max(60) }),

@@ -53,11 +53,13 @@ export function useBibleTranslations() {
   });
 }
 
-/** Passage text for a reference in the chosen translation. Cached for the visit; errors are
- * shown, not retried. */
-export function useBiblePassage(reference: string) {
+/** Passage text for a reference in the chosen translation, or in `translation` when given
+ * (a room follows the presenter's; "" is the church's default). Cached for the visit;
+ * errors are shown, not retried. */
+export function useBiblePassage(reference: string, translation?: string) {
   const { slug, api: path } = useChurch();
-  const [bible] = useChosenTranslation();
+  const [chosen] = useChosenTranslation();
+  const bible = translation ?? chosen;
   const query = `ref=${encodeURIComponent(reference.trim())}${
     bible ? `&bible=${encodeURIComponent(bible)}` : ""
   }`;
@@ -68,4 +70,12 @@ export function useBiblePassage(reference: string) {
     staleTime: 60 * 60 * 1000,
     retry: false,
   });
+}
+
+/** A translation's short name, such as "KJV", for labels. Empty while unknown. */
+export function useTranslationName(id: string | undefined): string {
+  const list = useBibleTranslations();
+  if (!id) return "";
+  const found = list.data?.translations.find((t) => t.id === id);
+  return found ? found.abbreviation || found.name : "";
 }

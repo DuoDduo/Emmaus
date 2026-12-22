@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, Card, CardEyebrow, Input } from "@/components/ui";
 import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
-import { useBiblePassage } from "../bible-api";
+import { useBiblePassage, useTranslationName } from "../bible-api";
 import { useSharedScripture } from "../shared-scripture";
 import { useIsLeader } from "../use-is-leader";
 import { ShownToEveryone } from "./shown-to-everyone";
@@ -12,15 +12,19 @@ import { TranslationSelect } from "./translation-select";
 /**
  * The shared Bible. When a leader shows a passage, it goes on everyone's screen over the
  * video (see ScriptureStage) and this panel follows it too; each person's panel loads the
- * text from the API, which caches it. Leaders choose the passage here, see how many
- * screens have it, and can stop showing it.
+ * text from the API, which caches it. While a passage is shown, everyone reads it in the
+ * presenter's translation. Any leader (pastor, admin, owner, leader) can show a passage
+ * or stop one here, so an admin can run the scriptures while the pastor speaks.
  */
 export function BiblePanel({ initialReference }: { initialReference: string | null }) {
   const isLeader = useIsLeader();
   const scripture = useSharedScripture();
   const [reference, setReference] = useState(initialReference ?? "");
   const [draft, setDraft] = useState("");
-  const passage = useBiblePassage(reference);
+  // The shown passage comes in the presenter's translation; anything else in this reader's.
+  const following = scripture.showing !== null && reference === scripture.showing;
+  const passage = useBiblePassage(reference, following ? scripture.translation : undefined);
+  const translationName = useTranslationName(passage.data?.bibleId);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string>();
 
@@ -61,7 +65,14 @@ export function BiblePanel({ initialReference }: { initialReference: string | nu
   return (
     <Card className="flex flex-col gap-3">
       <CardEyebrow>Shared Bible</CardEyebrow>
-      <TranslationSelect />
+      {following && scripture.shownBy !== null ? (
+        <p className="text-small text-text-2">
+          Reading in {scripture.shownBy}&apos;s translation
+          {translationName ? ` (${translationName})` : ""} while they show it.
+        </p>
+      ) : (
+        <TranslationSelect />
+      )}
       <p className="font-display text-h2" aria-live="polite">
         {passage.data?.reference || reference || "No passage yet"}
       </p>
@@ -87,13 +98,24 @@ export function BiblePanel({ initialReference }: { initialReference: string | nu
 
       {isLeader && (
         <form onSubmit={showEveryone} className="flex flex-col gap-2">
+          <p className="text-small text-text-2">
+            Pastors, admins and leaders can all show scripture, so one of you can run it while
+            another preaches. Everyone reads it in the translation of whoever shows it.
+          </p>
           {scripture.showing && (
             <>
-              <ShownToEveryone
-                reference={scripture.showing}
-                seen={scripture.seen}
-                total={scripture.total}
-              />
+              {scripture.shownBy === null ? (
+                <ShownToEveryone
+                  reference={scripture.showing}
+                  seen={scripture.seen}
+                  total={scripture.total}
+                />
+              ) : (
+                <p role="status" className="rounded-input bg-chip px-3 py-2 text-small text-text">
+                  {scripture.shownBy} is showing {scripture.showing}. Showing another passage takes
+                  over from them.
+                </p>
+              )}
               <Button
                 type="button"
                 variant="secondary"

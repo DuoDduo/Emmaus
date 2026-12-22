@@ -2,7 +2,7 @@
 
 import "@livekit/components-styles";
 import type { Session } from "@emmaus/shared";
-import { AudioConference, LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
+import { AudioConference, LiveKitRoom } from "@livekit/components-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -13,6 +13,7 @@ import { KIND_LABELS } from "@/features/sessions/kind-labels";
 import { cn } from "@/lib/cn";
 import { Reactions } from "./reactions";
 import { RaiseHandButton } from "./raise-hand-button";
+import { RoomStartAudio, RoomVoiceAudio, SpeakerVolumeButton } from "./speaker-volume";
 import { RoomHands } from "./room-hands";
 import { Conference } from "./conference";
 import { RoomSidebar } from "./room-sidebar";
@@ -125,6 +126,7 @@ export function RoomView({ session, join }: RoomViewProps) {
                 {session.passage && ` · ${session.passage}`}
               </p>
             </div>
+            <SpeakerVolumeButton />
             <RaiseHandButton sessionId={session.id} />
             {/* Phones: recording lives here, always in view (the side panel has it on wide
               screens). */}
@@ -148,6 +150,7 @@ export function RoomView({ session, join }: RoomViewProps) {
               {/* The passage a leader shows goes over the video, for everyone. */}
               <ScriptureStage />
               <Reactions />
+              <RoomStartAudio />
             </div>
 
             <div className="relative z-10 grid min-h-0">
@@ -158,7 +161,7 @@ export function RoomView({ session, join }: RoomViewProps) {
       </SharedScriptureProvider>
 
       {/* VideoConference plays audio itself; the voice layout needs the renderer. */}
-      {!isStudy && !isLivestream && <RoomAudioRenderer />}
+      {!isStudy && !isLivestream && <RoomVoiceAudio />}
     </LiveKitRoom>
   );
 }

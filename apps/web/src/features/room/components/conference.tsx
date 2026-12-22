@@ -23,6 +23,7 @@ import {
 import { RoomEvent, Track } from "livekit-client";
 import { MonitorUp } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { useSpeakerGain } from "./speaker-volume";
 
 /** "Grace Adeyemi" -> "GA". Guests show as "Name (guest)", so the label is left out. */
 export function initials(name: string): string {
@@ -86,6 +87,7 @@ function Tile() {
  * Built from LiveKit's layout parts, like its VideoConference, without its unsaved chat.
  */
 export function Conference() {
+  const gain = useSpeakerGain();
   const tracks = useTracks(
     [
       { source: Track.Source.Camera, withPlaceholder: true },
@@ -145,7 +147,7 @@ export function Conference() {
         </div>
         <ControlBar controls={{ chat: false, settings: false }} />
       </div>
-      <RoomAudioRenderer />
+      <RoomAudioRenderer volume={gain} />
       <ConnectionStateToast />
     </LayoutContextProvider>
   );
