@@ -73,8 +73,11 @@ flowchart TD
    `api/routes/__init__.py`. Add a test in `tests/`.
 4. Frontend: `features/<name>/api.ts` for hooks, `components/` for screens.
 5. Add a page in `app/` if it needs its own URL.
-6. Update `docs/api.md` (and `docs/database.md` if tables changed).
-7. Run `pnpm typecheck`, `pnpm lint` and `pnpm test`.
+6. Update `docs/api.md` (and `docs/database.md` if tables changed), and add the pull
+   request to the table in `docs/progress.md`.
+7. Run `pnpm typecheck`, `pnpm lint` and `pnpm test`. The same checks run on every pull
+   request.
+8. If there is a migration, run it in the Supabase SQL Editor before merging.
 
 ## Commits
 

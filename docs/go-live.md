@@ -196,6 +196,8 @@ test card. Back in Emmaus the plan shows as changed, and the audit log has
 - **Room traffic**: rooms send changes to everyone at once over LiveKit, so the browser
   only re-reads chat, raised hands and questions once a minute as a safety net, and
   LiveKit sends each phone only the video size it shows (`features/room/room-options.ts`).
+- **Growing past the first churches**: [scaling-plan.md](scaling-plan.md) sets out what
+  to change, and what it costs, at 5,000, 25,000, 100,000, 250,000 and 1 million users.
 
 ## Proving it is live: the full walk-through
 

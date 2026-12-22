@@ -48,6 +48,10 @@ The live status of each screen is kept in [progress.md](progress.md).
 | `/terms`, `/privacy` | Legal pages (need the owner's legal text) |
 | `/register` | Register a church |
 | `/invite/{token}` | Accept an invitation |
+| `/invite/staff/{token}` | Join the Emmaus staff from an invitation |
+| `/join` | Find a church by name and ask to join |
+| `/guest/{token}` | Join a session as a guest from a share link, without an account |
+| `/support` | Help and support: ask Emmaus a question, follow the replies |
 | `/sign-in`, `/sign-up` | Sign in, join |
 | `/auth/error` | Expired or invalid link |
 
@@ -85,10 +89,22 @@ The live status of each screen is kept in [progress.md](progress.md).
 Profile, photo, my churches, notification preferences, sign out, account deletion
 request.
 
-### Platform admin: `/platform`
+### Staff console: `/platform`
 
-Overview, churches (provision, suspend, reactivate), users, plans and limits,
-integrations health (email, LiveKit, storage, payments), audit log.
+Overview (counts, late background jobs), support inbox (assignment, teams, priorities,
+internal notes), error log (grouped, with email alerts), church applications, churches
+and people (details, suspend, reactivate, delete accounts), staff and teams (roles,
+invitations, two-step sign-in resets), activity log, and system health (email, LiveKit,
+storage, payments).
+
+| Staff role | Can |
+| --- | --- |
+| Viewer | Look at everything in the console, change nothing |
+| Agent | Also answer and update support requests, work on errors |
+| Admin | Also act on churches and people, review applications, give work to others, run teams |
+| Owner | Also invite, change and remove staff, reset two-step sign-in, delete accounts |
+
+Every member of staff must sign in with a code from an authenticator app.
 
 ## Permission matrix
 
