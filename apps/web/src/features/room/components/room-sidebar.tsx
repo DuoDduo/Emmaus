@@ -156,7 +156,7 @@ export function RoomSidebar({ session }: { session: Session }) {
   return (
     <aside
       aria-label="Session tools"
-      className="flex min-h-0 flex-col border-t border-line bg-bg lg:border-l lg:border-t-0"
+      className="flex min-h-0 flex-col border-t border-line bg-bg text-text lg:border-l lg:border-t-0"
     >
       <div className="flex flex-col gap-3 p-3">
         {/* On phones the record button sits in the room's top bar instead. */}

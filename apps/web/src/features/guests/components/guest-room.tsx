@@ -6,7 +6,6 @@ import {
   AudioConference,
   LiveKitRoom,
   RoomAudioRenderer,
-  VideoConference,
   useRoomContext,
 } from "@livekit/components-react";
 import { decodeMessage, encodeMessage } from "@emmaus/shared";
@@ -16,6 +15,7 @@ import { DisconnectReason } from "livekit-client";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Badge, Button, Card, CardEyebrow } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
+import { Conference } from "@/features/room/components/conference";
 import { HandsQueue } from "@/features/room/components/hands-queue";
 import { ScreenNotice } from "@/features/room/components/mic-controls";
 import { cn } from "@/lib/cn";
@@ -250,7 +250,7 @@ export function GuestRoom({ token, preview, pass, join, onLeft }: GuestRoomProps
     >
       <DisconnectWatcher onLeft={onLeft} />
       <div className="flex h-full flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4">
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4 text-text">
           <div className="flex min-w-0 flex-1 flex-col">
             <p className="truncate font-display text-title text-text">{session.title}</p>
             <p className="truncate text-small text-text-2">
@@ -262,15 +262,15 @@ export function GuestRoom({ token, preview, pass, join, onLeft }: GuestRoomProps
         </header>
         <div
           className={cn(
-            "grid min-h-0 flex-1 grid-rows-[minmax(0,1.15fr)_minmax(0,1fr)]",
+            "grid min-h-0 flex-1 grid-rows-[minmax(0,0.9fr)_minmax(0,1.1fr)]",
             "lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-1",
           )}
         >
           <div className="relative min-h-0 overflow-hidden">
-            {isStudy || isLivestream ? <VideoConference /> : <AudioConference />}
+            {isStudy || isLivestream ? <Conference /> : <AudioConference />}
             <GuestHands token={token} pass={pass} identity={join.identity} />
           </div>
-          <aside className="relative z-10 min-h-0 overflow-y-auto border-t border-line bg-bg p-3 lg:border-l lg:border-t-0">
+          <aside className="relative z-10 min-h-0 overflow-y-auto border-t border-line bg-bg p-3 text-text lg:border-l lg:border-t-0">
             <div className="mb-3 empty:hidden">
               <ScreenNotice kind={session.kind} />
             </div>

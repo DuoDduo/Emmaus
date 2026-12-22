@@ -2,12 +2,7 @@
 
 import "@livekit/components-styles";
 import type { Session } from "@emmaus/shared";
-import {
-  AudioConference,
-  LiveKitRoom,
-  RoomAudioRenderer,
-  VideoConference,
-} from "@livekit/components-react";
+import { AudioConference, LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -19,6 +14,7 @@ import { cn } from "@/lib/cn";
 import { Reactions } from "./reactions";
 import { RaiseHandButton } from "./raise-hand-button";
 import { RoomHands } from "./room-hands";
+import { Conference } from "./conference";
 import { RoomSidebar } from "./room-sidebar";
 import { useIsLeader } from "../use-is-leader";
 
@@ -114,7 +110,7 @@ export function RoomView({ session, join }: RoomViewProps) {
         {/* Where am I: the session's name and kind, always in view. */}
         <header
           className={cn(
-            "flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4",
+            "flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4 text-text",
           )}
         >
           <div className="flex min-w-0 flex-1 flex-col">
@@ -136,13 +132,13 @@ export function RoomView({ session, join }: RoomViewProps) {
         {/* Phones: video on top, tools below, each with its share of the height. */}
         <div
           className={cn(
-            "grid min-h-0 flex-1 grid-rows-[minmax(0,1.15fr)_minmax(0,1fr)]",
+            "grid min-h-0 flex-1 grid-rows-[minmax(0,0.9fr)_minmax(0,1.1fr)]",
             "lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-1",
           )}
         >
           {/* overflow-hidden keeps the video's controls from spilling over the tools below. */}
           <div className="relative min-h-0 overflow-hidden">
-            {isStudy || isLivestream ? <VideoConference /> : <AudioConference />}
+            {isStudy || isLivestream ? <Conference /> : <AudioConference />}
             <RoomHands sessionId={session.id} />
             <Reactions />
           </div>

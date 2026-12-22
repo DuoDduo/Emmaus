@@ -5,6 +5,7 @@ import { useLocalParticipant, useParticipants } from "@livekit/components-react"
 import { Button, Card, CardEyebrow } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
 import { useSession } from "@/features/sessions/api";
+import { cn } from "@/lib/cn";
 import { canShareScreen, canUseMic, isHost } from "../mic-access";
 import {
   useAllowScreen,
@@ -18,6 +19,7 @@ import {
 } from "../room-api";
 import { useIsLeader } from "../use-is-leader";
 import { useRoomMessages } from "../use-room-messages";
+import { initials } from "./conference";
 import { MicControls, MicNotice, ScreenNotice } from "./mic-controls";
 
 /**
@@ -189,11 +191,29 @@ export function PeoplePanel({ sessionId }: { sessionId: string }) {
             const name = person.name || "Guest";
             const isMe = person.identity === localParticipant.identity;
             return (
-              <li key={person.identity} className="flex items-center justify-between text-small">
-                <span>
-                  {name}
-                  {isMe && " (you)"}
-                  {person.isMicrophoneEnabled ? "" : " · muted"}
+              <li
+                key={person.identity}
+                className="flex flex-wrap items-center justify-between gap-2 py-1 text-small"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "grid size-8 shrink-0 place-items-center rounded-full",
+                      "bg-chip text-label font-semibold text-text",
+                    )}
+                  >
+                    {initials(name)}
+                  </span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate font-semibold text-text">
+                      {name}
+                      {isMe && <span className="font-normal text-text-2"> (you)</span>}
+                    </span>
+                    <span className="text-text-2">
+                      {person.isMicrophoneEnabled ? "Mic on" : "Muted"}
+                    </span>
+                  </span>
                 </span>
                 {isLeader && !isMe && (
                   <span className="flex gap-1">
