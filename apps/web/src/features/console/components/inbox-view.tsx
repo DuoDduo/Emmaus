@@ -70,7 +70,11 @@ export function InboxView() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3">
-        <div role="tablist" aria-label="Whose requests" className="flex gap-1 overflow-x-auto">
+        <div
+          role="tablist"
+          aria-label="Whose requests"
+          className="flex min-w-0 max-w-full gap-1 overflow-x-auto"
+        >
           {VIEWS.map((item) => (
             <button
               key={item.id}
@@ -143,9 +147,11 @@ function TicketRow({ ticket }: { ticket: StaffTicket }) {
             <span aria-label="Needs a reply" className="size-2 shrink-0 rounded-full bg-warning" />
           )}
           <span className="text-small text-text-2">#{ticket.number}</span>
-          <span className="truncate text-body font-semibold text-text">{ticket.subject}</span>
+          <span className="min-w-0 truncate text-body font-semibold text-text">
+            {ticket.subject}
+          </span>
         </span>
-        <span className="truncate text-small text-text-2">
+        <span className="min-w-0 truncate text-small text-text-2">
           {ticket.requesterName}
           {ticket.churchName ? ` · ${ticket.churchName}` : ""} · {CATEGORY_LABELS[ticket.category]}
         </span>
@@ -155,7 +161,7 @@ function TicketRow({ ticket }: { ticket: StaffTicket }) {
           <Badge tone={PRIORITY_TONES[ticket.priority]}>{PRIORITY_LABELS[ticket.priority]}</Badge>
         )}
         <Badge tone={STATUS_TONES[ticket.status]}>{STATUS_LABELS[ticket.status]}</Badge>
-        <span className="w-28 truncate">{ticket.assigneeName ?? "Not taken"}</span>
+        <span className="min-w-0 w-28 truncate">{ticket.assigneeName ?? "Not taken"}</span>
         <span className="w-20 text-right tabular-nums">{ago(ticket.updatedAt)}</span>
       </span>
     </Link>
@@ -190,7 +196,7 @@ export function TicketView({ id, me }: { id: string; me: StaffMember }) {
         <h2 className="text-h2">{data.subject}</h2>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-w-0 flex-col gap-4">
           <ol className="flex flex-col gap-3">
             {data.messages.map((message) => (

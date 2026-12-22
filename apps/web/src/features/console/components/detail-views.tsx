@@ -100,7 +100,7 @@ export function ChurchDetailView({ id, me }: { id: string; me: StaffMember }) {
         )}
       </div>
       {setStatus.isError && <ErrorText>{setStatus.error.message}</ErrorText>}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Fact label="Status" value={data.status} />
         <Fact label="Plan" value={data.planId ?? "None"} />
         <Fact label="Members" value={data.members} />
@@ -118,7 +118,7 @@ export function ChurchDetailView({ id, me }: { id: string; me: StaffMember }) {
               >
                 <span className="flex min-w-0 flex-col">
                   <span className="text-small font-semibold text-text">{person.displayName}</span>
-                  <span className="truncate text-small text-text-2">{person.email}</span>
+                  <span className="min-w-0 truncate text-small text-text-2">{person.email}</span>
                 </span>
                 <Badge>{person.role}</Badge>
               </Link>

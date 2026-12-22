@@ -61,8 +61,8 @@ export function ConsoleScreen() {
     router.push(consoleHref(target, targetId));
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10">
-      <div className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 break-words lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10">
+      <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
         <div className="hidden flex-col gap-0.5 px-3 lg:flex">
           <span className="text-small font-semibold text-text">{staff.displayName}</span>
           <span className="text-small text-text-2">

@@ -77,7 +77,7 @@ export function OverviewView() {
 
       <section className="flex flex-col gap-3">
         <h2 className="text-title">Needs staff</h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Tile
             view="support"
             label="Open requests"
@@ -104,7 +104,7 @@ export function OverviewView() {
 
       <section className="flex flex-col gap-3">
         <h2 className="text-title">Emmaus today</h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Tile
             view="churches"
             label="Active churches"
