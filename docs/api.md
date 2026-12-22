@@ -80,6 +80,7 @@ schemas in [`packages/shared/src/schemas`](../packages/shared/src/schemas).
 | GET | `/quizzes/questions/:id/results` | Member (after the clock, plus 2 s) | | `QuestionResults`: the answer, how many picked each option, the top five with their earlier place, and your own points, place and streak |
 | GET | `/quizzes/questions/:id/progress` | Leader | | `{ answered }` while a question is open |
 | GET | `/quizzes/:id/standings` | Member (after close) | | `Standings`: top ten, players, questions and your own place |
+| GET | `/quizzes/:id/report` | Member (after close); leaders any time | | `QuizReport`: how many attempted and passed (half or more right), everyone by name with passed or missed, who was at the session but didn't play, and a review of each question. Members get the review and their own line only |
 | GET | `/quizzes/templates` | Leader | | Ready-made Bible quizzes (`QuizTemplate[]`) |
 | POST | `/quizzes/from-template` | Leader | `{ sessionId, templateId }` | Copies a ready-made quiz into the session as a draft |
 

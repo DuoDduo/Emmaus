@@ -141,6 +141,57 @@ class Standings(ApiModel):
     me: MyStanding | None = None
 
 
+class ReportPerson(ApiModel):
+    """One player's line in a quiz report."""
+
+    profile_id: UUID
+    display_name: str
+    rank: int
+    points: int
+    correct: int
+    answered: int
+    passed: bool
+
+
+class NonPlayer(ApiModel):
+    """Someone who was at the session but answered no questions."""
+
+    profile_id: UUID
+    display_name: str
+
+
+class ReviewQuestion(ApiModel):
+    """One question looked back on: the right answer, how people answered and, for the
+    viewer, what they picked."""
+
+    question_id: UUID
+    position: int
+    prompt: str
+    options: list[str]
+    correct_index: int
+    counts: list[int]
+    answered: int
+    correct_count: int
+    my_choice: int | None = None
+
+
+class QuizReport(ApiModel):
+    """Looking back on a quiz. Leaders see everyone by name; members see the review and
+    their own line. Passing means at least half the questions right."""
+
+    quiz_id: UUID
+    title: str
+    status: QuizStatus
+    questions: int
+    pass_mark: int
+    attempted: int
+    passed: int
+    people: list[ReportPerson]
+    did_not_play: list[NonPlayer]
+    review: list[ReviewQuestion]
+    me: ReportPerson | None = None
+
+
 class QuizTemplate(ApiModel):
     """A ready-made quiz a leader can add to a session in one tap."""
 

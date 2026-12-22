@@ -17,15 +17,19 @@ from app.schemas.quiz import (
     LeaderboardEntry,
     MyQuestionResult,
     MyStanding,
+    NonPlayer,
     PublicQuestion,
     QuestionCreate,
     QuestionProgress,
     QuestionResults,
     QuizCreate,
     QuizDetail,
+    QuizReport,
     QuizSummary,
     QuizTemplate,
     RankedEntry,
+    ReportPerson,
+    ReviewQuestion,
     Standings,
 )
 from app.services.quiz_scoring import is_within_time, score_answer
@@ -445,5 +449,122 @@ async def standings(
         ],
         players=len(ranked),
         questions=len(shown),
+        me=me,
+    )
+
+
+# --- Looking back: the quiz report ---------------------------------------------------------
+
+
+def pass_mark(questions: int) -> int:
+    """Right answers needed to pass: half the questions shown, rounded up."""
+    return (questions + 1) // 2
+
+
+async def report(
+    db: AsyncClient, org_id: UUID, quiz_id: UUID, viewer_id: UUID, viewer_is_leader: bool
+) -> QuizReport:
+    """How many attempted the quiz, who passed and who missed it, who was at the session
+    but didn't play, and a review of every question. Members see it once the quiz has
+    ended, without other people's names."""
+    quiz = await (
+        db.table("quizzes")
+        .select("id, title, status, session_id")
+        .eq("org_id", str(org_id))
+        .eq("id", str(quiz_id))
+        .limit(1)
+        .execute()
+    )
+    if not quiz.data:
+        raise not_found("Quiz")
+    row = quiz.data[0]
+    if row["status"] != "closed" and not viewer_is_leader:
+        raise AppError(409, "The review opens when the quiz ends")
+
+    result = await (
+        db.table("quiz_questions")
+        .select("id, position, prompt, options, correct_index, opened_at")
+        .eq("quiz_id", str(quiz_id))
+        .order("position")
+        .execute()
+    )
+    shown = sorted((q for q in result.data if q["opened_at"]), key=lambda q: q["position"])
+    answers = await _answers(db, [q["id"] for q in shown])
+    needed = pass_mark(len(shown))
+
+    answered_by: dict[str, int] = {}
+    for answer in answers:
+        answered_by[answer["profile_id"]] = answered_by.get(answer["profile_id"], 0) + 1
+    ranked = _rank(_totals(answers))
+    everyone = [
+        ReportPerson(
+            profile_id=pid,
+            display_name=entry["name"],
+            rank=i + 1,
+            points=entry["points"],
+            correct=entry["correct"],
+            answered=answered_by.get(pid, 0),
+            passed=bool(shown) and entry["correct"] >= needed,
+        )
+        for i, (pid, entry) in enumerate(ranked)
+    ]
+    viewer = str(viewer_id)
+    me = next((person for person in everyone if str(person.profile_id) == viewer), None)
+
+    review = []
+    for q in shown:
+        mine = [a for a in answers if a["question_id"] == q["id"]]
+        counts = [0] * len(q["options"])
+        for answer in mine:
+            if 0 <= answer["choice_index"] < len(counts):
+                counts[answer["choice_index"]] += 1
+        own = next((a for a in mine if a["profile_id"] == viewer), None)
+        review.append(
+            ReviewQuestion(
+                question_id=q["id"],
+                position=q["position"],
+                prompt=q["prompt"],
+                options=q["options"],
+                correct_index=q["correct_index"],
+                counts=counts,
+                answered=len(mine),
+                correct_count=sum(1 for a in mine if a["is_correct"]),
+                my_choice=own["choice_index"] if own else None,
+            )
+        )
+
+    did_not_play: list[NonPlayer] = []
+    if viewer_is_leader and row.get("session_id"):
+        present = await (
+            db.table("attendance")
+            .select("profile_id, profiles!profile_id(display_name)")
+            .eq("org_id", str(org_id))
+            .eq("session_id", str(row["session_id"]))
+            .execute()
+        )
+        played = set(answered_by)
+        did_not_play = sorted(
+            (
+                NonPlayer(
+                    profile_id=p["profile_id"],
+                    display_name=(p.get("profiles") or {}).get("display_name") or "Member",
+                )
+                for p in present.data
+                if p["profile_id"] not in played
+            ),
+            key=lambda person: person.display_name.lower(),
+        )
+
+    return QuizReport(
+        quiz_id=row["id"],
+        title=row["title"],
+        status=row["status"],
+        questions=len(shown),
+        pass_mark=needed,
+        attempted=len(everyone),
+        passed=sum(1 for person in everyone if person.passed),
+        people=everyone if viewer_is_leader else [],
+        did_not_play=did_not_play,
+        review=review,
         me=me,
     )

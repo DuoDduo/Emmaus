@@ -119,3 +119,41 @@ def test_every_ready_made_answer_is_one_of_its_options() -> None:
         for question in template["questions"]:
             assert 0 <= question["correct_index"] < len(question["options"])
             assert len(set(question["options"])) == len(question["options"])
+
+
+def test_the_quiz_report(as_user, db) -> None:
+    from tests.test_tenancy import GRACE
+
+    quiz = make_quiz(as_user, db, questions=2)
+    first, second = (q["id"] for q in quiz["questions"])
+    open_and_answer(as_user, first, [(MEMBER, 1), (ADMIN, 0)])
+    open_and_answer(as_user, second, [(MEMBER, 1), (ADMIN, 2)])
+    # OWNER was in the room but answered nothing.
+    db.tables.setdefault("attendance", []).append(
+        {
+            "org_id": GRACE,
+            "session_id": SESSION_GRACE,
+            "profile_id": str(OWNER.id),
+            "profiles": {"display_name": OWNER.display_name},
+        }
+    )
+    path = f"{QUIZZES}/{quiz['id']}/report"
+    assert as_user(MEMBER).get(path).status_code == 409
+
+    report = as_user(PASTOR).get(path).json()
+    assert report["questions"] == 2 and report["passMark"] == 1
+    assert report["attempted"] == 2 and report["passed"] == 1
+    people = {p["displayName"]: p for p in report["people"]}
+    assert people[MEMBER.display_name]["passed"] is True
+    assert people[MEMBER.display_name]["correct"] == 2
+    assert people[ADMIN.display_name]["passed"] is False
+    assert people[ADMIN.display_name]["answered"] == 2
+    assert [p["displayName"] for p in report["didNotPlay"]] == [OWNER.display_name]
+    assert report["review"][0]["counts"] == [1, 1, 0]
+    assert report["review"][0]["correctCount"] == 1
+
+    assert as_user(PASTOR).post(f"{QUIZZES}/{quiz['id']}/close").status_code == 204
+    mine = as_user(MEMBER).get(path).json()
+    assert mine["people"] == [] and mine["didNotPlay"] == []
+    assert mine["me"]["passed"] is True and mine["passed"] == 1
+    assert [q["myChoice"] for q in mine["review"]] == [1, 1]

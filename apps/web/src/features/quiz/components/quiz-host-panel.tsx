@@ -15,6 +15,7 @@ import {
 } from "../api";
 import { CountdownRing, OPTION_STYLES, useSecondsLeft } from "./game";
 import { QuizBuilder } from "./quiz-builder";
+import { QuizReportPanel } from "./quiz-report";
 import { Celebration, QuestionResultsView } from "./quiz-results";
 
 type Stage =
@@ -147,6 +148,9 @@ export function QuizHostPanel({ sessionId }: { sessionId: string }) {
     return (
       <div className="flex flex-col gap-2">
         <Celebration quizId={stage.quizId} />
+        <Card>
+          <QuizReportPanel quizId={stage.quizId} />
+        </Card>
         <Button
           variant="ghost"
           size="sm"

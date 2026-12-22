@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { useRoomMessages } from "../../room/use-room-messages";
 import { useSubmitAnswer } from "../api";
 import { CountdownRing, OPTION_STYLES, useSecondsLeft } from "./game";
+import { MyQuizReview } from "./quiz-report";
 import { Celebration, QuestionResultsView } from "./quiz-results";
 
 type OpenQuestion = Extract<RealtimeMessage, { type: "quiz.question" }>;
@@ -46,7 +47,14 @@ export function QuizPanel() {
 
   if (stage.kind === "idle") return null;
   if (stage.kind === "reveal") return <QuestionResultsView questionId={stage.questionId} />;
-  if (stage.kind === "final") return <Celebration quizId={stage.quizId} />;
+  if (stage.kind === "final") {
+    return (
+      <div className="flex flex-col gap-3">
+        <Celebration quizId={stage.quizId} />
+        <MyQuizReview quizId={stage.quizId} />
+      </div>
+    );
+  }
 
   const q = stage.question;
   const locked = chosen !== undefined || left === 0;

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { QUIZ_STATUSES } from "../constants";
+import { QUIZ_STATUSES, type QuizStatus } from "../constants";
 import { DateTimeSchema, IdSchema } from "./common";
 
 /** One question as a leader writes it. */
@@ -123,4 +123,44 @@ export interface QuizTemplate {
   title: string;
   description: string;
   questions: number;
+}
+
+/** One player's line in a quiz report. */
+export interface ReportPerson {
+  profileId: string;
+  displayName: string;
+  rank: number;
+  points: number;
+  correct: number;
+  answered: number;
+  passed: boolean;
+}
+
+/** One question looked back on, with what the viewer picked. */
+export interface ReviewQuestion {
+  questionId: string;
+  position: number;
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  counts: number[];
+  answered: number;
+  correctCount: number;
+  myChoice: number | null;
+}
+
+/** Looking back on a quiz. Leaders get everyone by name; members get the review and their
+ * own line. Passing means at least half the questions right. */
+export interface QuizReport {
+  quizId: string;
+  title: string;
+  status: QuizStatus;
+  questions: number;
+  passMark: number;
+  attempted: number;
+  passed: number;
+  people: ReportPerson[];
+  didNotPlay: { profileId: string; displayName: string }[];
+  review: ReviewQuestion[];
+  me: ReportPerson | null;
 }

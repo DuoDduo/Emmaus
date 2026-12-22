@@ -14,6 +14,7 @@ from app.schemas.quiz import (
     QuizCreate,
     QuizDetail,
     QuizFromTemplate,
+    QuizReport,
     QuizSummary,
     QuizTemplate,
     Standings,
@@ -74,6 +75,13 @@ async def question_progress(question_id: UUID, ctx: OrgLeader, db: Db):
 async def standings(quiz_id: UUID, ctx: OrgMember, db: Db):
     """The final board, with your own place (members once the quiz has ended)."""
     return await service.standings(db, ctx.org_id, quiz_id, ctx.user.id, ctx.at_least("leader"))
+
+
+@router.get("/{quiz_id}/report", response_model=QuizReport)
+async def report(quiz_id: UUID, ctx: OrgMember, db: Db):
+    """Who attempted, passed and missed, who didn't play, and a review of each question.
+    Leaders see names; members see the review and their own result once it has ended."""
+    return await service.report(db, ctx.org_id, quiz_id, ctx.user.id, ctx.at_least("leader"))
 
 
 @router.post("/questions/{question_id}/open", response_model=PublicQuestion)

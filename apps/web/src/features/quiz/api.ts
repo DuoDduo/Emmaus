@@ -6,6 +6,7 @@ import type {
   PublicQuestion,
   QuestionResults,
   QuizDetail,
+  QuizReport,
   QuizSummary,
   QuizTemplate,
   Standings,
@@ -25,6 +26,7 @@ export const quizKeys = {
   progress: (slug: string, questionId: string) =>
     ["quizzes", slug, "question", questionId, "progress"] as const,
   templates: (slug: string) => ["quizzes", slug, "templates"] as const,
+  report: (slug: string, quizId: string) => ["quizzes", slug, quizId, "report"] as const,
 };
 
 interface AnswerInput {
@@ -126,6 +128,19 @@ export function useStandings(quizId: string | undefined) {
     queryFn: () => api<Standings>(church.api(`/quizzes/${quizId}/standings`)),
     enabled: Boolean(quizId),
     retry: 3,
+    retryDelay: 1500,
+  });
+}
+
+/** Looking back on a quiz: who attempted, passed and missed, and each question's answer.
+ * Members get the review and their own result once the quiz has ended. */
+export function useQuizReport(quizId: string | undefined, enabled = true) {
+  const church = useChurch();
+  return useQuery({
+    queryKey: quizKeys.report(church.slug, quizId ?? ""),
+    queryFn: () => api<QuizReport>(church.api(`/quizzes/${quizId}/report`)),
+    enabled: Boolean(quizId) && enabled,
+    retry: 2,
     retryDelay: 1500,
   });
 }

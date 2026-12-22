@@ -8,12 +8,14 @@ import { ErrorText } from "@/components/ui/spinner-text";
 import { useChurch } from "@/features/church/church-context";
 import { useAddTemplate, useQuizTemplates, useSessionQuizzes } from "../api";
 import { QUIZ_STATUS_LABELS } from "../quiz-status";
+import { QuizReportPanel } from "./quiz-report";
 
 /** The quizzes prepared for one session, on the leader's session page. */
 export function SessionQuizzes({ sessionId }: { sessionId: string }) {
   const { href } = useChurch();
   const { data: quizzes, isPending, isError, error } = useSessionQuizzes(sessionId);
   const [browsing, setBrowsing] = useState(false);
+  const [reportFor, setReportFor] = useState<string | null>(null);
   const templates = useQuizTemplates(browsing);
   const add = useAddTemplate(sessionId);
 
@@ -78,14 +80,28 @@ export function SessionQuizzes({ sessionId }: { sessionId: string }) {
       <ul className="flex flex-col gap-2">
         {quizzes?.map((quiz) => (
           <li key={quiz.id}>
-            <Card className="flex items-center justify-between gap-4">
-              <div className="flex flex-col gap-0.5">
-                <CardTitle>{quiz.title}</CardTitle>
-                <p className="text-small text-text-2">
-                  {quiz.questions.length} question{quiz.questions.length === 1 ? "" : "s"}
-                </p>
+            <Card className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex flex-col gap-0.5">
+                  <CardTitle>{quiz.title}</CardTitle>
+                  <p className="text-small text-text-2">
+                    {quiz.questions.length} question{quiz.questions.length === 1 ? "" : "s"}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Badge>{QUIZ_STATUS_LABELS[quiz.status]}</Badge>
+                  {quiz.status !== "draft" && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setReportFor((open) => (open === quiz.id ? null : quiz.id))}
+                    >
+                      {reportFor === quiz.id ? "Hide report" : "Report"}
+                    </Button>
+                  )}
+                </div>
               </div>
-              <Badge>{QUIZ_STATUS_LABELS[quiz.status]}</Badge>
+              {reportFor === quiz.id && <QuizReportPanel quizId={quiz.id} />}
             </Card>
           </li>
         ))}
