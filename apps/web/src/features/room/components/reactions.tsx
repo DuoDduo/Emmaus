@@ -76,7 +76,7 @@ export function Reactions() {
         role="group"
         aria-label="Send a reaction"
         className={cn(
-          "absolute bottom-20 left-1/2 flex -translate-x-1/2 gap-1",
+          "absolute bottom-[4.25rem] left-1/2 flex -translate-x-1/2 gap-0.5 sm:gap-1",
           "rounded-full bg-black/60 p-1",
         )}
       >
@@ -86,7 +86,7 @@ export function Reactions() {
             type="button"
             onClick={() => react(emoji)}
             className={cn(
-              "grid size-10 place-items-center rounded-full text-xl",
+              "grid size-8 place-items-center rounded-full text-lg sm:size-10 sm:text-xl",
               "hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white",
             )}
             aria-label={`React with ${emoji}`}
