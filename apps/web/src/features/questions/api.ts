@@ -4,6 +4,7 @@ import type { StudyQuestion, StudyQuestionStatus } from "@emmaus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useChurch } from "@/features/church/church-context";
 import { api, del, patch, post, put } from "@/lib/api-client";
+import { ROOM_FALLBACK_POLL_MS } from "@/features/room/room-options";
 
 export const questionKeys = {
   forSession: (slug: string, sessionId: string) => ["study-questions", slug, sessionId] as const,
@@ -26,7 +27,7 @@ export function useStudyQuestions(sessionId: string) {
   return useQuery({
     queryKey: key,
     queryFn: () => api<StudyQuestion[]>(path()),
-    refetchInterval: 15_000,
+    refetchInterval: ROOM_FALLBACK_POLL_MS,
   });
 }
 

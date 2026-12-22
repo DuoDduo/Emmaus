@@ -30,6 +30,7 @@ import {
   useGuestSetHand,
   useGuestVoteQuestion,
 } from "../api";
+import { ROOM_OPTIONS } from "@/features/room/room-options";
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
@@ -322,6 +323,7 @@ export function GuestRoom({ token, preview, pass, join, onLeft }: GuestRoomProps
       serverUrl={join.url}
       token={join.token}
       connect
+      options={ROOM_OPTIONS}
       audio={!isLivestream && !join.startMuted}
       video={isStudy}
       onError={() =>
