@@ -28,6 +28,7 @@ def person(n: int, name: str) -> AuthUser:
         id=f"00000000-0000-0000-0000-00000000000{n}",
         display_name=name,
         email=f"{name.lower()}@example.com",
+        aal="aal2",  # signed in with two-step, as staff must be
     )
 
 

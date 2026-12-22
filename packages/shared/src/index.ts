@@ -16,3 +16,4 @@ export * from "./schemas/recording";
 export * from "./schemas/reminder";
 export * from "./schemas/session";
 export * from "./schemas/study-question";
+export * from "./schemas/console";

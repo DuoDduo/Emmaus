@@ -134,12 +134,29 @@ fixed at build time.
 In the Supabase SQL Editor, with the email you signed up with:
 
 ```sql
-insert into platform_admins (profile_id, note)
-select id, 'Founder' from profiles where email = 'you@example.com';
+insert into platform_admins (profile_id, note, role)
+select id, 'Founder', 'owner' from profiles where email = 'you@example.com';
 ```
 
-**Check:** `https://<your address>/platform` opens, and **Services** shows which
-providers are set up (yes or no, never keys).
+That makes you the first owner. Everyone after you is invited from the staff console
+(**Staff and teams**, then **Invite someone to the staff**): they get an email with a link,
+make their Emmaus account (or sign in) with that email, and join as an owner, admin, agent
+or viewer.
+
+Staff must use two-step sign-in. The first time anyone opens the console, you included, it
+shows a QR code to scan with an authenticator app (Google Authenticator, Microsoft
+Authenticator, 1Password), then asks for the six-digit code each time they sign in. This is
+Supabase Auth's own two-step sign-in, which is on by default, so there is nothing to turn
+on. If someone loses their phone, an owner presses **Reset two-step sign-in** on their card.
+If the only owner loses theirs, run this in the SQL Editor and set it up again:
+
+```sql
+delete from auth.mfa_factors
+where user_id = (select id from profiles where email = 'you@example.com');
+```
+
+**Check:** `https://<your address>/platform` opens the staff console, and **System** shows
+which providers are set up (yes or no, never keys).
 
 ## 8. Email (Brevo)
 

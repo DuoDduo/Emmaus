@@ -1,6 +1,6 @@
 """Emmaus staff only: every church and account, the whole audit log, health, providers.
 
-Who is staff is kept in the platform_admins table, changed only with SQL.
+Who is staff, and their role, is kept in platform_admins (see app/api/deps.py).
 """
 
 from datetime import datetime
@@ -9,7 +9,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query
 
-from app.api.deps import AppSettings, Db, PlatformAdmin
+from app.api.deps import AppSettings, Db, PlatformAdmin, StaffAdmin, StaffOwner
 from app.schemas.platform import (
     ChurchDecline,
     ChurchStatusUpdate,
@@ -34,13 +34,13 @@ async def list_churches(staff: PlatformAdmin, db: Db, q: Search = ""):
 
 
 @router.patch("/churches/{org_id}", response_model=PlatformChurch)
-async def set_church_status(org_id: UUID, body: ChurchStatusUpdate, staff: PlatformAdmin, db: Db):
+async def set_church_status(org_id: UUID, body: ChurchStatusUpdate, staff: StaffAdmin, db: Db):
     """Suspend, deactivate or reactivate a church. A reason is required and audited."""
     return await service.set_church_status(db, org_id, body.status, body.reason, staff.id)
 
 
 @router.post("/churches/{org_id}/approve", response_model=PlatformChurch)
-async def approve_church(org_id: UUID, staff: PlatformAdmin, db: Db, settings: AppSettings):
+async def approve_church(org_id: UUID, staff: StaffAdmin, db: Db, settings: AppSettings):
     """Open a church that applied. Its owner is emailed."""
     await church_review.approve(db, settings, org_id, staff.id)
     return await _one_church(db, org_id)
@@ -48,7 +48,7 @@ async def approve_church(org_id: UUID, staff: PlatformAdmin, db: Db, settings: A
 
 @router.post("/churches/{org_id}/decline", response_model=PlatformChurch)
 async def decline_church(
-    org_id: UUID, body: ChurchDecline, staff: PlatformAdmin, db: Db, settings: AppSettings
+    org_id: UUID, body: ChurchDecline, staff: StaffAdmin, db: Db, settings: AppSettings
 ):
     """Turn down an application. The reason is emailed to the applicant and audited."""
     await church_review.decline(db, settings, org_id, staff.id, body.reason)
@@ -66,7 +66,7 @@ async def list_users(staff: PlatformAdmin, db: Db, q: Search = ""):
 
 
 @router.patch("/users/{profile_id}", response_model=PlatformUser)
-async def set_user_suspended(profile_id: UUID, body: UserSuspension, staff: PlatformAdmin, db: Db):
+async def set_user_suspended(profile_id: UUID, body: UserSuspension, staff: StaffAdmin, db: Db):
     return await service.set_user_suspended(db, profile_id, body.suspended, body.reason, staff.id)
 
 
@@ -94,6 +94,6 @@ async def providers(staff: PlatformAdmin, settings: AppSettings):
 
 
 @router.delete("/users/{profile_id}", status_code=204)
-async def delete_user(profile_id: UUID, staff: PlatformAdmin, db: Db) -> None:
+async def delete_user(profile_id: UUID, staff: StaffOwner, db: Db) -> None:
     """Delete an account whose owner asked for it (audited). Cannot be undone."""
-    await lifecycle.delete_account(db, staff, profile_id)
+    await lifecycle.delete_account(db, staff.user, profile_id)

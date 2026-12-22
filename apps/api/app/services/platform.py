@@ -196,7 +196,7 @@ async def set_user_suspended(
     if profile_id == actor_id:
         raise AppError(409, "You cannot suspend your own account")
     if suspended and str(profile_id) in await _staff(db):
-        raise AppError(409, "Remove this person from platform_admins before suspending them")
+        raise AppError(409, "Remove this person from the staff list before suspending them")
     if suspended and not reason:
         raise AppError(422, "Give a reason for the suspension")
     changes = {

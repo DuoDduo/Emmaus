@@ -10,6 +10,8 @@ export const DateTimeSchema = z.string().datetime({ offset: true });
 export const ApiErrorSchema = z.object({
   error: z.object({
     message: z.string(),
+    /** A short machine-readable reason, e.g. "two_step_required". */
+    code: z.string().optional(),
     issues: z.array(z.unknown()).optional(),
   }),
 });
