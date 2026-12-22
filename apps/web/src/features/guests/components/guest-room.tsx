@@ -16,15 +16,19 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { Badge, Button, Card, CardEyebrow } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
 import { Conference } from "@/features/room/components/conference";
+import { QuestionBox } from "@/features/questions/components/question-box";
 import { HandsQueue } from "@/features/room/components/hands-queue";
 import { ScreenNotice } from "@/features/room/components/mic-controls";
 import { cn } from "@/lib/cn";
 import {
+  useGuestAskQuestion,
   useGuestChat,
   useGuestHands,
+  useGuestQuestions,
   useGuestRefresh,
   useGuestSendChat,
   useGuestSetHand,
+  useGuestVoteQuestion,
 } from "../api";
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
@@ -45,13 +49,91 @@ function useRefreshFromRoom(token: string) {
     const message = decodeMessage(received.payload);
     if (
       message?.type === "room.refresh" &&
-      (message.what === "chat" || message.what === "hands")
+      (message.what === "chat" || message.what === "hands" || message.what === "questions")
     ) {
       void refresh(message.what);
     }
   });
-  return (what: "chat" | "hands") =>
+  return (what: "chat" | "hands" | "questions") =>
     send(encodeMessage({ type: "room.refresh", what }), { reliable: true });
+}
+
+/** The session's question box for a guest: ask (with or without their name) and vote. */
+function GuestQuestions({ token, pass }: { token: string; pass: GuestPass }) {
+  const list = useGuestQuestions(token, pass);
+  const ask = useGuestAskQuestion(token, pass);
+  const vote = useGuestVoteQuestion(token, pass);
+  const tell = useRefreshFromRoom(token);
+  return (
+    <QuestionBox
+      questions={list.data}
+      loading={list.isPending}
+      error={list.error ?? ask.error ?? vote.error}
+      sending={ask.isPending}
+      onAsk={(body, anonymous, done) =>
+        ask.mutate(
+          { body, anonymous },
+          {
+            onSuccess: () => {
+              done();
+              tell("questions");
+            },
+          },
+        )
+      }
+      onVote={(question) =>
+        vote.mutate(
+          { id: question.id, voted: !question.voted },
+          { onSuccess: () => tell("questions") },
+        )
+      }
+    />
+  );
+}
+
+/** Chat and the question box, one at a time, for a guest. */
+function GuestTools({
+  token,
+  pass,
+  identity,
+}: {
+  token: string;
+  pass: GuestPass;
+  identity: string;
+}) {
+  const [tab, setTab] = useState<"chat" | "questions">("chat");
+  return (
+    <div className="flex flex-col gap-3">
+      <div role="tablist" aria-label="Session tools" className="grid grid-cols-2 gap-1">
+        {(
+          [
+            ["chat", "Chat"],
+            ["questions", "Q&A"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={cn(
+              "h-10 rounded-input text-small font-semibold",
+              tab === id ? "bg-chip text-text" : "text-text-2 hover:bg-panel hover:text-text",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div hidden={tab !== "chat"}>
+        <GuestChat token={token} pass={pass} identity={identity} />
+      </div>
+      <div hidden={tab !== "questions"}>
+        <GuestQuestions token={token} pass={pass} />
+      </div>
+    </div>
+  );
 }
 
 function GuestChat({
@@ -274,7 +356,7 @@ export function GuestRoom({ token, preview, pass, join, onLeft }: GuestRoomProps
             <div className="mb-3 empty:hidden">
               <ScreenNotice kind={session.kind} />
             </div>
-            <GuestChat token={token} pass={pass} identity={join.identity} />
+            <GuestTools token={token} pass={pass} identity={join.identity} />
           </aside>
         </div>
       </div>

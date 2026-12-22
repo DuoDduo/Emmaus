@@ -10,6 +10,7 @@ from app.api.deps import AppSettings, CurrentUser, Db, get_current_user
 from app.schemas.guest import GuestJoinResult, GuestPass, GuestRequest
 from app.schemas.room import ChatCreate, ChatMessage, HandUpdate, RaisedHand
 from app.schemas.session_link import SessionLinkAccepted, SessionLinkPreview
+from app.schemas.study_question import StudyQuestion, StudyQuestionCreate, StudyQuestionVote
 from app.services import guests, session_links
 
 Token = Annotated[str, Path(min_length=16, max_length=100)]
@@ -73,3 +74,32 @@ async def guest_hand(
     token: Token, guest_id: UUID, body: HandUpdate, db: Db, key: GuestKey = None
 ) -> None:
     await guests.set_hand(db, token, guest_id, key, body.raised)
+
+
+@public_router.get("/{token}/guests/{guest_id}/questions", response_model=list[StudyQuestion])
+async def guest_questions(token: Token, guest_id: UUID, db: Db, key: GuestKey = None):
+    """The session's question box, for a guest who has been let in."""
+    return await guests.list_questions(db, token, guest_id, key)
+
+
+@public_router.post(
+    "/{token}/guests/{guest_id}/questions", response_model=StudyQuestion, status_code=201
+)
+async def guest_ask(
+    token: Token, guest_id: UUID, body: StudyQuestionCreate, db: Db, key: GuestKey = None
+):
+    return await guests.ask_question(db, token, guest_id, key, body)
+
+
+@public_router.put(
+    "/{token}/guests/{guest_id}/questions/{question_id}/vote", response_model=StudyQuestion
+)
+async def guest_vote(
+    token: Token,
+    guest_id: UUID,
+    question_id: UUID,
+    body: StudyQuestionVote,
+    db: Db,
+    key: GuestKey = None,
+):
+    return await guests.vote_question(db, token, guest_id, key, question_id, body.voted)

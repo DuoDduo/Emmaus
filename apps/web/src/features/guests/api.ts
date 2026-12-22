@@ -6,6 +6,7 @@ import type {
   GuestPass,
   RaisedHand,
   SessionLinkPreview,
+  StudyQuestion,
 } from "@emmaus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
@@ -93,14 +94,13 @@ export function useGuestJoin(token: string, pass: GuestPass | null) {
 const keys = {
   chat: (token: string) => ["guest-room", token, "chat"] as const,
   hands: (token: string) => ["guest-room", token, "hands"] as const,
+  questions: (token: string) => ["guest-room", token, "questions"] as const,
 };
 
 export function useGuestRefresh(token: string) {
   const queryClient = useQueryClient();
-  return (what: "chat" | "hands") =>
-    queryClient.invalidateQueries({
-      queryKey: what === "chat" ? keys.chat(token) : keys.hands(token),
-    });
+  return (what: "chat" | "hands" | "questions") =>
+    queryClient.invalidateQueries({ queryKey: keys[what](token) });
 }
 
 export function useGuestChat(token: string, pass: GuestPass) {
@@ -137,5 +137,38 @@ export function useGuestSetHand(token: string, pass: GuestPass) {
     mutationFn: (raised: boolean) =>
       guestFetch<void>(token, pass, "/hand", { method: "PUT", body: JSON.stringify({ raised }) }),
     onSuccess: () => refresh("hands"),
+  });
+}
+
+/** The session's question box, for a guest who has been let in. */
+export function useGuestQuestions(token: string, pass: GuestPass) {
+  return useQuery({
+    queryKey: keys.questions(token),
+    queryFn: () => guestFetch<StudyQuestion[]>(token, pass, "/questions"),
+    refetchInterval: 15_000,
+  });
+}
+
+export function useGuestAskQuestion(token: string, pass: GuestPass) {
+  const refresh = useGuestRefresh(token);
+  return useMutation({
+    mutationFn: (input: { body: string; anonymous: boolean }) =>
+      guestFetch<StudyQuestion>(token, pass, "/questions", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    onSuccess: () => refresh("questions"),
+  });
+}
+
+export function useGuestVoteQuestion(token: string, pass: GuestPass) {
+  const refresh = useGuestRefresh(token);
+  return useMutation({
+    mutationFn: ({ id, voted }: { id: string; voted: boolean }) =>
+      guestFetch<StudyQuestion>(token, pass, `/questions/${id}/vote`, {
+        method: "PUT",
+        body: JSON.stringify({ voted }),
+      }),
+    onSuccess: () => refresh("questions"),
   });
 }

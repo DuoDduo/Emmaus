@@ -18,7 +18,11 @@ export const RealtimeMessageSchema = z.discriminatedUnion("type", [
     verses: z.array(z.number().int().positive()).max(50),
   }),
   z.object({ type: z.literal("hand.raise"), raised: z.boolean() }),
-  z.object({ type: z.literal("reaction"), emoji: z.enum(["🙏", "❤️", "🙌", "👍", "🔥"]) }),
+  // Every emoji the room's reaction bar offers (older apps also sent 👍).
+  z.object({
+    type: z.literal("reaction"),
+    emoji: z.enum(["🙏", "❤️", "👏", "🙌", "🔥", "😂", "👍"]),
+  }),
   // A quiz question is now open. The correct answer is never sent.
   z.object({
     type: z.literal("quiz.question"),
@@ -27,12 +31,15 @@ export const RealtimeMessageSchema = z.discriminatedUnion("type", [
     options: z.array(z.string()),
     timeLimitSeconds: z.number().int(),
   }),
+  // The question's time is up: everyone fetches the answer and the board so far.
+  z.object({ type: z.literal("quiz.reveal"), quizId: IdSchema, questionId: IdSchema }),
+  // The quiz has ended: the final board and the celebration.
   z.object({ type: z.literal("quiz.results"), quizId: IdSchema }),
   z.object({ type: z.literal("recording.state"), recording: z.boolean() }),
   // Something saved on the server changed; others reload that part of the room.
   z.object({
     type: z.literal("room.refresh"),
-    what: z.enum(["chat", "hands", "waiting", "session"]),
+    what: z.enum(["chat", "hands", "waiting", "session", "questions"]),
   }),
 ]);
 

@@ -385,3 +385,51 @@
   border-top: 1px solid rgb(255 255 255 / 0.08);
   padding: 0.5rem;
 }
+
+/* Quiz celebration (features/quiz/components/game.tsx): confetti falls once, and the
+   podium steps rise one after another. Both stay still for people who ask for less
+   motion. */
+.emmaus-confetti span {
+  position: absolute;
+  top: -12px;
+  border-radius: 2px;
+  opacity: 0;
+  animation-name: emmaus-confetti-fall;
+  animation-timing-function: cubic-bezier(0.3, 0.6, 0.5, 1);
+  animation-fill-mode: forwards;
+}
+
+@keyframes emmaus-confetti-fall {
+  0% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+    translate: 18px 110vh;
+    rotate: 540deg;
+  }
+}
+
+.emmaus-podium-step {
+  transform-origin: bottom;
+  animation: emmaus-podium-rise 0.5s ease-out both;
+}
+
+@keyframes emmaus-podium-rise {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .emmaus-confetti {
+    display: none;
+  }
+  .emmaus-podium-step {
+    animation: none;
+  }
+}
