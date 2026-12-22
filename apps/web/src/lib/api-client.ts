@@ -32,6 +32,15 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const error = (body as ApiErrorBody | null)?.error;
+    // The sign-in this device holds was ended (signed out elsewhere, or expired): drop it
+    // so the page shows the person as signed out and offers sign-in, not endless loading.
+    // A refresh that still works means the token only just expired, so it stays.
+    if (response.status === 401 && error?.code === "signed_out" && data.session) {
+      const refreshed = await supabase.auth.refreshSession();
+      if (refreshed.error || !refreshed.data.session) {
+        await supabase.auth.signOut({ scope: "local" });
+      }
+    }
     throw new ApiError(response.status, error?.message ?? "Something went wrong", error?.code);
   }
   return body as T;

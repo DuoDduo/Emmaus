@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
+from livekit import api
 from supabase import AsyncClient
 
 from app.core.constants import SessionStatus
@@ -27,6 +28,10 @@ COLUMNS = (
 
 # Sessions that started up to this long ago still show, so live ones are listed.
 LOOK_BACK = timedelta(hours=6)
+# A session with no end time is taken to run this long.
+DEFAULT_LENGTH = timedelta(hours=2)
+# A live session that nobody is in is ended this long after its planned end.
+STALE_AFTER = timedelta(minutes=30)
 
 
 async def list_sessions(
@@ -282,6 +287,66 @@ async def join_session(
 
     await attendance.member_arrived(db, session, profile_id, datetime.now(UTC))
     return session, started
+
+
+def planned_end(session: dict[str, Any]) -> datetime:
+    """When the session was meant to finish (its start plus two hours if no end is set)."""
+    if session.get("ends_at"):
+        return datetime.fromisoformat(str(session["ends_at"]))
+    return datetime.fromisoformat(str(session["starts_at"])) + DEFAULT_LENGTH
+
+
+async def room_closed(db: AsyncClient, room_name: str) -> None:
+    """LiveKit closed a room because everyone left (it does this about 20 seconds after
+    the last person goes, also when a phone drops or a leader reloads the page).
+
+    Anyone still marked in the room has left. The session itself only ends if its
+    planned end has passed; before that it stays live, so people can come back in
+    (LiveKit opens the room again when someone joins). A leader's End button, and the
+    background job for live sessions left empty past their end, finish the rest.
+    """
+    found = await (
+        db.table("sessions").select(COLUMNS).eq("room_name", room_name).limit(1).execute()
+    )
+    for row in found.data:
+        await attendance.close_open(db, row["id"])
+        if row["status"] == "live" and datetime.now(UTC) >= planned_end(row):
+            await (
+                db.table("sessions")
+                .update({"status": "ended"})
+                .eq("id", str(row["id"]))
+                .eq("status", "live")
+                .execute()
+            )
+
+
+async def end_stale(db: AsyncClient, livekit: Any) -> dict[str, int]:
+    """Ends live sessions that are past their planned end and have nobody in the room.
+    Run by the background job, for sessions nobody pressed End on."""
+    rows = await db.table("sessions").select(COLUMNS).eq("status", "live").execute()
+    now = datetime.now(UTC)
+    ended = 0
+    for row in rows.data:
+        if now < planned_end(row) + STALE_AFTER:
+            continue
+        try:
+            people = await livekit.room.list_participants(
+                api.ListParticipantsRequest(room=row["room_name"])
+            )
+            if people.participants:
+                continue  # still going: leave it live
+        except api.TwirpError:
+            pass  # no such room: nobody is in it
+        await (
+            db.table("sessions")
+            .update({"status": "ended"})
+            .eq("id", str(row["id"]))
+            .eq("status", "live")
+            .execute()
+        )
+        await attendance.close_open(db, row["id"])
+        ended += 1
+    return {"ended": ended}
 
 
 async def set_status_by_room(

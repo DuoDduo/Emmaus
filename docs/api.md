@@ -106,7 +106,7 @@ schemas in [`packages/shared/src/schemas`](../packages/shared/src/schemas).
 
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
-| POST | `/webhooks/livekit` | LiveKit only | Checked with LiveKit's signature. Handles `room_started`, `room_finished`, `egress_ended` |
+| POST | `/webhooks/livekit` | LiveKit only | Checked with LiveKit's signature. Handles `room_started`, `room_finished` (ends the session only after its planned end), `egress_ended` and attendance |
 
 ### Church endpoints added for the enterprise platform
 
@@ -153,7 +153,7 @@ in that church. Ids from another church answer 404.
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
 | GET | `/plans` | Anyone | Public plans with limits and prices |
-| GET, POST | `/jobs/tick`, `/jobs/reminders`, `/jobs/emails`, `/jobs/media` | Scheduler | `Authorization: Bearer <CRON_SECRET>` |
+| GET, POST | `/jobs/tick`, `/jobs/reminders`, `/jobs/emails`, `/jobs/media`, `/jobs/sessions` | Scheduler | `Authorization: Bearer <CRON_SECRET>` |
 | POST | `/webhooks/paystack` | Paystack | `x-paystack-signature` checked; stored once |
 | POST | `/webhooks/stripe` | Stripe | `Stripe-Signature` checked; stored once |
 | GET | `/platform/churches?q=`, `/platform/users?q=` | Staff | Every church or account |

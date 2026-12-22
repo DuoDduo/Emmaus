@@ -203,12 +203,20 @@ Scoring rules live in `apps/api/app/services/quiz_scoring.py` and are covered by
 ```mermaid
 stateDiagram-v2
     [*] --> scheduled: leader schedules
-    scheduled --> live: first person joins (webhook)
-    live --> ended: room closes (webhook)
+    scheduled --> live: a leader opens it, or the room opens (webhook)
+    live --> ended: a leader presses End
+    live --> ended: the room empties after the planned end (webhook)
+    live --> ended: still empty 30 minutes after the planned end (job)
     scheduled --> cancelled: leader cancels
     ended --> [*]
     cancelled --> [*]
 ```
+
+An empty room before the planned end (a dropped phone, a reload, everyone stepping out)
+leaves the session live, so people and guests can come back; LiveKit opens the room again
+when someone joins. A session with no end time is taken to run two hours. The
+`/jobs/tick` run (every 10 minutes) ends live sessions still empty 30 minutes after their
+planned end.
 
 ## Background jobs
 
@@ -224,6 +232,7 @@ flowchart LR
     tick --> rem[Due reminders]
     tick --> out[Email outbox]
     tick --> media[Expired media]
+    tick --> stale[Live sessions left empty past their end]
     rem --> out
     out --> brevo[Brevo]
     media --> r2[(R2: delete file)]

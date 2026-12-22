@@ -34,8 +34,8 @@ export function AccountScreen() {
     update.mutate({ displayName: value.trim() }, { onSuccess: () => setName(undefined) });
   }
 
-  async function handleSignOut() {
-    await signOut();
+  async function handleSignOut(everywhere: boolean) {
+    await signOut(everywhere);
     router.replace("/sign-in");
   }
 
@@ -115,9 +115,14 @@ export function AccountScreen() {
         <DeleteAccount />
       </div>
 
-      <Button variant="secondary" className="self-start" onClick={handleSignOut}>
-        <LogOut size={16} aria-hidden /> Sign out
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={() => handleSignOut(false)}>
+          <LogOut size={16} aria-hidden /> Sign out
+        </Button>
+        <Button variant="ghost" onClick={() => handleSignOut(true)}>
+          Sign out on all devices
+        </Button>
+      </div>
     </div>
   );
 }

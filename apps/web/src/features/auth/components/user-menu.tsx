@@ -106,7 +106,7 @@ export function UserMenu() {
 
   async function leave() {
     setOpen(false);
-    await signOut();
+    await signOut(); // this device only
     router.push("/");
   }
 

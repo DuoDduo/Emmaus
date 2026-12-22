@@ -22,6 +22,9 @@ export function useAuth() {
   return {
     session,
     loading,
-    signOut: () => supabase.auth.signOut(),
+    /** Signs out of this device only. `everywhere` also ends the sign-in on every other
+     * phone and computer (Supabase's default, which is why it is spelled out). */
+    signOut: (everywhere = false) =>
+      supabase.auth.signOut({ scope: everywhere ? "global" : "local" }),
   };
 }
