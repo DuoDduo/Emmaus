@@ -1,5 +1,9 @@
 # Audit: Emmaus before the platform transformation
 
+> **Historical.** This audit describes Emmaus before it became a multi-church platform
+> (December 2026). For what exists now, see [progress.md](progress.md) and the
+> [README](../README.md).
+
 Date: 18 December 2026. Baseline commit: `845de81`.
 
 This records what existed before Emmaus became a multi-church platform, so we know

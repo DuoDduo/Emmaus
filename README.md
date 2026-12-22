@@ -2,29 +2,67 @@
 
 **Walk the Word together.**
 
-Emmaus is our church's own place to meet online. Members join from a web browser to:
+Emmaus is an online home for churches. Each church gets its own space where members
+meet for Bible study, prayer and services on video or voice, read the Bible together,
+play live quizzes, and catch up on recordings. Emmaus staff look after every church
+from one staff console.
 
-- study the Bible together on **video or voice calls**, with a **shared Bible** that
-  follows the leader
-- watch the **Sunday livestream**
-- see the **schedule** and get **reminders**
-- **record** meetings and watch them later in the **library**
-- take part in **live quizzes** with a results board
-
-Sessions are built for 50 or more people.
+It is built for Nigerian churches first: prices are in naira, payments go through
+Paystack (Stripe for churches abroad), and rooms are tuned for mobile data.
 
 ---
 
 ## Contents
 
+- [What it does](#what-it-does)
 - [How it fits together](#how-it-fits-together)
 - [Project structure](#project-structure)
 - [Tech stack](#tech-stack)
 - [Getting started](#getting-started)
 - [Everyday commands](#everyday-commands)
 - [Environment variables](#environment-variables)
+- [Hosting and automatic checks](#hosting-and-automatic-checks)
 - [Documentation](#documentation)
-- [What is built, and what is next](#what-is-built-and-what-is-next)
+- [Where it is going](#where-it-is-going)
+
+---
+
+## What it does
+
+**For members**
+
+- Find a church by name and ask to join, or join from an invitation link.
+- Join **video**, **voice** or **live** sessions from a browser, with chat, raised hands,
+  reactions and meeting-style microphone controls.
+- Follow the **shared Bible** as the leader turns the pages, in the translation of their
+  choice, and keep private notes and bookmarks.
+- Play **live quizzes** with a leaderboard, and ask questions in a study's question box.
+- Watch and download **recordings** and media from the church library.
+- Get **reminders**, announcements and notifications in the app and by email.
+- Ask Emmaus for help from **Help and support** and follow the replies.
+
+**For church leaders**
+
+- Plan one-off or weekly sessions, events with registration, and share links so
+  **guests can join without an account**.
+- Run the room: waiting room, mute and remove, screen sharing, recording, ending the
+  session.
+- Write quizzes or start from ready-made ones, run them live, and download the **quiz
+  report** as CSV or PDF.
+- See **attendance** by person, including guests and real time in the room, and
+  download it as CSV.
+- Manage members, roles, invitations, join requests, groups, campuses, announcements,
+  branding, church messages, billing and the audit log.
+
+**For Emmaus staff** (the staff console at `/platform`)
+
+- An overview of churches, people, support requests, errors and background jobs.
+- A **support inbox** with assignment, teams, priorities and internal notes.
+- An **error log** that groups errors from the API and browsers and emails an alert
+  when a new one appears.
+- Church applications, churches and people, with suspension and account deletion.
+- **Staff roles** (viewer, agent, admin, owner) and **teams**, **email invitations**
+  for new staff, and **two-step sign-in** required for every member of staff.
 
 ---
 
@@ -47,23 +85,31 @@ flowchart LR
     subgraph services [Hosted services]
         supa[(Supabase<br/>Postgres + Auth)]
         lk[LiveKit<br/>video, voice, recording]
-        r2[(Cloudflare R2<br/>recording files)]
+        r2[(Cloudflare R2<br/>recordings and media)]
+        brevo[Brevo<br/>email]
+        bible[API.Bible<br/>scripture text]
+        pay[Paystack / Stripe<br/>payments]
     end
 
     member --> web
     web -- "REST + sign-in token" --> api
-    web -- "sign in" --> supa
+    web -- "sign in, two-step codes" --> supa
     web -- "audio, video, data messages" --> lk
     api --> supa
-    api -- "room tokens, start/stop recording" --> lk
+    api -- "room tokens, recording, host controls" --> lk
     lk -- "webhooks" --> api
-    lk -- "MP4 upload" --> r2
-    api -- "signed playback links" --> r2
+    lk -- "recording upload" --> r2
+    api -- "signed links" --> r2
+    api --> brevo
+    api --> bible
+    api <--> pay
     web -.uses.-> shared
-    api -.uses.-> shared
 ```
 
-More diagrams (joining a room, recording, quizzes, the database) are in [`docs/`](docs).
+Every church route lives under `/orgs/{slug}/` in the API and `/c/{slug}` on the
+website. One dependency (`OrgContext`) checks membership and role on every church
+request, and Postgres row-level security is a second lock. More diagrams (joining a
+room, recording, quizzes, the database) are in [`docs/`](docs).
 
 ---
 
@@ -74,38 +120,35 @@ emmaus/
 ├── apps/
 │   ├── api/                      Backend (Python + FastAPI, uv)
 │   │   ├── app/
-│   │   │   ├── core/             Settings, constants, errors
-│   │   │   ├── clients/          Supabase, LiveKit and R2 clients
+│   │   │   ├── core/             Settings, constants, errors, permissions
+│   │   │   ├── clients/          LiveKit, R2, email, Bible and payment providers
 │   │   │   ├── schemas/          Pydantic request and response models
-│   │   │   ├── api/              deps.py (sign-in, roles), routes/ (thin)
+│   │   │   ├── api/              deps.py (sign-in, church and staff roles), routes/ (thin)
 │   │   │   ├── services/         Business rules, one module per area
 │   │   │   └── main.py           Builds the FastAPI app
-│   │   └── tests/                pytest
+│   │   └── tests/                pytest, with an in-memory fake database
 │   │
 │   └── web/                      Frontend (Next.js)
 │       └── src/
-│           ├── app/              Pages and layouts (routing only)
-│           ├── components/
-│           │   ├── ui/           Design system: Button, Card, Badge, Input...
-│           │   ├── brand/        The Emmaus logo
-│           │   └── layout/       Header, page frame, theme switch
-│           ├── features/         One folder per feature
-│           │   ├── auth/         Sign-in
-│           │   ├── sessions/     Schedule and reminders
-│           │   ├── room/         Live room and shared Bible
-│           │   ├── quiz/         Live quiz and results
-│           │   └── recordings/   Library and playback
-│           ├── lib/              API client, Supabase client, formatting
+│           ├── app/              Pages: public site, /c/{slug} church app, /platform, /guest
+│           ├── components/       Design system (ui), brand, layout
+│           ├── features/         One folder per feature:
+│           │                     auth, church, members, invitations, sessions, room,
+│           │                     guests, bible, quiz, questions, recordings, structure,
+│           │                     notifications, billing, support, console, platform,
+│           │                     marketing
+│           ├── lib/              API client, Supabase client, formatting, error reporter
 │           └── styles/           Brand theme and fonts
 │
 ├── packages/
-│   └── shared/                   Zod schemas, types and constants for the web app
+│   └── shared/                   Types and Zod schemas shared with the web app
 │
 ├── supabase/
-│   ├── migrations/               Database schema and security rules (SQL)
+│   ├── migrations/               Database schema and security rules (SQL), in order
 │   └── seed.sql                  Sample data for local development
 │
-└── docs/                         Architecture, database, API, brand, conventions
+├── .github/workflows/            Checks, background jobs, GitHub Pages
+└── docs/                         Setup, architecture, database, API, plans
 ```
 
 ### Who may import what
@@ -135,9 +178,10 @@ flowchart TB
 - **Pages** only arrange features. **Features** hold screens and data hooks.
   **`components/ui`** knows nothing about churches or sessions, so it can be reused anywhere.
 - **Routes** read the request and call a service. **Services** hold the rules
-  (who can join, how quizzes are scored). **`clients/`** wraps outside services.
-- **`schemas/`** (Pydantic) and `packages/shared` (Zod) describe the same JSON;
-  change both together.
+  (who can join, how quizzes are scored). **`clients/`** wraps outside services, each
+  behind an interface with a fake for tests.
+- **`schemas/`** (Pydantic) and `packages/shared` describe the same JSON; change both
+  together.
 
 ---
 
@@ -149,11 +193,14 @@ flowchart TB
 | Frontend | Next.js 15, React 19, Tailwind CSS 4 | Fast pages, simple routing, the brand theme in one file |
 | Data fetching | TanStack Query | Caching, loading and error states without extra code |
 | Backend | Python, FastAPI, Pydantic, uv | Typed and fast, with API docs at /docs |
-| Validation | Pydantic (API), Zod (web) | Requests checked on the server; forms and room messages in the browser |
-| Database and sign-in | Supabase (Postgres, Auth) | Managed Postgres, magic-link sign-in, row-level security |
-| Video, voice, recording | LiveKit (Cloud first, self-host later) | Built for large rooms; records with Egress |
-| Recording storage | Cloudflare R2 | Cheap storage with no download fees |
-| Tests | pytest, Ruff | Tests and linting for the API |
+| Database and sign-in | Supabase (Postgres, Auth) | Managed Postgres, password and email-link sign-in, two-step sign-in, row-level security |
+| Video, voice, recording | LiveKit | Built for large rooms; records with Egress; can be self-hosted |
+| Files | Cloudflare R2 | Cheap storage with no download fees |
+| Email | Brevo | Transactional email from an outbox table, with retries |
+| Scripture | API.Bible | Licensed translations, cached for 24 hours |
+| Payments | Paystack and Stripe | Naira and card payments behind one billing layer |
+| Hosting | Vercel | Website at `/`, API at `/api`, from the main branch |
+| Tests and checks | pytest, Ruff, Prettier, TypeScript | Run on every pull request |
 
 ---
 
@@ -161,8 +208,9 @@ flowchart TB
 
 > **First time?** Follow [docs/setup.md](docs/setup.md). It lists the sign-up links
 > (Supabase, LiveKit, Cloudflare), uses their hosted free plans so Docker is not
-> needed, and shows how to make yourself admin. The steps below are for a fully
-> local database instead.
+> needed, and shows how to make yourself the first staff owner. For a live deployment,
+> follow [docs/go-live.md](docs/go-live.md). The steps below are for a fully local
+> database instead.
 
 **You need:** Node.js 20+, pnpm 9, Python 3.12+ with uv, and Docker (for the local
 database). `pnpm setup` runs `pnpm install` and `uv sync`.
@@ -189,7 +237,9 @@ database). `pnpm setup` runs `pnpm install` and `uv sync`.
    Copy-Item apps/web/.env.example apps/web/.env.local
    ```
 
-   Fill in the Supabase values from step 2, and the LiveKit and R2 keys from their dashboards.
+   Fill in the Supabase values from step 2, and the LiveKit keys from its dashboard.
+   Everything else is optional locally: without it, emails go to the log and the
+   Bible shows references only.
 
 4. **Run both apps**
 
@@ -201,7 +251,8 @@ database). `pnpm setup` runs `pnpm install` and `uv sync`.
    - API: <http://localhost:4000/health> (docs at /docs)
    - Sign-in emails (local): <http://localhost:54324>
 
-The seed data creates a leader account, `leader@emmaus.test`, and three upcoming sessions.
+The seed data creates a church, Grace Chapel (`/c/grace`), owned by
+`leader@emmaus.test`, with upcoming sessions.
 
 ---
 
@@ -222,13 +273,29 @@ The seed data creates a leader account, `leader@emmaus.test`, and three upcoming
 
 ## Environment variables
 
-| App | File | Variables |
-| --- | --- | --- |
-| API | `apps/api/.env` | `WEB_ORIGIN`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` |
-| Web | `apps/web/.env.local` | `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
+| App | File | Required | Optional |
+| --- | --- | --- | --- |
+| API | `apps/api/.env` | `WEB_ORIGIN`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | `R2_*` (recordings and uploads), `API_PREFIX` (`/api` on Vercel), `CRON_SECRET` (background jobs), `BREVO_API_KEY`, `EMAIL_FROM_*`, `API_BIBLE_KEY`, `API_BIBLE_BIBLE_ID`, `PAYSTACK_SECRET_KEY`, `STRIPE_*` |
+| Web | `apps/web/.env.local` | `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_CONTACT_EMAIL` |
 
-Secrets live only in the API. Anything starting with `NEXT_PUBLIC_` is visible in the browser.
-The API refuses to start if a setting is missing, and says which one.
+Each `.env.example` explains its values. Secrets live only in the API. Anything
+starting with `NEXT_PUBLIC_` is visible in the browser. The API refuses to start if a
+required setting is missing, and says which one.
+
+---
+
+## Hosting and automatic checks
+
+- **Vercel** builds and deploys the main branch: the website at `/` and the API at
+  `/api` (see `vercel.json`). Each pull request gets a preview.
+- **Database changes** are SQL files in `supabase/migrations/`, run in order in the
+  Supabase SQL Editor before the code that needs them is merged.
+- **Checks** (`.github/workflows/ci.yml`) run on every pull request: Ruff, the API
+  tests, Prettier, TypeScript and a production build.
+- **Background jobs** (reminders, emails, media clean-up) run through `/api/jobs/tick`:
+  daily from Vercel Cron and every 10 minutes from `.github/workflows/jobs.yml`.
+- **GitHub Pages** (`.github/workflows/pages.yml`) publishes a static copy of the
+  public pages.
 
 ---
 
@@ -236,34 +303,25 @@ The API refuses to start if a setting is missing, and says which one.
 
 | Document | What is in it |
 | --- | --- |
-| [docs/setup.md](docs/setup.md) | Accounts to create, settings, first admin, going online |
-| [docs/architecture.md](docs/architecture.md) | How the parts talk: joining, recording, quizzes, reminders |
+| [docs/setup.md](docs/setup.md) | Accounts to create, settings, the first staff owner |
+| [docs/go-live.md](docs/go-live.md) | Going live step by step, with a check after each step |
+| [docs/architecture.md](docs/architecture.md) | How the parts talk: sign-in, rooms, recording, quizzes, jobs, support |
 | [docs/database.md](docs/database.md) | Every table, the ER diagram and the security rules |
 | [docs/api.md](docs/api.md) | Every endpoint, who can call it, and the room messages |
+| [docs/product-spec.md](docs/product-spec.md) | Who uses Emmaus, every screen, and the permission matrix |
+| [docs/scaling-plan.md](docs/scaling-plan.md) | Growing from 5,000 to 1 million users: stages, costs, prices, team, risks |
+| [docs/progress.md](docs/progress.md) | What has been built and merged, and what is next |
+| [docs/roadmap.md](docs/roadmap.md) | The build phases and their status |
 | [docs/brand.md](docs/brand.md) | Colours, type, logo use and the contrast checks |
 | [docs/conventions.md](docs/conventions.md) | Naming, file layout and how to add a feature |
+| [docs/audit.md](docs/audit.md) | The original audit, from before Emmaus became a multi-church platform |
 
 ---
 
-## What is built, and what is next
+## Where it is going
 
-**In place now**
-
-- Separate frontend and backend, sharing one set of schemas
-- Database schema with row-level security and seed data
-- Join and sign-in by email link, profile, schedule, reminders, library with playback
-- Live room for video, voice and livestream, with the shared Bible and member quiz panel
-- Leader screens: plan, manage and cancel sessions, write quizzes, run them live,
-  record from the room
-- Admin members screen for giving the leader or admin role
-- Recording start/stop and the LiveKit webhook that marks recordings ready
-- Server-side quiz scoring, with tests
-- The Emmaus brand theme in light and dark, with accessible contrast
-
-**Next**
-
-- Reminder sender (a scheduled job that emails due reminders)
-- Passage text from API.Bible in the shared Bible panel
-- Waiting room
-- Recording chapters in the player
-- Attendance reports for admins
+Emmaus is live. The next stage is getting ready for 5,000 users: our own LiveKit
+servers, database backups, audio recordings by default, the Bible text stored in the
+database, live-hour counting and paid plans. The full plan, from 5,000 to 1 million
+users, is in [docs/scaling-plan.md](docs/scaling-plan.md), and what is built so far is
+in [docs/progress.md](docs/progress.md).

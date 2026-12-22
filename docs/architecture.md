@@ -32,8 +32,10 @@ flowchart LR
 
 1. The browser holds only public keys. Secret keys (Supabase service role,
    LiveKit secret, R2 keys) live in the API.
-2. The API checks the member's sign-in token on every request, then checks
-   their role (member, leader, admin) before anything sensitive.
+2. The API checks the sign-in token on every request, then checks the person's role
+   in that church (member, leader, pastor, admin, owner) before anything sensitive.
+   Emmaus staff have their own roles (viewer, agent, admin, owner) and must also have
+   entered a two-step code.
 3. Postgres row-level security is a second lock: even with the public key,
    a member can only read what the rules allow.
 4. Quiz timing and scoring happen on the server, never in the browser.
@@ -56,7 +58,7 @@ sequenceDiagram
     A-->>M: Email with a one-time link
     M->>W: Opens the link
     W->>A: Exchanges the link for a session
-    A->>DB: First time only: trigger creates a profile (role = member)
+    A->>DB: First time only: trigger creates a profile
     W-->>M: Signed in, home page
 ```
 
@@ -186,25 +188,84 @@ stateDiagram-v2
     cancelled --> [*]
 ```
 
-## Reminders (next step)
+## Background jobs
 
-Members save reminders now (`POST /reminders`). The sender is the next piece:
-a job that runs every minute, finds unsent reminders that are due (there is an
-index for exactly this query), emails them, and sets `sent_at`.
+Vercel runs no always-on workers, so background work is done by one protected endpoint,
+`POST /api/jobs/tick`, called with `Authorization: Bearer <CRON_SECRET>`. Vercel Cron
+calls it once a day (the Hobby plan's limit) and the GitHub Actions workflow
+`jobs.yml` calls it every 10 minutes. Database tables are the queue: each row has a
+status, attempts, the next attempt time and the last error.
 
 ```mermaid
 flowchart LR
-    cron[Every minute] --> find[Find reminders where<br/>remind_at <= now and sent_at is null]
-    find --> send[Send email]
-    send --> mark[Set sent_at]
+    cron[Vercel Cron, daily<br/>GitHub Actions, every 10 min] --> tick[POST /api/jobs/tick]
+    tick --> rem[Due reminders]
+    tick --> out[Email outbox]
+    tick --> media[Expired media]
+    rem --> out
+    out --> brevo[Brevo]
+    media --> r2[(R2: delete file)]
 ```
+
+- **Reminders** are created when a member asks, move with the session, and are
+  cancelled with it. When due, they become emails in the outbox.
+- **The email outbox** sends through Brevo, retries with a cap, and uses an
+  idempotency key so the same email is not queued twice.
+- **Media clean-up** deletes library items past their keep date on the Free plan.
+
+The staff console's overview warns when no job has run for 30 minutes.
+
+## Help, support and errors
+
+Anyone signed in can ask Emmaus for help from **Help and support**. Staff answer from
+the support inbox in the staff console.
+
+```mermaid
+sequenceDiagram
+    actor M as Member or leader
+    participant A as API
+    participant S as Staff console
+    participant E as Email (outbox)
+
+    M->>A: New request (subject, category, message)
+    A-->>S: Shows in the inbox (unassigned)
+    S->>A: Staff reply (or an internal note)
+    A->>E: Email to the member with a link back
+    M->>A: Reply from /support
+    A->>E: Email to the assigned staff member
+    M->>A: "This is sorted"
+```
+
+Unexpected errors are grouped by a fingerprint (the kind of error and where it
+happened, with numbers and ids taken out). Errors come from two places:
+
+- **The API:** the error handler records every unexpected error before answering 500.
+- **Browsers:** the website sends errors it catches to `POST /public/errors`, at most
+  10 per page and 50 new kinds an hour.
+
+A new error, or one marked fixed that comes back, emails owners, admins and the
+Engineering team once.
+
+## Staff sign-in and invitations
+
+Staff sign in like everyone else, then enter a six-digit code from an authenticator
+app. This uses Supabase Auth's two-step sign-in (TOTP). The API reads the `aal` claim
+of the sign-in token and refuses staff tools unless it is `aal2`; only
+`/platform/me` answers before that, so the console can ask for the code.
+
+New staff are invited by email. The link (`/invite/staff/{token}`) works for 7 days;
+only a hash of it is stored. The person makes an account or signs in with the invited
+email, joins with the chosen role and teams, and then sets up two-step sign-in. An
+owner can reset someone's two-step sign-in after a lost phone. Taking someone off the
+staff ends their access at once, because every staff request checks the staff list.
 
 ## Environments
 
-| Environment | Web | Database | LiveKit |
+| Environment | Web and API | Database | LiveKit |
 | --- | --- | --- | --- |
-| Local | localhost:3000 | Supabase in Docker | LiveKit Cloud (dev project) |
-| Staging | staging.emmaus.ourchurch.org | Supabase project (staging) | LiveKit Cloud (staging) |
-| Production | emmaus.ourchurch.org | Supabase project (production) | LiveKit Cloud (production) |
+| Local | localhost:3000 and localhost:4000 | Supabase in Docker, or a free Supabase project | LiveKit Cloud (development keys) |
+| Preview | A Vercel preview for each pull request | Whatever Vercel's Preview settings point to | Whatever Vercel's Preview settings point to |
+| Production | Vercel, from the main branch (web at `/`, API at `/api`) | Supabase project in the Emmaus organization | LiveKit Cloud; stage 1 of the [scaling plan](scaling-plan.md) weighs moving to our own servers |
 
-`emmaus.ourchurch.org` is a placeholder until the church's domain is confirmed.
+Database changes are SQL files in `supabase/migrations/`, run in order in the Supabase
+SQL Editor before the code that needs them is merged.

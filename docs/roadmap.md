@@ -1,5 +1,11 @@
 # Roadmap
 
+**Status, 22 December 2026:** phases 1 to 11 and the public website are built and live.
+Phases 12 and 13 are partly done: automatic checks run on every pull request, and the
+staff console reports errors, but there are no end-to-end browser tests or load tests
+yet. What comes next, from 5,000 to 1 million users, is in
+[scaling-plan.md](scaling-plan.md).
+
 Phases run in dependency order: nothing church-specific can be built until churches
 exist in the database and every API call knows which church it is for.
 
@@ -20,21 +26,21 @@ flowchart TD
     p3 -.-> pub[Public website: any time after 3]
 ```
 
-| Phase | Outcome | Depends on |
-| --- | --- | --- |
-| 1. Audit | [audit.md](audit.md) | |
-| 2. Spec | [product-spec.md](product-spec.md), permission matrix | 1 |
-| 3. Foundation | Organizations, per-church roles, invitations, audit log, tenant RLS, `OrgContext` API dependency, existing data moved into a first church | 2 |
-| 4. Onboarding | Register a church, setup checklist, branding | 3 |
-| 5. Member app | All member screens under `/c/{slug}`, church switcher, directory | 3 |
-| 6. Live | Waiting room, chat, hand raise, participant controls, end session, broadcast mode | 5 |
-| 7. Learning | Bible text provider, notes, bookmarks, quiz library and formats | 5 |
-| 8. Media | Uploads, series, speakers, publishing, visibility | 5 |
-| 9. Church admin | Overview, groups, campuses, reports, settings, audit view | 4 |
-| 10. Platform admin | Churches, users, plans, integration health | 9 |
-| 11. Commercial | Plans, limits, Paystack and Stripe adapters, webhooks | 10 |
-| 12. Verify | Integration and E2E tests, security review | all |
-| 13. Operate | Deployment config, monitoring, backups, runbooks | 12 |
-| Public site | Landing, features, pricing, legal | 3 |
+| Phase | Outcome | Depends on | Status |
+| --- | --- | --- | --- |
+| 1. Audit | [audit.md](audit.md) | | Done |
+| 2. Spec | [product-spec.md](product-spec.md), permission matrix | 1 | Done |
+| 3. Foundation | Organizations, per-church roles, invitations, audit log, tenant RLS, `OrgContext` API dependency, existing data moved into a first church | 2 | Done |
+| 4. Onboarding | Register a church, setup checklist, branding | 3 | Done |
+| 5. Member app | All member screens under `/c/{slug}`, church switcher, directory | 3 | Done |
+| 6. Live | Waiting room, chat, hand raise, participant controls, end session, broadcast mode | 5 | Done, except broadcast mode (stage 3 of the scaling plan) |
+| 7. Learning | Bible text provider, notes, bookmarks, quiz library and formats | 5 | Done: live quiz game, ready-made quizzes and a question box; question formats beyond multiple choice not built |
+| 8. Media | Uploads, series, speakers, publishing, visibility | 5 | Done |
+| 9. Church admin | Overview, groups, campuses, reports, settings, audit view | 4 | Done |
+| 10. Platform admin | Churches, users, plans, integration health | 9 | Done, now the staff console |
+| 11. Commercial | Plans, limits, Paystack and Stripe adapters, webhooks | 10 | Built; prices and live payment tests pending |
+| 12. Verify | Integration and E2E tests, security review | all | Partly: API tests and checks on every pull request; no browser or load tests yet |
+| 13. Operate | Deployment config, monitoring, backups, runbooks | 12 | Partly: Vercel, jobs, error alerts; backups and monitoring in stage 1 |
+| Public site | Landing, features, pricing, legal | 3 | Done |
 
-The public website is built after the foundation, because it links to registration.
+The public website was built after the foundation, because it links to registration.

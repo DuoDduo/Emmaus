@@ -115,11 +115,12 @@ pnpm dev
    inviting people and planning your first session. Invitations give you a link to
    send by email or WhatsApp; only that email address can use it.
 
-Emmaus staff accounts (for the whole platform) are added only in the SQL Editor:
+The first Emmaus staff owner (for the whole platform) is added in the SQL Editor. Every
+later member of staff is invited from the staff console:
 
 ```sql
-insert into platform_admins (profile_id)
-select id from auth.users where email = 'you@example.com';
+insert into platform_admins (profile_id, note, role)
+select id, 'Founder', 'owner' from profiles where email = 'you@example.com';
 ```
 
 ## Screens
@@ -127,21 +128,33 @@ select id from auth.users where email = 'you@example.com';
 | Address | Who | What it is for |
 | --- | --- | --- |
 | `/` | Anyone | What Emmaus is; register a church |
-| `/sign-up`, `/sign-in` | Anyone | Join Emmaus, or get a sign-in link |
+| `/sign-up`, `/sign-in` | Anyone | Join Emmaus, or sign in with a password or an email link |
 | `/register` | Signed in | Register a church (you become its owner) |
 | `/invite/{token}` | Invited people | Accept an invitation |
+| `/join` | Signed in | Find a church by name and ask to join |
 | `/churches` | Signed in | Your churches |
 | `/account` | Signed in | Your name, your churches, sign out |
+| `/support` | Signed in | Ask Emmaus for help and follow the replies |
+| `/guest/{token}` | Anyone with a share link | Join a session as a guest, without an account |
+| `/invite/staff/{token}` | Invited staff | Join the Emmaus staff |
+| `/platform` | Emmaus staff | The staff console |
 | `/c/{church}` | Members | Church home: welcome, coming up, recordings, reminders |
 | `/c/{church}/schedule` | Members | Every upcoming session; Join or Remind me |
-| `/c/{church}/library` | Members | Watch recorded sessions |
+| `/c/{church}/library` | Members | Watch and download recordings and media |
+| `/c/{church}/bible` | Members | Bible reader, notes and bookmarks |
+| `/c/{church}/notifications` | Members | Notifications and preferences |
 | `/c/{church}/directory` | Members | People in the church (emails for pastors and up) |
-| `/c/{church}/sessions/{id}` | Members | The live room: video or voice, shared Bible, quiz |
+| `/c/{church}/sessions/{id}` | Members | The live room: video or voice, chat, shared Bible, quiz game, question box |
 | `/c/{church}/admin` | Leaders | Overview and setup checklist |
 | `/c/{church}/admin/sessions` | Leaders | Plan sessions, quizzes, recordings, end or cancel |
 | `/c/{church}/admin/members` | Leaders | Approve requests (leaders); invite, roles, remove (pastors and up) |
 | `/c/{church}/admin/branding` | Pastors | Logo, colour, tagline, welcome message |
 | `/c/{church}/admin/settings` | Pastors | Name, details, time zone, public page, join requests |
+| `/c/{church}/admin/announcements` | Leaders | Send announcements by email and in the app |
+| `/c/{church}/admin/reports` | Pastors | Attendance by session and by person, with CSV downloads |
+| `/c/{church}/admin/groups` | Pastors | Groups and campuses |
+| `/c/{church}/admin/messages` | Pastors | The church's own greeting, signature and sender name for emails |
+| `/c/{church}/admin/billing` | Admins | Plan, usage and payments |
 | `/c/{church}/admin/audit` | Admins | Who changed what |
 
 ## Letting the church in from their phones
@@ -246,15 +259,26 @@ payment failed, or more than 3 days past its paid-until date), the free plan's l
 apply until it is renewed. Paystack payments here are one month at a time; there is
 no automatic Paystack renewal yet.
 
-## Platform admin (Emmaus staff)
+## Staff console (Emmaus staff)
 
-Staff see every church and account at `/platform`: suspend or reactivate them (a
-reason is required and audited), read the whole audit log, check job health and see
-which services are set up (never their keys). Staff are added only with SQL:
+Staff work from the staff console at `/platform`: an overview, the support inbox, the
+error log, church applications, churches and people (suspend or reactivate, with a
+reason that is audited), staff and teams, the activity log, and which services are set
+up (never their keys).
+
+- **Roles:** viewer (looks only), agent (also answers support and works errors), admin
+  (also acts on churches and people and runs teams), owner (also manages staff).
+- **Two-step sign-in:** every member of staff sets up an authenticator app the first
+  time they open the console, then enters its code at each sign-in. Supabase Auth's
+  two-step sign-in is on by default, so there is nothing to turn on.
+- **Adding staff:** the first owner is added with SQL (above). After that, owners invite
+  people from **Staff** by email; the link works for 7 days.
+- **Lost phone:** an owner presses **Reset two-step sign-in** on that person's card. If
+  the only owner loses theirs, run this in the SQL Editor and set it up again:
 
 ```sql
-insert into platform_admins (profile_id, note)
-select id, 'Founder' from profiles where email = 'you@example.com';
+delete from auth.mfa_factors
+where user_id = (select id from profiles where email = 'you@example.com');
 ```
 
 ## If something goes wrong
