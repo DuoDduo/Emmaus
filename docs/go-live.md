@@ -165,6 +165,21 @@ prices in `plans.prices`, `PAYSTACK_SECRET_KEY`, `STRIPE_SECRET_KEY`,
 test card. Back in Emmaus the plan shows as changed, and the audit log has
 `billing.plan_changed`. Only then switch to live keys.
 
+## 11. Before real churches rely on it
+
+- **Supabase Pro** ($25 a month): the free plan pauses a project after a week without
+  use and keeps no backups. Pro never pauses and keeps daily backups for 7 days.
+- **Vercel Pro** ($20 a month): the free plan stops a site for 30 days when a limit is
+  reached. On Pro, background jobs can run from Vercel itself: in `vercel.json` change
+  the cron schedule to `"*/10 * * * *"` and the GitHub job in
+  `.github/workflows/jobs.yml` can be switched off. Keep the daily schedule on the free
+  plan, which refuses anything more often.
+- **Checks**: `.github/workflows/ci.yml` runs the API tests and lint and the website's
+  formatting, types and build on every pull request. Merge only when they are green.
+- **Room traffic**: rooms send changes to everyone at once over LiveKit, so the browser
+  only re-reads chat, raised hands and questions once a minute as a safety net, and
+  LiveKit sends each phone only the video size it shows (`features/room/room-options.ts`).
+
 ## Proving it is live: the full walk-through
 
 Do this once, with two people (or two browsers, one a private window):

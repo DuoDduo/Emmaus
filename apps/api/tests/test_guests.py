@@ -117,3 +117,16 @@ def test_members_cannot_use_guest_calls_without_a_key(as_user, db, fakes) -> Non
     guest = ask(as_user(OUTSIDER), token).json()
     url = f"/public/session-links/{token}/guests/{guest['guestId']}/messages"
     assert as_user(MEMBER).get(url).status_code == 401
+
+
+def test_a_flood_of_new_guests_is_slowed_down(as_user, db, fakes) -> None:
+    from app.services.guests import GUEST_REQUESTS_PER_MINUTE
+
+    token = link(as_user, db)
+    client = as_user(OUTSIDER)
+    for n in range(GUEST_REQUESTS_PER_MINUTE):
+        assert ask(client, token, name=f"Guest {n}", email=f"g{n}@example.com").status_code == 201
+    too_many = ask(client, token, name="One more", email="late@example.com")
+    assert too_many.status_code == 429
+    # Someone already asking can still ask again (a new key on a new phone).
+    assert ask(client, token, name="Guest 0", email="g0@example.com").status_code == 201

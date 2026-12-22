@@ -11,6 +11,7 @@ import type {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api-client";
+import { ROOM_FALLBACK_POLL_MS } from "@/features/room/room-options";
 
 /**
  * Guests join one session from its share link with a name and email, no account. The
@@ -107,7 +108,7 @@ export function useGuestChat(token: string, pass: GuestPass) {
   return useQuery({
     queryKey: keys.chat(token),
     queryFn: () => guestFetch<ChatMessage[]>(token, pass, "/messages"),
-    refetchInterval: 10_000,
+    refetchInterval: ROOM_FALLBACK_POLL_MS,
   });
 }
 
@@ -127,7 +128,7 @@ export function useGuestHands(token: string, pass: GuestPass) {
   return useQuery({
     queryKey: keys.hands(token),
     queryFn: () => guestFetch<RaisedHand[]>(token, pass, "/hands"),
-    refetchInterval: 10_000,
+    refetchInterval: ROOM_FALLBACK_POLL_MS,
   });
 }
 
@@ -145,7 +146,7 @@ export function useGuestQuestions(token: string, pass: GuestPass) {
   return useQuery({
     queryKey: keys.questions(token),
     queryFn: () => guestFetch<StudyQuestion[]>(token, pass, "/questions"),
-    refetchInterval: 15_000,
+    refetchInterval: ROOM_FALLBACK_POLL_MS,
   });
 }
 
