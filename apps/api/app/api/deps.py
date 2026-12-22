@@ -45,6 +45,11 @@ def get_r2(request: Request) -> Any:
     return request.app.state.r2
 
 
+# The website signs the person out on this device when it sees this code (their sign-in
+# was ended elsewhere or has expired), instead of showing them as still signed in.
+SIGNED_OUT = "signed_out"
+
+
 async def get_current_user(
     request: Request, authorization: Annotated[str | None, Header()] = None
 ) -> AuthUser:
@@ -58,9 +63,9 @@ async def get_current_user(
     try:
         auth = await db.auth.get_user(token)
     except Exception as exc:
-        raise AppError(401, "Your sign-in has expired") from exc
+        raise AppError(401, "Your sign-in has expired", SIGNED_OUT) from exc
     if auth is None or auth.user is None:
-        raise AppError(401, "Your sign-in has expired")
+        raise AppError(401, "Your sign-in has expired", SIGNED_OUT)
 
     result = await (
         db.table("profiles")

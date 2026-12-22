@@ -7,8 +7,8 @@ so running a job twice at once, or late, is safe.
 
 from fastapi import APIRouter, Depends
 
-from app.api.deps import R2, AppSettings, Db, Email, require_cron
-from app.services import email_outbox, recordings, reminders
+from app.api.deps import R2, AppSettings, Db, Email, LiveKit, require_cron
+from app.services import email_outbox, recordings, reminders, sessions
 from app.services.platform import track_run
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"], dependencies=[Depends(require_cron)])
@@ -38,13 +38,24 @@ async def expire_media(db: Db, r2: R2, settings: AppSettings) -> dict[str, int]:
     return run.result
 
 
+@router.api_route("/sessions", methods=["GET", "POST"])
+async def end_stale_sessions(db: Db, livekit: LiveKit) -> dict[str, int]:
+    """Ends live sessions left empty past their planned end (nobody pressed End)."""
+    async with track_run(db, "sessions") as run:
+        run.result = await sessions.end_stale(db, livekit)
+    return run.result
+
+
 @router.api_route("/tick", methods=["GET", "POST"])
-async def tick(db: Db, email: Email, r2: R2, settings: AppSettings) -> dict[str, dict[str, int]]:
+async def tick(
+    db: Db, email: Email, r2: R2, settings: AppSettings, livekit: LiveKit
+) -> dict[str, dict[str, int]]:
     """Every job in order (reminders first, so their emails go out in the same run)."""
     async with track_run(db, "tick") as run:
         run.result = {
             "reminders": await reminders.deliver_due(db, settings.web_origin),
             "emails": await email_outbox.send_due(db, email),
             "media": await recordings.expire_due(db, r2, settings),
+            "sessions": await sessions.end_stale(db, livekit),
         }
     return run.result

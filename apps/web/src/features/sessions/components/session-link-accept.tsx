@@ -4,6 +4,8 @@ import type { SessionLinkAccepted } from "@emmaus/shared";
 import Link from "next/link";
 import { Button, buttonStyles, Card, CardEyebrow } from "@/components/ui";
 import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
+import { useMe } from "@/features/auth/api";
+import { ROLE_LABELS } from "@/features/auth/role-labels";
 import { useAuth } from "@/features/auth/use-auth";
 import { ChurchMark } from "@/features/church/components/church-mark";
 import { churchHref } from "@/lib/church-path";
@@ -59,6 +61,7 @@ export function SessionLinkAccept({ token }: { token: string }) {
   const { session: auth, loading } = useAuth();
   const preview = useSessionLinkPreview(token);
   const accept = useAcceptSessionLink(token);
+  const me = useMe();
   const here = `/invite/session/${encodeURIComponent(token)}`;
 
   if (preview.isPending || loading) return <LoadingText />;
@@ -75,6 +78,10 @@ export function SessionLinkAccept({ token }: { token: string }) {
 
   const { church, session } = preview.data;
   const over = session.status === "ended" || session.status === "cancelled";
+  // Already in this church (its owner, a leader or a member): nothing to join.
+  const membership = auth
+    ? me.data?.churches.find((c) => c.id === church.id && c.status === "active")
+    : undefined;
 
   return (
     <Card className="flex max-w-md flex-col gap-4">
@@ -110,13 +117,17 @@ export function SessionLinkAccept({ token }: { token: string }) {
           </Button>
           {accept.isError && <ErrorText>{accept.error.message}</ErrorText>}
           <p className="text-small text-text-2">
-            Not a member of {church.name} yet? You join it as a member when you say you are coming.
+            {membership
+              ? `You already belong to ${church.name} (${ROLE_LABELS[membership.role]}).`
+              : me.isPending
+                ? ""
+                : `Not a member of ${church.name} yet? You join it as a member when you say you are coming.`}{" "}
             Signed in as {auth.user.email}.{" "}
             <button
               type="button"
               className="font-semibold text-text underline underline-offset-2"
               onClick={async () => {
-                await supabase.auth.signOut();
+                await supabase.auth.signOut({ scope: "local" });
                 accept.reset();
               }}
             >

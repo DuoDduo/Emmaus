@@ -78,7 +78,7 @@ export function InviteAccept({ token }: { token: string }) {
               type="button"
               className="font-semibold text-text underline underline-offset-2"
               onClick={async () => {
-                await supabase.auth.signOut();
+                await supabase.auth.signOut({ scope: "local" });
                 accept.reset();
               }}
             >

@@ -14,7 +14,7 @@ from app.clients.livekit import create_webhook_receiver
 from app.core.errors import AppError
 from app.services import attendance, live_notices
 from app.services.recordings import handle_egress_ended
-from app.services.sessions import set_status_by_room
+from app.services.sessions import room_closed, set_status_by_room
 
 router = APIRouter(prefix="/webhooks", tags=["Webhooks"])
 
@@ -42,7 +42,8 @@ async def livekit_webhook(
         if started:
             background.add_task(live_notices.notify_live, db, started, None, settings.web_origin)
     elif event.event == "room_finished" and room_name:
-        await set_status_by_room(db, room_name, "ended")
+        # An empty room does not end the session by itself: see room_closed.
+        await room_closed(db, room_name)
     elif event.event == "egress_ended" and event.HasField("egress_info"):
         await handle_egress_ended(db, event.egress_info)
     elif event.event in ("participant_joined", "participant_left") and room_name:
