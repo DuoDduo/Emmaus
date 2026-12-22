@@ -33,6 +33,9 @@ from app.services import attendance, live_room, mics, study_questions
 
 # Guests one session can hold, so a shared link cannot be used to flood the room.
 MAX_GUESTS = 300
+# New guest requests one session takes in a minute, so a share link that leaks onto a
+# busy page or a script can't flood the waiting room.
+GUEST_REQUESTS_PER_MINUTE = 30
 SESSION_COLUMNS = (
     "id, org_id, host_id, title, kind, status, room_name, waiting_room, mic_policy, "
     "allow_guests, share_token"
@@ -94,6 +97,15 @@ async def request(db: AsyncClient, token: str, data: GuestRequest) -> GuestPass:
         await db.table("session_guests").update(values).eq("id", existing["id"]).execute()
         guest_id = existing["id"]
     else:
+        recent = await (
+            db.table("session_guests")
+            .select("id", count="exact")
+            .eq("session_id", str(session["id"]))
+            .gte("requested_at", (datetime.now(UTC) - timedelta(minutes=1)).isoformat())
+            .execute()
+        )
+        if (recent.count or 0) >= GUEST_REQUESTS_PER_MINUTE:
+            raise AppError(429, "Many people are joining right now. Try again in a minute.")
         count = await (
             db.table("session_guests")
             .select("id", count="exact")

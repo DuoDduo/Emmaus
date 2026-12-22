@@ -17,6 +17,7 @@ import { RoomHands } from "./room-hands";
 import { Conference } from "./conference";
 import { RoomSidebar } from "./room-sidebar";
 import { useIsLeader } from "../use-is-leader";
+import { ROOM_OPTIONS } from "../room-options";
 
 interface RoomViewProps {
   session: Session;
@@ -93,6 +94,7 @@ export function RoomView({ session, join }: RoomViewProps) {
       serverUrl={join.url}
       token={join.token}
       connect
+      options={ROOM_OPTIONS}
       // Livestream viewers only watch; the leader goes live from their controls.
       audio={!isLivestream && !join.startMuted}
       video={isStudy}

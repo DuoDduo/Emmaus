@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useChurch } from "@/features/church/church-context";
 import { sessionKeys } from "@/features/sessions/api";
 import { api, del, post, put } from "@/lib/api-client";
+import { ROOM_FALLBACK_POLL_MS } from "@/features/room/room-options";
 
 type Part = "chat" | "hands" | "waiting";
 
@@ -31,7 +32,7 @@ export function useChat(sessionId: string) {
   return useQuery({
     queryKey: roomKeys.part(slug, sessionId, "chat"),
     queryFn: () => api<ChatMessage[]>(path("/messages")),
-    refetchInterval: 10_000,
+    refetchInterval: ROOM_FALLBACK_POLL_MS,
   });
 }
 
@@ -58,7 +59,7 @@ export function useHands(sessionId: string) {
   return useQuery({
     queryKey: roomKeys.part(slug, sessionId, "hands"),
     queryFn: () => api<RaisedHand[]>(path("/hands")),
-    refetchInterval: 10_000,
+    refetchInterval: ROOM_FALLBACK_POLL_MS,
   });
 }
 
