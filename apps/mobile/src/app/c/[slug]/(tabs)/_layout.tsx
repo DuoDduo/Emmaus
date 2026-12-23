@@ -10,6 +10,7 @@ import {
 } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AboveTabBar } from "@/components/ui";
 import { useChurchView } from "@/features/church/api";
 import { ChurchHeader } from "@/features/church/church-header";
 import { useChurchSlug } from "@/features/church/church-slug";
@@ -35,6 +36,7 @@ export default function ChurchTabs() {
 
   return (
     <Tabs
+      screenLayout={({ children }) => <AboveTabBar value={true}>{children}</AboveTabBar>}
       screenOptions={{
         header: () => <ChurchHeader slug={slug} />,
         sceneStyle: { backgroundColor: t.bg },

@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type ReactNode } from "react";
+import { createContext, useContext, useState, type ComponentType, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -16,12 +16,15 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { fonts, palette, radius, useTheme } from "@/lib/theme";
 
+/** Set by the tab bar, which already keeps its pages clear of the phone's own buttons. */
+export const AboveTabBar = createContext(false);
+
 /** A page: brand background, safe-area padding, scrolls, optional pull to refresh. */
 export function Screen({
   children,
   refreshing,
   onRefresh,
-  edges = ["bottom"],
+  edges,
 }: {
   children: ReactNode;
   refreshing?: boolean;
@@ -29,8 +32,12 @@ export function Screen({
   edges?: ("top" | "bottom")[];
 }) {
   const t = useTheme();
+  const aboveTabBar = useContext(AboveTabBar);
   return (
-    <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: t.bg }}>
+    <SafeAreaView
+      edges={edges ?? (aboveTabBar ? [] : ["bottom"])}
+      style={{ flex: 1, backgroundColor: t.bg }}
+    >
       <ScrollView
         contentContainerStyle={styles.screen}
         keyboardShouldPersistTaps="handled"
