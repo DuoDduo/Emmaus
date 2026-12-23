@@ -274,6 +274,8 @@ account. The guest's private key comes back once and is sent as the `X-Guest-Key
 | POST | `/public/session-links/:token/guests/:guestId/join` | Guest | LiveKit token once a leader lets them in, else `waiting` |
 | GET, POST | `/public/session-links/:token/guests/:guestId/messages` | Guest | Room chat |
 | GET | `/public/session-links/:token/guests/:guestId/hands` | Guest | Raised hands |
+| GET | `/public/session-links/:token/guests/:guestId/bible/passage?ref=` | Guest | Passage text, once let in |
+| GET | `/public/session-links/:token/guests/:guestId/bible/translations` | Guest | Translations, once let in |
 | PUT | `/public/session-links/:token/guests/:guestId/hand` | Guest | `{ raised }` |
 | GET, POST | `/public/session-links/:token/guests/:guestId/questions` | Guest | The study's question box; `{ body, anonymous }` |
 | PUT | `/public/session-links/:token/guests/:guestId/questions/:questionId/vote` | Guest | `{ voted }` |

@@ -13,7 +13,8 @@ import { TranslationSelect } from "./translation-select";
  * The shared Bible. When a leader shows a passage, it goes on everyone's screen over the
  * video (see ScriptureStage) and this panel follows it too; each person's panel loads the
  * text from the API, which caches it. While a passage is shown, everyone reads it in the
- * presenter's translation. Any leader (pastor, admin, owner, leader) can show a passage
+ * presenter's translation. Members and guests can also read any passage they like, on
+ * their own screen only. Any leader (pastor, admin, owner, leader) can show a passage
  * or stop one here, so an admin can run the scriptures while the pastor speaks.
  */
 export function BiblePanel({ initialReference }: { initialReference: string | null }) {
@@ -33,8 +34,16 @@ export function BiblePanel({ initialReference }: { initialReference: string | nu
     if (scripture.showing) setReference(scripture.showing);
   }, [scripture.showing]);
 
+  function readHere() {
+    const next = draft.trim();
+    if (!next) return;
+    setReference(next);
+    setDraft("");
+  }
+
   async function showEveryone(event: FormEvent) {
     event.preventDefault();
+    if (!isLeader) return readHere();
     const next = draft.trim();
     if (!next) return;
     setReference(next);
@@ -96,6 +105,32 @@ export function BiblePanel({ initialReference }: { initialReference: string | nu
         </Button>
       )}
 
+      {scripture.showing && !following && (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => setReference(scripture.showing ?? "")}
+        >
+          Back to {scripture.showing}
+        </Button>
+      )}
+
+      {!isLeader && (
+        <form onSubmit={showEveryone} className="flex flex-col gap-2">
+          <Input
+            label="Read a passage"
+            hint="Only you see this one."
+            placeholder="Luke 24:13-35"
+            maxLength={60}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          <Button type="submit" variant="primary" size="sm" disabled={draft.trim().length < 2}>
+            Read
+          </Button>
+        </form>
+      )}
+
       {isLeader && (
         <form onSubmit={showEveryone} className="flex flex-col gap-2">
           <p className="text-small text-text-2">
@@ -136,6 +171,9 @@ export function BiblePanel({ initialReference }: { initialReference: string | nu
           />
           <Button type="submit" variant="primary" size="sm" disabled={sending || !draft.trim()}>
             {sending ? "Sending…" : "Show everyone"}
+          </Button>
+          <Button variant="secondary" size="sm" disabled={!draft.trim()} onClick={readHere}>
+            Only read it here
           </Button>
           {sendError && <ErrorText>{sendError}</ErrorText>}
         </form>

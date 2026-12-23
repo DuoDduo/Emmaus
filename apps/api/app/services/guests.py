@@ -22,14 +22,16 @@ from uuid import UUID
 from livekit import api
 from supabase import AsyncClient
 
+from app.clients.bible import BibleProvider
 from app.core.config import Settings
 from app.core.constants import ROOM_TOKEN_TTL_SECONDS
 from app.core.errors import AppError, not_found
 from app.core.identity import guest_identity
+from app.schemas.bible import BiblePassage, BibleTranslations
 from app.schemas.guest import GuestJoinResult, GuestPass, GuestRequest
 from app.schemas.room import ChatMessage, RaisedHand
 from app.schemas.study_question import StudyQuestion, StudyQuestionCreate
-from app.services import attendance, live_room, mics, study_questions
+from app.services import attendance, bible, live_room, mics, study_questions
 
 # Guests one session can hold, so a shared link cannot be used to flood the room.
 MAX_GUESTS = 300
@@ -251,6 +253,31 @@ async def set_hand(
         .eq("id", str(guest["id"]))
         .execute()
     )
+
+
+# --- The Bible --------------------------------------------------------------------------
+
+
+async def get_passage(
+    db: AsyncClient,
+    provider: BibleProvider,
+    token: str,
+    guest_id: UUID,
+    key: str | None,
+    reference: str,
+    translation: str | None,
+) -> BiblePassage:
+    _, guest = await _guest(db, token, guest_id, key)
+    _require_in_room(guest)
+    return await bible.get_passage(db, provider, reference, translation)
+
+
+async def list_translations(
+    db: AsyncClient, provider: BibleProvider, token: str, guest_id: UUID, key: str | None
+) -> BibleTranslations:
+    _, guest = await _guest(db, token, guest_id, key)
+    _require_in_room(guest)
+    return await bible.list_translations(provider)
 
 
 # --- The question box -------------------------------------------------------------------

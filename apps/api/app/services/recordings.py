@@ -506,18 +506,30 @@ async def get_playback_link(
     if row["status"] != "ready" or not _visible(row, viewer_is_leader):
         raise not_found("Recording")
 
+    # LiveKit saves sound as MP4 too, which phones and computers take for a video.
     url = signed_playback_url(
-        r2, settings.r2_bucket, row["storage_key"], download_file_name(row) if download else None
+        r2,
+        settings.r2_bucket,
+        row["storage_key"],
+        download_file_name(row) if download else None,
+        row["content_type"] if _is_sound(row) else None,
     )
     expires_at = datetime.now(UTC) + timedelta(seconds=PLAYBACK_URL_TTL_SECONDS)
     return PlaybackLink(url=url, expires_at=expires_at)
 
 
+def _is_sound(row: dict[str, Any]) -> bool:
+    return str(row.get("content_type") or "").startswith("audio/")
+
+
 def download_file_name(row: dict[str, Any]) -> str:
-    """ "Friday Bible study 2026-12-18.mp4": the title and day, safe for any computer."""
+    """ "Friday Bible study 2026-12-18.mp4": the title and day, safe for any computer.
+    Sound in an MP4 file is named .m4a, so it opens in a music player, not a video one."""
     title = row.get("title") or (row.get("sessions") or {}).get("title") or "Recording"
     day = str(row.get("started_at") or "")[:10]
     extension = row["storage_key"].rsplit(".", 1)[-1] if "." in row["storage_key"] else "mp4"
+    if extension == "mp4" and _is_sound(row):
+        extension = "m4a"
     words = re.sub(r"[^A-Za-z0-9 ._-]+", "", f"{title} {day}").strip() or "Recording"
     return f"{words[:80]}.{extension}"
 

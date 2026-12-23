@@ -2,9 +2,26 @@
 
 import type { BiblePassage, BibleTranslations } from "@emmaus/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useSyncExternalStore } from "react";
-import { useChurch } from "@/features/church/church-context";
+import { createContext, useContext, useSyncExternalStore } from "react";
+import { useOptionalChurch } from "@/features/church/church-context";
 import { api } from "@/lib/api-client";
+
+/** Where Bible text comes from. Members read through their church; a guest's room gives
+ * its own, which goes through their pass to that one session. */
+export interface BibleSource {
+  key: string;
+  get: <T>(path: string) => Promise<T>;
+}
+
+export const BibleSourceContext = createContext<BibleSource | null>(null);
+
+function useBibleSource(): BibleSource {
+  const given = useContext(BibleSourceContext);
+  const church = useOptionalChurch();
+  if (given) return given;
+  if (!church) throw new Error("The Bible needs a church page or a guest's room around it");
+  return { key: church.slug, get: (path) => api(church.api(path)) };
+}
 
 const STORAGE_KEY = "emmaus.bibleTranslation";
 const listeners = new Set<() => void>();
@@ -44,10 +61,10 @@ export function useChosenTranslation(): [string, (id: string) => void] {
 
 /** The translations this deployment's API.Bible key includes, the default first. */
 export function useBibleTranslations() {
-  const { slug, api: path } = useChurch();
+  const { key, get } = useBibleSource();
   return useQuery({
-    queryKey: ["bible-translations", slug],
-    queryFn: () => api<BibleTranslations>(path("/bible/translations")),
+    queryKey: ["bible-translations", key],
+    queryFn: () => get<BibleTranslations>("/bible/translations"),
     staleTime: 60 * 60 * 1000,
     retry: false,
   });
@@ -57,15 +74,15 @@ export function useBibleTranslations() {
  * (a room follows the presenter's; "" is the church's default). Cached for the visit;
  * errors are shown, not retried. */
 export function useBiblePassage(reference: string, translation?: string) {
-  const { slug, api: path } = useChurch();
+  const { key, get } = useBibleSource();
   const [chosen] = useChosenTranslation();
   const bible = translation ?? chosen;
   const query = `ref=${encodeURIComponent(reference.trim())}${
     bible ? `&bible=${encodeURIComponent(bible)}` : ""
   }`;
   return useQuery({
-    queryKey: ["bible", slug, bible, reference.trim().toLowerCase()],
-    queryFn: () => api<BiblePassage>(path(`/bible/passage?${query}`)),
+    queryKey: ["bible", key, bible, reference.trim().toLowerCase()],
+    queryFn: () => get<BiblePassage>(`/bible/passage?${query}`),
     enabled: reference.trim().length >= 2,
     staleTime: 60 * 60 * 1000,
     retry: false,

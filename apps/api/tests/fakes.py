@@ -153,6 +153,8 @@ class FakeR2:
         url = f"https://r2.example/{operation}/{Params['Key']}?expires={ExpiresIn}"
         if "ResponseContentDisposition" in Params:
             url += f"&disposition={Params['ResponseContentDisposition']}"
+        if "ResponseContentType" in Params:
+            url += f"&type={Params['ResponseContentType']}"
         return url
 
     def head_object(self, Bucket: str, Key: str) -> dict:  # noqa: N803
