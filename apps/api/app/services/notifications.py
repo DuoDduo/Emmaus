@@ -10,6 +10,7 @@ from uuid import UUID
 
 from supabase import AsyncClient
 
+from app.clients.push import PushProvider
 from app.core.errors import not_found
 from app.schemas.notification import (
     Notification,
@@ -17,6 +18,7 @@ from app.schemas.notification import (
     NotificationPreferencesUpdate,
 )
 from app.services import church_messages, email_outbox
+from app.services import push as phones
 from app.services.email_templates import render
 
 COLUMNS = "id, kind, title, body, link, read_at, created_at"
@@ -121,10 +123,11 @@ async def notify(
     key: str,
     web_origin: str,
     email_lines: list[str] | None = None,
-) -> None:
+) -> bool:
     """Tells one person something, in the app and by email, as their choices allow.
 
     `recipient` has id, email and display_name. `key` makes the email idempotent.
+    Returns whether they got it in the app: only those people may get it on a phone.
     """
     prefs = await get_preferences(db, org["id"], recipient["id"])
     if prefs.in_app:
@@ -180,6 +183,7 @@ async def notify(
             from_name=messages.sender_name,
             reply_to=messages.reply_to,
         )
+    return prefs.in_app
 
 
 async def announce(
@@ -190,24 +194,30 @@ async def announce(
     body: str,
     send_email: bool,
     web_origin: str,
+    push: PushProvider | None = None,
 ) -> int:
     """Sends a pastor's announcement to every active member. Returns how many."""
     members = await active_members(db, org["id"])
     org = await church_messages.with_style(db, org)  # read once, not per member
     stamp = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
+    link = f"/c/{org['slug']}/notifications"
+    told = []
     for member in members:
-        await notify(
+        shown = await notify(
             db,
             org=org,
             recipient=member,
             kind="church.announcement",
             title=title,
             body=body,
-            link=f"/c/{org['slug']}/notifications",
+            link=link,
             email_choice="email_announcements" if send_email else None,
             key=f"announcement:{org['id']}:{actor_id}:{stamp}:{member['id']}",
             web_origin=web_origin,
         )
+        if shown:
+            told.append(member["id"])
+    await phones.send(db, push, told, title=title, body=body, link=link)
     return len(members)
 
 

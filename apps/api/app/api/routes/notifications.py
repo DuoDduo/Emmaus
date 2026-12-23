@@ -2,7 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends
 
-from app.api.deps import AppSettings, Db, OrgLeader, OrgMember, get_current_user
+from app.api.deps import AppSettings, Db, OrgLeader, OrgMember, Push, get_current_user
 from app.schemas.notification import (
     AnnouncementCreate,
     AnnouncementResult,
@@ -53,10 +53,19 @@ async def update_preferences(body: NotificationPreferencesUpdate, ctx: OrgMember
 
 
 @router.post("/announcements", response_model=AnnouncementResult, status_code=201)
-async def announce(body: AnnouncementCreate, ctx: OrgLeader, db: Db, settings: AppSettings):
-    """Leaders and above: tell every active member, in the app and by email."""
+async def announce(
+    body: AnnouncementCreate, ctx: OrgLeader, db: Db, settings: AppSettings, push: Push
+):
+    """Leaders and above: tell every active member, in the app, on phones and by email."""
     count = await service.announce(
-        db, ctx.org, ctx.user.id, body.title, body.body, body.send_email, settings.web_origin
+        db,
+        ctx.org,
+        ctx.user.id,
+        body.title,
+        body.body,
+        body.send_email,
+        settings.web_origin,
+        push,
     )
     await audit.record(
         db,

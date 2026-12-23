@@ -15,9 +15,11 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from supabase import AsyncClient
 
+from app.clients.push import PushProvider
 from app.core.errors import AppError, not_found
 from app.schemas.reminder import Reminder, ReminderCreate
 from app.services import church_messages, notifications
+from app.services import push as phones
 from app.services.sessions import get_session_row
 
 COLUMNS = "id, session_id, channel, remind_at, sent_at"
@@ -114,7 +116,11 @@ async def reschedule_for_session(
 
 
 async def cancel_for_session(
-    db: AsyncClient, org: dict[str, Any], session: dict[str, Any], web_origin: str
+    db: AsyncClient,
+    org: dict[str, Any],
+    session: dict[str, Any],
+    web_origin: str,
+    push: PushProvider | None = None,
 ) -> int:
     """A session was cancelled: cancel its reminders and tell those members."""
     rows = await _pending_for_session(db, org["id"], session["id"])
@@ -137,7 +143,7 @@ async def cancel_for_session(
             "cancelled",
             _values(org, session, recipient),
         )
-        await notifications.notify(
+        shown = await notifications.notify(
             db,
             org=org,
             recipient=recipient,
@@ -149,6 +155,9 @@ async def cancel_for_session(
             key=f"cancelled:{session['id']}:{profile_id}",
             web_origin=web_origin,
         )
+        if shown:
+            link = f"/c/{org['slug']}/schedule"
+            await phones.send(db, push, [profile_id], title=title, body=body, link=link)
     return len(rows)
 
 
@@ -241,7 +250,10 @@ async def _claim(db: AsyncClient, reminder_id: str, now: datetime) -> bool:
 
 
 async def deliver_due(
-    db: AsyncClient, web_origin: str, now: datetime | None = None
+    db: AsyncClient,
+    web_origin: str,
+    now: datetime | None = None,
+    push: PushProvider | None = None,
 ) -> dict[str, int]:
     """Delivers every reminder whose time has come. Safe to run twice at once."""
     now = now or datetime.now(UTC)
@@ -272,14 +284,16 @@ async def deliver_due(
         title, body, custom = church_messages.text(
             org["_messages"], "reminder", _values(org, session, recipient)
         )
-        await notifications.notify(
+        notice = body if custom else f"Starts {when}."
+        link = f"/c/{org['slug']}/sessions/{session['id']}"
+        shown = await notifications.notify(
             db,
             org=org,
             recipient=recipient,
             kind="session.reminder",
             title=title,
-            body=body if custom else f"Starts {when}.",
-            link=f"/c/{org['slug']}/sessions/{session['id']}",
+            body=notice,
+            link=link,
             email_choice="email_reminders" if row["channel"] == "email" else None,
             key=f"reminder:{row['id']}:{row['remind_at']}",
             web_origin=web_origin,
@@ -289,5 +303,7 @@ async def deliver_due(
                 else [f"{session['title']} starts {when}.", "Join from the link below."]
             ),
         )
+        if shown:
+            await phones.send(db, push, [recipient["id"]], title=title, body=notice, link=link)
         counts["delivered"] += 1
     return counts

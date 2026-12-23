@@ -118,6 +118,8 @@ in that church. Ids from another church answer 404.
 | GET | `/notifications?unread=` | Member | Their own notifications |
 | GET | `/notifications/unread-count` | Member | `{ count }` |
 | POST | `/notifications/:id/read`, `/notifications/read-all` | Member | 204 |
+| POST | `/me/devices` | Signed in | `{ token, platform }`: send notices to this phone |
+| DELETE | `/me/devices/:id`, `/me/devices` | Signed in | Stop for one phone, or all |
 | GET, PATCH | `/notification-preferences` | Member | Email reminders, announcements |
 | POST | `/announcements` | Leader | In-app to every member, email unless opted out |
 | PATCH | `/sessions/:id` | Leader | Moving the start moves its reminders |

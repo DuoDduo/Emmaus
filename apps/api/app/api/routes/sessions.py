@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from pydantic import AwareDatetime
 
-from app.api.deps import AppSettings, Db, OrgLeader, OrgMember, get_current_user
+from app.api.deps import AppSettings, Db, OrgLeader, OrgMember, Push, get_current_user
 from app.core.errors import AppError
 from app.schemas.registration import Registrant, RegistrationStatus
 from app.schemas.room import JoinResult
@@ -66,6 +66,7 @@ async def cancel_session(
     ctx: OrgLeader,
     db: Db,
     settings: AppSettings,
+    push: Push,
     following: bool = False,
 ) -> None:
     """Take a session off the schedule (leaders). Reminders are cancelled.
@@ -77,7 +78,7 @@ async def cancel_session(
     else:
         cancelled = [await service.cancel_session(db, ctx.org_id, session_id)]
     for session in cancelled:
-        await reminders.cancel_for_session(db, ctx.org, session, settings.web_origin)
+        await reminders.cancel_for_session(db, ctx.org, session, settings.web_origin, push)
 
 
 @router.post("/{session_id}/end", status_code=204)
@@ -104,13 +105,15 @@ async def complete_session(session_id: UUID, ctx: OrgLeader, db: Db) -> None:
 
 
 @router.delete("/{session_id}", status_code=204)
-async def delete_session(session_id: UUID, ctx: OrgLeader, db: Db, settings: AppSettings) -> None:
+async def delete_session(
+    session_id: UUID, ctx: OrgLeader, db: Db, settings: AppSettings, push: Push
+) -> None:
     """Delete a session for good (leaders). People with a reminder for an upcoming
     session are told it is off. Live sessions, and ones with recordings, are refused."""
     session = await service.deletable_session(db, ctx.org_id, session_id)
     if session["status"] == "scheduled":
         # Tell people first: their reminders go with the session.
-        await reminders.cancel_for_session(db, ctx.org, session, settings.web_origin)
+        await reminders.cancel_for_session(db, ctx.org, session, settings.web_origin, push)
     await service.delete_session(db, ctx.org_id, session_id)
     await audit.record(
         db,
@@ -137,6 +140,7 @@ async def join_session(
     db: Db,
     settings: AppSettings,
     background: BackgroundTasks,
+    push: Push,
 ):
     """A LiveKit token for this member, or `waiting` until a leader admits them.
 
@@ -154,7 +158,7 @@ async def join_session(
     )
     if started:
         background.add_task(
-            live_notices.notify_live, db, session, ctx.user.id, settings.web_origin
+            live_notices.notify_live, db, session, ctx.user.id, settings.web_origin, push
         )
     host = mics.is_host(ctx.role, session["kind"], session["host_id"], ctx.user.id)
     policy = session.get("mic_policy") or "open"
