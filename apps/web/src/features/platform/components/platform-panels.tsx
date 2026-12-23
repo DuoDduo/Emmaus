@@ -1,10 +1,16 @@
 "use client";
 
 import { useAsk, useConfirm } from "@/components/ui/dialog-provider";
-import type { ChurchStatus } from "@emmaus/shared";
+import {
+  auditDetail,
+  auditPhrase,
+  auditTarget,
+  STAFF_AUDIT_TOPICS,
+  type ChurchStatus,
+} from "@emmaus/shared";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { Badge, Button, Input, LoadingRows, Table, Td, Th } from "@/components/ui";
+import { Badge, Button, Input, LoadingRows, Select, Table, Td, Th } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
 import {
   usePlatformAudit,
@@ -399,44 +405,52 @@ export function UsersPanel({
 }
 
 export function AuditPanel() {
-  const [filter, setFilter] = useState("");
-  const action = useDebounced(filter);
-  const audit = usePlatformAudit(action);
+  const [topic, setTopic] = useState("");
+  const audit = usePlatformAudit(topic);
   const entries = audit.data?.pages.flat() ?? [];
   return (
     <Panel id="audit" title="Activity log">
-      <Input
-        label="Filter by action"
-        hint="For example church_approved, suspended or member."
-        type="search"
-        value={filter}
-        onChange={(event) => setFilter(event.target.value)}
+      <Select
+        label="Show"
+        value={topic}
+        onChange={(event) => setTopic(event.target.value)}
         className="max-w-sm"
-      />
+      >
+        {STAFF_AUDIT_TOPICS.map(({ value, label }) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </Select>
       {audit.isPending && <LoadingRows rows={3} />}
       {audit.isError && <ErrorText>{audit.error.message}</ErrorText>}
       {audit.isSuccess && entries.length === 0 && (
-        <p className="text-small text-text-2">Nothing matches that filter.</p>
+        <p className="text-small text-text-2">Nothing here yet.</p>
       )}
       {entries.length > 0 && (
         <Table>
           <thead>
             <tr>
               <Th>When</Th>
-              <Th>Action</Th>
-              <Th>Target</Th>
-              <Th>Scope</Th>
+              <Th>What happened</Th>
+              <Th>About</Th>
+              <Th>Where</Th>
             </tr>
           </thead>
           <tbody>
             {entries.map((entry) => (
               <tr key={entry.id}>
                 <Td className="whitespace-nowrap text-text-2">{when(entry.createdAt)}</Td>
-                <Td className="font-semibold">{entry.action}</Td>
-                <Td className="text-text-2">
-                  {entry.targetType ? `${entry.targetType} ${entry.targetId ?? ""}` : "None"}
+                <Td>
+                  <span className="block font-semibold first-letter:uppercase">
+                    {auditPhrase(entry.action)}
+                  </span>
+                  {auditDetail(entry) && (
+                    <span className="block text-text-2">{auditDetail(entry)}</span>
+                  )}
                 </Td>
-                <Td className="text-text-2">{entry.orgId ? "Church" : "Platform"}</Td>
+                <Td className="text-text-2">{auditTarget(entry.targetType)}</Td>
+                <Td className="text-text-2">{entry.orgId ? "A church" : "Emmaus"}</Td>
               </tr>
             ))}
           </tbody>
