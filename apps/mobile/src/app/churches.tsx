@@ -1,83 +1,95 @@
-import type { MyChurch, OrgRole } from "@emmaus/shared";
+import type { MyChurch } from "@emmaus/shared";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ChurchMark } from "@/components/church-mark";
 import {
   Badge,
-  Body,
   Button,
   Card,
   EmptyState,
   ErrorState,
   LoadingState,
+  PageTitle,
   Screen,
+  TextLink,
 } from "@/components/ui";
-import { useAuth } from "@/features/auth/auth-provider";
-import { canOpenChurch, useMe } from "@/features/church/api";
+import { canOpenChurch, ROLE_LABELS, useMe } from "@/features/church/api";
 import { errorMessage } from "@/lib/api-client";
 import { env } from "@/lib/env";
-import { fonts, radius, useTheme } from "@/lib/theme";
+import { fonts, useTheme } from "@/lib/theme";
 
-/** How each church role is named on screen. Same words as the website. */
-const ROLE_LABELS: Record<OrgRole, string> = {
-  member: "Member",
-  leader: "Leader",
-  pastor: "Pastor",
-  admin: "Admin",
-  owner: "Owner",
-};
-
-/** The churches the signed-in person belongs to, from GET /me. */
+/**
+ * After signing in: the person's churches, or, for someone new, the step that finds
+ * theirs. Someone in exactly one church is taken straight inside; Back returns here.
+ */
 export default function Churches() {
   const me = useMe();
-  const { signOut } = useAuth();
-  const [signingOut, setSigningOut] = useState(false);
+  const entered = useRef(false);
+  const churches = me.data?.churches;
+
+  useEffect(() => {
+    if (!churches || entered.current) return;
+    entered.current = true;
+    const [only] = churches;
+    if (churches.length === 1 && only?.status === "active" && canOpenChurch(only)) {
+      router.push({ pathname: "/c/[slug]", params: { slug: only.slug } });
+    }
+  }, [churches]);
 
   return (
-    <Screen refreshing={me.isRefetching} onRefresh={() => void me.refetch()}>
+    <Screen
+      edges={["top", "bottom"]}
+      refreshing={me.isRefetching}
+      onRefresh={() => void me.refetch()}
+    >
+      <PageTitle eyebrow="Signed in" title="Your churches" />
       {me.isPending ? (
         <LoadingState label="Loading your churches…" />
       ) : me.isError ? (
         <ErrorState message={errorMessage(me.error)} onRetry={() => void me.refetch()} />
       ) : me.data.churches.length === 0 ? (
-        <>
-          <EmptyState
-            title="No churches yet"
-            message="Find your church and ask to join on the Emmaus website. It will show here."
-          />
-          <Button
-            label="Find a church on the website"
-            variant="secondary"
-            onPress={() => void WebBrowser.openBrowserAsync(`${env.webUrl}/join`)}
-          />
-        </>
+        <FirstChurch />
       ) : (
         <>
-          <Body muted>Signed in as {me.data.displayName}</Body>
-          {me.data.churches.map((church) => (
-            <ChurchRow key={church.id} church={church} />
-          ))}
+          <View style={styles.list}>
+            {me.data.churches.map((church) => (
+              <ChurchRow key={church.id} church={church} />
+            ))}
+          </View>
+          <Button
+            label="Join another church"
+            variant="secondary"
+            onPress={() => router.push("/find-church")}
+          />
         </>
       )}
-
       <View style={styles.footer}>
-        <Button
-          label="Sign out"
-          variant="secondary"
-          busy={signingOut}
-          accessibilityHint="Signs you out on this phone only"
-          onPress={async () => {
-            setSigningOut(true);
-            try {
-              await signOut();
-            } finally {
-              setSigningOut(false);
-            }
-          }}
-        />
+        <TextLink label="Your account" onPress={() => router.push("/account")} />
       </View>
     </Screen>
+  );
+}
+
+/** Someone new: find a church, use an invitation, or register one. */
+function FirstChurch() {
+  return (
+    <EmptyState
+      title="You are not in a church on Emmaus yet"
+      message={
+        "Find your church by name and ask to join, or open the invitation link your church " +
+        "sent you. Leading a church? Register it."
+      }
+    >
+      <Button label="Find your church" onPress={() => router.push("/find-church")} />
+      <Button
+        label="Register a church"
+        variant="secondary"
+        accessibilityHint="Opens the Emmaus website"
+        onPress={() => void WebBrowser.openBrowserAsync(`${env.webUrl}/register`)}
+      />
+    </EmptyState>
   );
 }
 
@@ -102,7 +114,7 @@ function ChurchRow({ church }: { church: MyChurch }) {
               ? `Not approved: ${church.reviewNote ?? "see your email"}`
               : waiting
                 ? "Waiting for the church to let you in"
-                : `/c/${church.slug}`}
+                : "Open your church"}
         </Text>
       </View>
       {inReview || declined ? (
@@ -122,7 +134,7 @@ function ChurchRow({ church }: { church: MyChurch }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${church.name}, open schedule`}
+      accessibilityLabel={`${church.name}, open`}
       onPress={() => router.push({ pathname: "/c/[slug]", params: { slug: church.slug } })}
       style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
     >
@@ -131,39 +143,11 @@ function ChurchRow({ church }: { church: MyChurch }) {
   );
 }
 
-/** The church's logo, or its first letter on its brand colour. */
-function ChurchMark({ church }: { church: MyChurch }) {
-  const t = useTheme();
-  if (church.logoUrl) {
-    return (
-      <Image
-        source={{ uri: church.logoUrl }}
-        style={[styles.mark, { backgroundColor: t.panel }]}
-        accessibilityIgnoresInvertColors
-      />
-    );
-  }
-  return (
-    <View style={[styles.mark, { backgroundColor: church.brandColor ?? t.action }]}>
-      <Text style={[styles.initial, { color: church.brandColor ? "#ffffff" : t.onAction }]}>
-        {church.name.slice(0, 1).toUpperCase()}
-      </Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 12 },
+  list: { gap: 12 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
   rowText: { flex: 1, minWidth: 0, gap: 2 },
   name: { fontFamily: fonts.display, fontSize: 18 },
   sub: { fontFamily: fonts.ui, fontSize: 14 },
-  mark: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.card,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  initial: { fontFamily: fonts.display, fontSize: 22 },
   footer: { marginTop: "auto", paddingTop: 24 },
 });

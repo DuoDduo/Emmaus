@@ -1,11 +1,25 @@
 import { Stack, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { StyleSheet, Text, View } from "react-native";
-import { Badge, Body, Button, Card, ErrorState, LoadingState, Screen, Title } from "@/components/ui";
+import {
+  Badge,
+  Body,
+  Button,
+  Card,
+  ErrorState,
+  LoadingState,
+  Message,
+  Screen,
+  Title,
+} from "@/components/ui";
+import { useChurchSlug } from "@/features/church/church-slug";
 import {
   formatTime,
   formatWhen,
   KIND_LABELS,
+  useCreateReminder,
+  useDeleteReminder,
+  useMyReminders,
   useRegistration,
   useSession,
   useSetRegistration,
@@ -17,7 +31,8 @@ import { fonts, useTheme } from "@/lib/theme";
 /** One session: when, what, who is coming, and how to join. */
 export default function SessionDetail() {
   const t = useTheme();
-  const { slug = "", id = "" } = useLocalSearchParams<{ slug: string; id: string }>();
+  const slug = useChurchSlug();
+  const { id = "" } = useLocalSearchParams<{ id: string }>();
   const session = useSession(slug, id);
 
   if (session.isPending) {
@@ -65,6 +80,7 @@ export default function SessionDetail() {
         {s.description ? <Body>{s.description}</Body> : null}
 
         {open ? <Registration slug={slug} id={id} /> : null}
+        {s.status === "scheduled" ? <Remind slug={slug} id={id} /> : null}
 
         {open ? (
           <Card style={styles.join}>
@@ -122,6 +138,37 @@ function Registration({ slug, id }: { slug: string; id: string }) {
           {errorMessage(setRegistration.error)}
         </Text>
       ) : null}
+    </Card>
+  );
+}
+
+/** An email an hour before the session, the same as the website's "Remind me". */
+function Remind({ slug, id }: { slug: string; id: string }) {
+  const reminders = useMyReminders(slug);
+  const create = useCreateReminder(slug);
+  const remove = useDeleteReminder(slug);
+  const mine = reminders.data?.find((reminder) => reminder.sessionId === id);
+  const error = create.error ?? remove.error ?? reminders.error;
+
+  return (
+    <Card style={styles.join}>
+      <Body>
+        {mine
+          ? `We will email you at ${formatWhen(mine.remindAt)}.`
+          : "Get an email an hour before it starts."}
+      </Body>
+      <Button
+        label={mine ? "Remove reminder" : "Remind me"}
+        variant="secondary"
+        disabled={reminders.isPending}
+        busy={create.isPending || remove.isPending}
+        onPress={() =>
+          mine
+            ? remove.mutate(mine.id)
+            : create.mutate({ sessionId: id, minutesBefore: 60, channel: "email" })
+        }
+      />
+      <Message text={error ? errorMessage(error) : undefined} />
     </Card>
   );
 }

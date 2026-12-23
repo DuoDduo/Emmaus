@@ -5,6 +5,7 @@ import {
   Figtree_700Bold,
 } from "@expo-google-fonts/figtree";
 import {
+  Fraunces_400Regular,
   Fraunces_400Regular_Italic,
   Fraunces_600SemiBold,
 } from "@expo-google-fonts/fraunces";
@@ -15,6 +16,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AnimatedSplash } from "@/components/animated-splash";
 import { Body, Card, Screen, Title } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/features/auth/auth-provider";
 import { ApiError } from "@/lib/api-client";
@@ -39,6 +41,7 @@ export default function RootLayout() {
   );
   const [fontsLoaded, fontError] = useFonts({
     Fraunces_600SemiBold,
+    Fraunces_400Regular,
     Fraunces_400Regular_Italic,
     Figtree_400Regular,
     Figtree_500Medium,
@@ -65,10 +68,12 @@ export default function RootLayout() {
   );
 }
 
-/** The screens. Signed-out people can only reach sign-in; signed-in people the rest. */
+/** The screens. Signed-out people reach the welcome, sign-in and sign-up screens;
+ * signed-in people the rest. The opening animation plays over them once. */
 function Navigator() {
   const t = useTheme();
   const { session, loading } = useAuth();
+  const [opening, setOpening] = useState(true);
 
   useEffect(() => {
     if (!loading) void SplashScreen.hideAsync();
@@ -78,7 +83,7 @@ function Navigator() {
 
   return (
     <>
-      <StatusBar style={t.dark ? "light" : "dark"} />
+      <StatusBar style={opening || t.dark ? "light" : "dark"} />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: t.bg },
@@ -86,18 +91,24 @@ function Navigator() {
           headerTitleStyle: { fontFamily: fonts.uiSemibold },
           headerShadowVisible: false,
           contentStyle: { backgroundColor: t.bg },
+          headerBackButtonDisplayMode: "minimal",
         }}
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Protected guard={!session}>
-          <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+          <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+          <Stack.Screen name="welcome" options={{ headerShown: false }} />
+          <Stack.Screen name="sign-in" options={{ title: "" }} />
+          <Stack.Screen name="sign-up" options={{ title: "" }} />
         </Stack.Protected>
         <Stack.Protected guard={Boolean(session)}>
-          <Stack.Screen name="churches" options={{ title: "Your churches" }} />
-          <Stack.Screen name="c/[slug]/index" options={{ title: "Schedule" }} />
-          <Stack.Screen name="c/[slug]/sessions/[id]" options={{ title: "Session" }} />
+          <Stack.Screen name="churches" options={{ headerShown: false }} />
+          <Stack.Screen name="find-church" options={{ title: "" }} />
+          <Stack.Screen name="account" options={{ title: "" }} />
+          <Stack.Screen name="c/[slug]" options={{ headerShown: false }} />
         </Stack.Protected>
       </Stack>
+      {opening ? <AnimatedSplash onDone={() => setOpening(false)} /> : null}
     </>
   );
 }

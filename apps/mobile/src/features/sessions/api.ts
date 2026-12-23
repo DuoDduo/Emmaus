@@ -1,7 +1,14 @@
-import type { RegistrationStatus, Session, SessionKind } from "@emmaus/shared";
+import type {
+  CreateReminderInput,
+  RegistrationStatus,
+  Reminder,
+  Session,
+  SessionKind,
+} from "@emmaus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { churchApi } from "@/features/church/api";
 import { api } from "@/lib/api-client";
+import { env } from "@/lib/env";
 
 /** How often an open schedule looks again, so a session that goes live shows as Live
  * without pulling to refresh. Same as the website. */
@@ -51,6 +58,38 @@ export function useSetRegistration(slug: string, id: string) {
   });
 }
 
+const remindersKey = (slug: string) => ["reminders", slug] as const;
+
+/** Your own email reminders in this church that have not been sent yet. */
+export function useMyReminders(slug: string) {
+  return useQuery({
+    queryKey: remindersKey(slug),
+    queryFn: () => api<Reminder[]>(churchApi(slug, "/reminders")),
+  });
+}
+
+/** Get an email before a session starts. */
+export function useCreateReminder(slug: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateReminderInput) =>
+      api<Reminder>(churchApi(slug, "/reminders"), {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: remindersKey(slug) }),
+  });
+}
+
+export function useDeleteReminder(slug: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<void>(churchApi(slug, `/reminders/${encodeURIComponent(id)}`), { method: "DELETE" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: remindersKey(slug) }),
+  });
+}
+
 /** How each kind of session is named on screen. Same words as the website. */
 export const KIND_LABELS: Record<SessionKind, string> = {
   study: "Video study",
@@ -72,4 +111,34 @@ export function formatWhen(iso: string): string {
 /** "18:30" in the phone's own language and time zone. */
 export function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+/** Members can enter a room from 15 minutes before it starts. The server has the final say. */
+const OPENS_EARLY_MS = 15 * 60_000;
+export const canJoinNow = (session: Session) =>
+  session.status === "live" || new Date(session.startsAt).getTime() - Date.now() <= OPENS_EARLY_MS;
+
+/** Sessions without an end time go in calendars as one hour long. */
+const DEFAULT_LENGTH_MS = 60 * 60_000;
+
+/** 20261222T180000Z, the form Google Calendar accepts. */
+const stamp = (date: Date) =>
+  date
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}/, "");
+
+/** Opens a ready-filled event in Google Calendar; nothing is saved until the person saves. */
+export function googleCalendarLink(slug: string, church: string | undefined, s: Session): string {
+  const start = new Date(s.startsAt);
+  const end = s.endsAt ? new Date(s.endsAt) : new Date(start.getTime() + DEFAULT_LENGTH_MS);
+  const url = `${env.webUrl}/c/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(s.id)}`;
+  const about = [s.passage, s.description].filter(Boolean).join("\n");
+  const query = [
+    ["action", "TEMPLATE"],
+    ["text", church ? `${s.title} · ${church}` : s.title],
+    ["dates", `${stamp(start)}/${stamp(end)}`],
+    ["details", `${about}\n\nJoin: ${url}`.trim()],
+  ].map(([key, value]) => `${key}=${encodeURIComponent(value!)}`);
+  return `https://calendar.google.com/calendar/render?${query.join("&")}`;
 }

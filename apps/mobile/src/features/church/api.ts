@@ -1,7 +1,24 @@
-import type { Me, MyChurch, OrganizationView } from "@emmaus/shared";
-import { useQuery } from "@tanstack/react-query";
+import type {
+  ChurchSearchResult,
+  Me,
+  Member,
+  MyChurch,
+  OrgRole,
+  OrganizationView,
+  UpdateProfileInput,
+} from "@emmaus/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/auth-provider";
 import { api } from "@/lib/api-client";
+
+/** How each church role is named on screen. Same words as the website. */
+export const ROLE_LABELS: Record<OrgRole, string> = {
+  member: "Member",
+  leader: "Leader",
+  pastor: "Pastor",
+  admin: "Admin",
+  owner: "Owner",
+};
 
 export const meKey = ["me"] as const;
 
@@ -27,6 +44,46 @@ export function useChurchView(slug: string) {
     queryKey: ["church", slug],
     queryFn: () => api<OrganizationView>(churchApi(slug)),
     retry: false,
+  });
+}
+
+/** Change the signed-in person's display name (PATCH /me). */
+export function useUpdateMe() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateProfileInput) =>
+      api<Me>("/me", { method: "PATCH", body: JSON.stringify(input) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: meKey }),
+  });
+}
+
+/** The church directory (active members). Emails show only for pastors and above,
+ * decided by the server. */
+export function useMembers(slug: string) {
+  return useQuery({
+    queryKey: ["members", slug],
+    queryFn: () => api<Member[]>(churchApi(slug, "/members?status=active")),
+  });
+}
+
+/** Churches with a public page whose name matches. Waits for two letters. */
+export function useChurchSearch(query: string) {
+  const q = query.trim();
+  return useQuery({
+    queryKey: ["church-search", q.toLowerCase()],
+    queryFn: () => api<ChurchSearchResult[]>(`/public/orgs?q=${encodeURIComponent(q)}`),
+    enabled: q.length >= 2,
+    staleTime: 60_000,
+  });
+}
+
+/** Ask to join a church; a leader approves it. */
+export function useJoinChurch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (slug: string) =>
+      api<{ status: string }>(churchApi(slug, "/join"), { method: "POST" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: meKey }),
   });
 }
 
