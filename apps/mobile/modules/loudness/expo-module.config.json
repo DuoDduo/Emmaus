@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["com.emmaus.loudness.LoudnessModule"]
+  }
+}

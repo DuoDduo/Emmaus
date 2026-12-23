@@ -1,10 +1,16 @@
 import type { Session } from "@emmaus/shared";
 import { useIsRecording } from "@livekit/components-react";
-import { AudioSession, LiveKitRoom, registerGlobals } from "@livekit/react-native";
+import {
+  AudioSession,
+  LiveKitRoom,
+  registerGlobals,
+  useRemoteParticipants,
+} from "@livekit/react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useKeepAwake } from "expo-keep-awake";
-import type { RoomOptions } from "livekit-client";
+import { Track, type RoomOptions } from "livekit-client";
+import { Volume2 } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BackHandler,
@@ -17,7 +23,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { confirm } from "@/components/form";
+import { confirm } from "@/components/dialog";
+import { LoudnessControl, useLoudness } from "@/components/loudness";
 import { Button, EmptyState, Screen } from "@/components/ui";
 import { useMe } from "@/features/church/api";
 import { useChurchSlug } from "@/features/church/church-slug";
@@ -196,6 +203,8 @@ function Room({
   const waiting = useWaiting(id, isLeader).data?.length ?? 0;
   const hands = useHands(id).data?.length ?? 0;
   const end = useEndRoom(id);
+  const [volumeOpen, setVolumeOpen] = useState(false);
+  useRoomLoudness();
 
   const flag = (which: Tab) => {
     if (which !== tab) setUnseen((all) => new Set(all).add(which));
@@ -238,8 +247,24 @@ function Room({
     }
   });
 
+  const endForEveryone = () =>
+    end.mutate(undefined, {
+      onSuccess: onLeave,
+      onError: (error) => onNote(error.message),
+    });
+
+  // Leaders can finish the session here too, so they never have to look for it.
   const askToLeave = () =>
-    confirm({ title: "Leave this room?", yes: "Leave", no: "Stay", onYes: onLeave });
+    confirm({
+      title: "Leave this room?",
+      body: isLeader ? "If you only leave, the session goes on without you." : undefined,
+      yes: "Leave",
+      no: "Stay",
+      onYes: onLeave,
+      other: isLeader
+        ? { label: "End session for everyone", danger: true, onPress: endForEveryone }
+        : undefined,
+    });
 
   // The phone's Back button asks first, so nobody drops out by accident.
   useEffect(() => {
@@ -264,8 +289,26 @@ function Room({
               {[KIND_LABELS[session.kind], session.passage].filter(Boolean).join(" · ")}
             </Text>
           </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="How loud others sound"
+            accessibilityState={{ expanded: volumeOpen }}
+            hitSlop={6}
+            onPress={() => setVolumeOpen(!volumeOpen)}
+            style={[styles.record, volumeOpen && styles.volumeOn]}
+          >
+            <Volume2 color={volumeOpen ? palette.night : palette.white} size={18} />
+          </Pressable>
           <RecordingControl sessionId={id} isLeader={isLeader} onNote={onNote} />
         </View>
+        {volumeOpen ? (
+          <View style={[styles.volume, { backgroundColor: t.surface }]}>
+            <LoudnessControl kind="room" label="How loud others sound" />
+            <Text style={[styles.hint, { color: t.text2 }]}>
+              Still quiet? Press your phone's volume up button while you are in the room.
+            </Text>
+          </View>
+        ) : null}
 
         {/* Typing needs the space. The video stays loaded, only out of sight. */}
         <View style={[styles.stage, expanded && styles.whole, typing && styles.gone]}>
@@ -353,7 +396,7 @@ function Room({
                       body: "Everyone leaves the room.",
                       yes: "End session",
                       danger: true,
-                      onYes: () => end.mutate(undefined, { onSuccess: onLeave }),
+                      onYes: endForEveryone,
                     })
                   }
                 />
@@ -380,6 +423,18 @@ function Panel({ shown, children }: { shown: boolean; children: ReactNode }) {
       {children}
     </ScrollView>
   );
+}
+
+/** Plays everyone else as loud as this person chose, people who join later too. */
+function useRoomLoudness() {
+  const others = useRemoteParticipants();
+  const percent = useLoudness("room");
+  useEffect(() => {
+    for (const person of others) {
+      person.setVolume(percent / 100, Track.Source.Microphone);
+      person.setVolume(percent / 100, Track.Source.ScreenShareAudio);
+    }
+  }, [others, percent]);
 }
 
 /** Messages from others since the Chat tab was last open in this visit. */
@@ -453,6 +508,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     backgroundColor: "rgba(255,255,255,0.12)",
   },
+  volumeOn: { backgroundColor: palette.lime },
+  volume: { marginHorizontal: 12, marginBottom: 8, borderRadius: radius.card, padding: 12 },
+  hint: { fontFamily: fonts.ui, fontSize: 13, lineHeight: 18 },
   recordOn: { backgroundColor: "#b42318" },
   recordText: { fontFamily: fonts.uiSemibold, fontSize: 13, color: palette.white },
   stage: { flex: 0.85, paddingHorizontal: 4 },

@@ -1,7 +1,8 @@
 import type { Group, GroupKind } from "@emmaus/shared";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { confirm, Select } from "@/components/form";
+import { confirm } from "@/components/dialog";
+import { Select } from "@/components/form";
 import { Body, Button, Card, TextField } from "@/components/ui";
 import { useMembers } from "@/features/church/api";
 import { useChurchSlug } from "@/features/church/church-slug";

@@ -2,7 +2,8 @@ import type { AttendanceRecord, Session } from "@emmaus/shared";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Share, StyleSheet, View } from "react-native";
-import { CheckRow, confirm, Select } from "@/components/form";
+import { confirm } from "@/components/dialog";
+import { CheckRow, Select } from "@/components/form";
 import { Badge, Body, Button, Card, TextLink } from "@/components/ui";
 import { useChurchSlug } from "@/features/church/church-slug";
 import {

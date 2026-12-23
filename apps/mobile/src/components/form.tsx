@@ -1,6 +1,6 @@
 import { Check, ChevronDown, X } from "lucide-react-native";
 import { useState } from "react";
-import { Alert, FlatList, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { fonts, radius, useTheme } from "@/lib/theme";
 
@@ -141,25 +141,6 @@ export function CheckRow({
       </View>
     </Pressable>
   );
-}
-
-/** Asks before something that is hard to take back; runs `onYes` only if they agree. */
-export function confirm(options: {
-  title: string;
-  body?: string;
-  yes: string;
-  no?: string;
-  danger?: boolean;
-  onYes: () => void;
-}) {
-  Alert.alert(options.title, options.body, [
-    { text: options.no ?? "Cancel", style: "cancel" },
-    {
-      text: options.yes,
-      style: options.danger ? "destructive" : "default",
-      onPress: options.onYes,
-    },
-  ]);
 }
 
 const ROW = 56;

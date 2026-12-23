@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { CheckRow, confirm } from "@/components/form";
+import { confirm } from "@/components/dialog";
+import { CheckRow } from "@/components/form";
 import { Button, Card, Message, TextField } from "@/components/ui";
 import { useAnnounce } from "@/features/manage/api";
 import { ManagePage, Problem } from "@/features/manage/parts";

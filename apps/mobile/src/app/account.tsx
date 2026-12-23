@@ -3,7 +3,8 @@ import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { LogOut } from "lucide-react-native";
 import { useState } from "react";
-import { Alert, StyleSheet, Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
+import { confirm } from "@/components/dialog";
 import {
   Body,
   Button,
@@ -211,10 +212,13 @@ function SignOut() {
       <TextLink
         label="Sign out on all devices"
         onPress={() =>
-          Alert.alert("Sign out everywhere?", "You will need to sign in again on every device.", [
-            { text: "Cancel", style: "cancel" },
-            { text: "Sign out", style: "destructive", onPress: () => void leave(true) },
-          ])
+          confirm({
+            title: "Sign out everywhere?",
+            body: "You will need to sign in again on every device.",
+            yes: "Sign out",
+            danger: true,
+            onYes: () => void leave(true),
+          })
         }
       />
       <Message text={error} />
@@ -284,18 +288,13 @@ function DeleteAccount() {
                 variant="danger"
                 busy={change.isPending}
                 onPress={() =>
-                  Alert.alert(
-                    "Ask Emmaus to delete your account?",
-                    "Until staff delete it, you can come back here and keep it.",
-                    [
-                      { text: "Cancel", style: "cancel" },
-                      {
-                        text: "Ask to delete",
-                        style: "destructive",
-                        onPress: () => change.mutate(true),
-                      },
-                    ],
-                  )
+                  confirm({
+                    title: "Ask Emmaus to delete your account?",
+                    body: "Until staff delete it, you can come back here and keep it.",
+                    yes: "Ask to delete",
+                    danger: true,
+                    onYes: () => change.mutate(true),
+                  })
                 }
               />
             </>

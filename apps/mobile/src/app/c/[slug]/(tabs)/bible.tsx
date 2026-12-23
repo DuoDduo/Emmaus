@@ -1,8 +1,9 @@
 import type { BibleNote, BibleTranslation } from "@emmaus/shared";
 import { Bookmark, BookOpen, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react-native";
 import { useMemo, useState } from "react";
-import { Alert, Modal, Pressable, SectionList, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, SectionList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { confirm } from "@/components/dialog";
 import {
   Body,
   Button,
@@ -238,10 +239,12 @@ function Notes({
   const remove = useDeleteNote(slug);
 
   const confirmRemove = (note: BibleNote) =>
-    Alert.alert(note.body === null ? "Remove this bookmark?" : "Remove this note?", undefined, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Remove", style: "destructive", onPress: () => remove.mutate(note.id) },
-    ]);
+    confirm({
+      title: note.body === null ? "Remove this bookmark?" : "Remove this note?",
+      yes: "Remove",
+      danger: true,
+      onYes: () => remove.mutate(note.id),
+    });
 
   return (
     <View style={styles.notes}>

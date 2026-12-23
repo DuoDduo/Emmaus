@@ -17,6 +17,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AnimatedSplash } from "@/components/animated-splash";
+import { Dialogs } from "@/components/dialog";
 import { Body, Card, Screen, Title } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/features/auth/auth-provider";
 import { ApiError } from "@/lib/api-client";
@@ -112,6 +113,7 @@ function Navigator() {
           <Stack.Screen name="c/[slug]" options={{ headerShown: false }} />
         </Stack.Protected>
       </Stack>
+      <Dialogs />
       {opening ? <AnimatedSplash onDone={() => setOpening(false)} /> : null}
     </>
   );

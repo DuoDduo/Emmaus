@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronUp } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { CheckRow, confirm } from "@/components/form";
+import { confirm } from "@/components/dialog";
+import { CheckRow } from "@/components/form";
 import {
   Badge,
   Body,

@@ -8,7 +8,8 @@ import {
 } from "@emmaus/shared";
 import { useState } from "react";
 import { Share, StyleSheet } from "react-native";
-import { confirm, Select } from "@/components/form";
+import { confirm } from "@/components/dialog";
+import { Select } from "@/components/form";
 import { Badge, Body, Button, Card, TextField } from "@/components/ui";
 import { ROLE_LABELS, useMe, useMembers } from "@/features/church/api";
 import { useChurchSlug } from "@/features/church/church-slug";
