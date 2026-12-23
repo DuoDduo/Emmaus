@@ -40,6 +40,11 @@ export function ChurchProvider({
   return <ChurchContext.Provider value={value}>{children}</ChurchContext.Provider>;
 }
 
+/** The church this page belongs to, or null outside church pages (a guest's room). */
+export function useOptionalChurch(): ChurchContextValue | null {
+  return useContext(ChurchContext);
+}
+
 /** The church this page belongs to. Only usable under /c/[slug]. */
 export function useChurch(): ChurchContextValue {
   const value = useContext(ChurchContext);

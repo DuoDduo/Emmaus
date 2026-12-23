@@ -59,7 +59,12 @@ export function useGuestPass(token: string) {
 
 const base = (token: string) => `/public/session-links/${encodeURIComponent(token)}`;
 
-function guestFetch<T>(token: string, pass: GuestPass, path: string, init: RequestInit = {}) {
+export function guestFetch<T>(
+  token: string,
+  pass: GuestPass,
+  path: string,
+  init: RequestInit = {},
+) {
   const headers = new Headers(init.headers);
   headers.set("X-Guest-Key", pass.key);
   return api<T>(`${base(token)}/guests/${pass.guestId}${path}`, { ...init, headers });

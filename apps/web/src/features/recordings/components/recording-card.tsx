@@ -7,6 +7,7 @@ import { Badge, Button, Card, CardTitle } from "@/components/ui";
 import { useChurch } from "@/features/church/church-context";
 import { formatDuration, formatSessionTime } from "@/lib/format";
 import { useDownloadRecording, usePlaybackLink, useRecording } from "../api";
+import { LoudPlayer } from "./loud-player";
 import { RecordingEditor } from "./recording-editor";
 
 export function clock(seconds: number): string {
@@ -136,28 +137,7 @@ export function RecordingCard({ recording }: { recording: Recording }) {
 
       {watching && playback.isPending && <p className="text-small text-text-2">Loading…</p>}
       {playback.isError && <p className="text-small text-error">{playback.error.message}</p>}
-      {playback.data &&
-        (isAudio ? (
-          <audio
-            ref={(node) => {
-              player.current = node;
-            }}
-            src={playback.data.url}
-            controls
-            autoPlay
-            className="w-full"
-          />
-        ) : (
-          <video
-            ref={(node) => {
-              player.current = node;
-            }}
-            src={playback.data.url}
-            controls
-            autoPlay
-            className="aspect-video w-full rounded-input bg-black"
-          />
-        ))}
+      {playback.data && <LoudPlayer player={player} url={playback.data.url} isAudio={isAudio} />}
       {playback.data && detail.data && detail.data.chapters.length > 0 && (
         <ol className="flex flex-col gap-1" aria-label="Chapters">
           {detail.data.chapters.map((chapter) => (

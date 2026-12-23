@@ -130,3 +130,23 @@ def test_a_flood_of_new_guests_is_slowed_down(as_user, db, fakes) -> None:
     assert too_many.status_code == 429
     # Someone already asking can still ask again (a new key on a new phone).
     assert ask(client, token, name="Guest 0", email="g0@example.com").status_code == 201
+
+
+def test_guests_read_the_bible_only_once_let_in(as_user, db, fakes) -> None:
+    token = link(as_user, db)
+    guest = ask(as_user(OUTSIDER), token).json()
+    passage = "/bible/passage?ref=Luke 24:13-15"
+    client = as_user(OUTSIDER)
+    assert guest_call(client, token, guest, passage, "get").status_code == 403
+    assert guest_call(client, token, guest, "/bible/translations", "get").status_code == 403
+
+    as_user(PASTOR).post(f"{ROOM}/waiting/guest_{guest['guestId']}/admit")
+    client = as_user(OUTSIDER)
+    read = guest_call(client, token, guest, passage, "get")
+    assert read.status_code == 200
+    assert read.json()["passageId"] == "LUK.24.13-LUK.24.15"
+    listed = guest_call(client, token, guest, "/bible/translations", "get")
+    assert listed.status_code == 200 and listed.json()["translations"]
+
+    guest["key"] = "not-the-key"
+    assert guest_call(client, token, guest, passage, "get").status_code == 401
