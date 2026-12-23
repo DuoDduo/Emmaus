@@ -1,59 +1,70 @@
-import * as WebBrowser from "expo-web-browser";
+import { router } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from "react-native";
-import { Body, Button, Screen, Title } from "@/components/ui";
+import { KeyboardAvoidingView, Platform, StyleSheet, Text, View } from "react-native";
+import { Button, Card, Message, PageTitle, Screen, TextField, TextLink } from "@/components/ui";
+import { PasswordField } from "@/features/auth/password-field";
+import { authErrorMessage, EMAIL_PATTERN } from "@/features/auth/password-rules";
 import { env } from "@/lib/env";
 import { supabase } from "@/lib/supabase";
-import { fonts, radius, useTheme } from "@/lib/theme";
+import { fonts, useTheme } from "@/lib/theme";
 
 const CODE_LENGTH = 6;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+type Method = "code" | "password";
 
 /**
- * Sign in with a 6-digit code sent by email (no password, no link to tap).
- * The code is in the same branded email as the website's sign-in link, once the
- * Supabase email template includes {{ .Token }} (see docs/mobile.md).
+ * Sign in, the same two ways as the website: a password, or an email (no password).
+ * The code is in the branded sign-in email once its Supabase template includes
+ * {{ .Token }} (see docs/mobile.md). Only existing accounts can sign in here.
  */
 export default function SignIn() {
   const t = useTheme();
-  const [step, setStep] = useState<"email" | "code">("email");
+  const [method, setMethod] = useState<Method>("password");
+  const [codeSent, setCodeSent] = useState(false);
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
 
+  function switchTo(next: Method) {
+    setMethod(next);
+    setCodeSent(false);
+    setError(undefined);
+    setNotice(undefined);
+  }
+
   const cleanEmail = email.trim().toLowerCase();
 
-  async function sendCode() {
+  function start(): boolean {
     if (!EMAIL_PATTERN.test(cleanEmail)) {
       setError("Enter the email address you use for Emmaus.");
-      return;
+      return false;
     }
     setBusy(true);
     setError(undefined);
     setNotice(undefined);
-    // Same as the website: only people who already have an account can sign in here.
+    return true;
+  }
+
+  async function sendCode() {
+    if (!start()) return;
     const { error: sendError } = await supabase.auth.signInWithOtp({
       email: cleanEmail,
       options: { shouldCreateUser: false },
     });
     setBusy(false);
     if (sendError) {
-      const notMember = /signups not allowed|not found/i.test(sendError.message);
-      const tooSoon = /rate limit|security purposes|seconds/i.test(sendError.message);
       setError(
-        notMember
-          ? "We could not find an account with that email. Join Emmaus on the website first."
-          : tooSoon
-            ? "Please wait a minute before asking for another code."
-            : "We could not send the code. Check the address and try again.",
+        /signups not allowed|not found/i.test(sendError.message)
+          ? "We could not find an account with that email. Create one first."
+          : authErrorMessage(sendError.message),
       );
       return;
     }
     setCode("");
-    setStep("code");
-    setNotice(`We sent a ${CODE_LENGTH}-digit code to ${cleanEmail}.`);
+    setCodeSent(true);
+    setNotice(`We sent a ${CODE_LENGTH}-digit code to ${cleanEmail}. It can take a minute.`);
   }
 
   async function verifyCode() {
@@ -75,119 +86,146 @@ export default function SignIn() {
           ? "That code has expired. Ask for a new one."
           : "That code is not right. Check the latest email and try again.",
       );
-      return;
     }
-    // Signed in: the root layout now shows the signed-in screens.
+    // On success the root layout switches to the signed-in screens by itself.
   }
 
-  const inputStyle = [
-    styles.input,
-    { color: t.text, borderColor: t.line, backgroundColor: t.surface },
-  ];
+  async function signInWithPassword() {
+    if (!start()) return;
+    if (!password) {
+      setBusy(false);
+      setError("Enter your password.");
+      return;
+    }
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: cleanEmail,
+      password,
+    });
+    setBusy(false);
+    if (signInError) setError(authErrorMessage(signInError.message));
+  }
+
+  async function forgotPassword() {
+    if (!start()) return;
+    // The reset link opens the website's reset page; the new password then works here.
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+      redirectTo: `${env.webUrl}/reset-password`,
+    });
+    setBusy(false);
+    if (resetError) {
+      setError(authErrorMessage(resetError.message));
+      return;
+    }
+    setNotice(
+      `If ${cleanEmail} has an Emmaus account, we sent it a link to choose a new password. ` +
+        "Open it, set the password, then come back and sign in.",
+    );
+  }
 
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <Screen edges={["top", "bottom"]}>
-        <View style={styles.header}>
-          <Text style={[styles.brand, { color: t.link }]}>Emmaus</Text>
-          <Title>{step === "email" ? "Sign in" : "Enter your code"}</Title>
-          <Body muted>
-            {step === "email"
-              ? "We will email you a 6-digit code. No password needed."
-              : notice}
-          </Body>
-        </View>
+      <Screen edges={["bottom"]}>
+        <PageTitle
+          eyebrow="Welcome back"
+          title={codeSent ? "Check your email" : "Sign in to Emmaus"}
+          intro={
+            codeSent
+              ? undefined
+              : "Use your email and password, or ask for a one-time sign-in code by email."
+          }
+        />
 
-        {step === "email" ? (
-          <View style={styles.form}>
-            <Text style={[styles.label, { color: t.text }]}>Email</Text>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              style={inputStyle}
-              placeholder="you@example.com"
-              placeholderTextColor={t.text2}
-              autoCapitalize="none"
-              autoComplete="email"
-              autoCorrect={false}
-              keyboardType="email-address"
-              textContentType="emailAddress"
-              returnKeyType="send"
-              onSubmitEditing={sendCode}
-              accessibilityLabel="Email"
-              editable={!busy}
-            />
-            <Button label="Email me a code" onPress={sendCode} busy={busy} />
-          </View>
-        ) : (
-          <View style={styles.form}>
-            <Text style={[styles.label, { color: t.text }]}>6-digit code</Text>
-            <TextInput
-              value={code}
-              onChangeText={(value) => setCode(value.replace(/\D/g, "").slice(0, CODE_LENGTH))}
-              style={[inputStyle, styles.code]}
-              placeholder="123456"
-              placeholderTextColor={t.text2}
-              keyboardType="number-pad"
-              autoComplete="one-time-code"
-              textContentType="oneTimeCode"
-              maxLength={CODE_LENGTH}
-              returnKeyType="done"
-              onSubmitEditing={verifyCode}
-              accessibilityLabel="Six-digit code"
-              editable={!busy}
-              autoFocus
-            />
-            <Button label="Sign in" onPress={verifyCode} busy={busy} />
-            <Button label="Send a new code" variant="secondary" onPress={sendCode} />
-            <Button
-              label="Use a different email"
-              variant="secondary"
-              onPress={() => {
-                setStep("email");
-                setError(undefined);
-                setNotice(undefined);
+        {codeSent ? (
+          <Card>
+            <Message tone="ok" text={notice} />
+            <TextField
+              label={`${CODE_LENGTH}-digit code`}
+              input={{
+                value: code,
+                onChangeText: (value) => setCode(value.replace(/\D/g, "").slice(0, CODE_LENGTH)),
+                placeholder: "123456",
+                keyboardType: "number-pad",
+                autoComplete: "one-time-code",
+                textContentType: "oneTimeCode",
+                maxLength: CODE_LENGTH,
+                onSubmitEditing: verifyCode,
+                editable: !busy,
+                autoFocus: true,
+                style: styles.code,
               }}
             />
-          </View>
+            <Message text={error} />
+            <Button label="Sign in" onPress={verifyCode} busy={busy} />
+            <Button label="Send a new code" variant="secondary" onPress={sendCode} />
+            <TextLink label="Use a different email" onPress={() => switchTo("code")} />
+          </Card>
+        ) : (
+          <Card>
+            <TextField
+              label="Email"
+              input={{
+                value: email,
+                onChangeText: setEmail,
+                placeholder: "you@example.com",
+                autoCapitalize: "none",
+                autoComplete: "email",
+                autoCorrect: false,
+                keyboardType: "email-address",
+                textContentType: "emailAddress",
+                editable: !busy,
+              }}
+            />
+            {method === "password" ? (
+              <PasswordField
+                label="Password"
+                value={password}
+                onChange={setPassword}
+                disabled={busy}
+                onSubmit={() => void signInWithPassword()}
+              />
+            ) : null}
+            <Message text={error} />
+            <Message tone="ok" text={notice} />
+            {method === "password" ? (
+              <>
+                <TextLink label="Forgot your password?" onPress={forgotPassword} />
+                <Button label="Sign in" onPress={signInWithPassword} busy={busy} />
+                <TextLink
+                  label="No password yet? Email me a sign-in code instead"
+                  onPress={() => switchTo("code")}
+                />
+              </>
+            ) : (
+              <>
+                <Button label="Email me a sign-in code" onPress={sendCode} busy={busy} />
+                <TextLink
+                  label="Sign in with a password instead"
+                  onPress={() => switchTo("password")}
+                />
+              </>
+            )}
+            <View style={[styles.footer, { borderTopColor: t.line }]}>
+              <Text style={[styles.footerText, { color: t.text2 }]}>New here?</Text>
+              <TextLink label="Join Emmaus" onPress={() => router.replace("/sign-up")} />
+            </View>
+          </Card>
         )}
-
-        {error ? (
-          <Text accessibilityRole="alert" style={[styles.error, { color: t.error }]}>
-            {error}
-          </Text>
-        ) : null}
-
-        <View style={styles.footer}>
-          <Body muted>New to Emmaus? Join your church on the website first.</Body>
-          <Button
-            label="Open emmaus website"
-            variant="secondary"
-            onPress={() => void WebBrowser.openBrowserAsync(`${env.webUrl}/join`)}
-          />
-        </View>
       </Screen>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { gap: 8, marginTop: 24 },
-  brand: { fontFamily: fonts.displayItalic, fontSize: 22 },
-  form: { gap: 12 },
-  label: { fontFamily: fonts.uiSemibold, fontSize: 15 },
-  input: {
-    minHeight: 52,
-    borderWidth: 1,
-    borderRadius: radius.card,
-    paddingHorizontal: 16,
-    fontFamily: fonts.ui,
-    fontSize: 17,
-  },
   code: { letterSpacing: 8, fontSize: 24, textAlign: "center", fontFamily: fonts.uiSemibold },
-  error: { fontFamily: fonts.uiMedium, fontSize: 15 },
-  footer: { gap: 12, marginTop: "auto", paddingTop: 24 },
+  footer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderTopWidth: 1,
+    paddingTop: 12,
+  },
+  footerText: { fontFamily: fonts.ui, fontSize: 15 },
 });

@@ -8,8 +8,8 @@ interface AuthValue {
   session: Session | null;
   /** True until the kept sign-in has been read from secure storage. */
   loading: boolean;
-  /** Signs out on this phone only, like the website's "Sign out". */
-  signOut: () => Promise<void>;
+  /** Signs out on this phone only, or on every device the person uses. */
+  signOut: (everywhere?: boolean) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -44,8 +44,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       session,
       loading,
-      signOut: async () => {
-        await supabase.auth.signOut({ scope: "local" });
+      signOut: async (everywhere = false) => {
+        const { error } = await supabase.auth.signOut({
+          scope: everywhere ? "global" : "local",
+        });
+        // Signing out everywhere must reach the server, so a failure is reported.
+        if (error && everywhere) throw error;
         queryClient.clear();
       },
     }),
