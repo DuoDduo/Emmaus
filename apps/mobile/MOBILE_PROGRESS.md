@@ -83,3 +83,16 @@ Known differences from the designs: sign-in emails a code where the design shows
   People failed because the router gives the church's address to the first tab only
   (see `src/features/church/church-slug.tsx`).
 - Not run: the API's tests and lint (nothing in `apps/api` changed).
+
+## Church admin, questions, help and support (23 December 2026)
+
+This replaces anything above that says these open the website.
+
+- In the app: Help, Support requests, the study question box, and a Manage tab for leaders and
+  above with sessions, announcements, members, groups, attendance, branding, email wording,
+  settings and the audit log. Quizzes can be written there too.
+- Type-checked only. Not yet tried on a phone.
+- Still opens the website: joining a live room, registering a church, some notification links.
+- Not in the app: billing, and downloading attendance as a spreadsheet.
+- Next: the live room (`features/room`, `app/c/[slug]/room/[id].tsx`), using LiveKit. It cannot
+  run in Expo Go; it needs a development build. The quiz game's parts are in `features/quiz`.

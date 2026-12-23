@@ -49,6 +49,15 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
+/** Calls the API to change something, sending `body` as JSON when there is one. */
+export function send<T = void>(
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  return api<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+}
+
 /** A friendly message for any error a query or mutation throws. */
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;

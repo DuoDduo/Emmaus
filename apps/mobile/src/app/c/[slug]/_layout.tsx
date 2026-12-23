@@ -2,6 +2,20 @@ import { Redirect, Stack, useLocalSearchParams } from "expo-router";
 import { ChurchSlugProvider } from "@/features/church/church-slug";
 import { fonts, useTheme } from "@/lib/theme";
 
+const ADMIN_SCREENS = [
+  "admin/sessions/index",
+  "admin/sessions/new",
+  "admin/sessions/[id]",
+  "admin/announcements",
+  "admin/members",
+  "admin/groups",
+  "admin/reports",
+  "admin/branding",
+  "admin/messages",
+  "admin/settings",
+  "admin/audit",
+];
+
 /**
  * Inside one church: the tabs (home, schedule, Bible, library, people) and the screens
  * that open on top of them. Every API call below uses the church in the address
@@ -27,6 +41,9 @@ export default function ChurchLayout() {
         <Stack.Screen name="sessions/[id]" options={{ title: "Session" }} />
         <Stack.Screen name="recordings/[id]" options={{ title: "Recording" }} />
         <Stack.Screen name="notifications" options={{ title: "" }} />
+        {ADMIN_SCREENS.map((name) => (
+          <Stack.Screen key={name} name={name} options={{ title: "Manage" }} />
+        ))}
       </Stack>
     </ChurchSlugProvider>
   );

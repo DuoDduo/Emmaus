@@ -1,5 +1,6 @@
 import type {
   CreateReminderInput,
+  MicPolicy,
   RegistrationStatus,
   Reminder,
   Session,
@@ -95,6 +96,24 @@ export const KIND_LABELS: Record<SessionKind, string> = {
   study: "Video study",
   voice: "Voice room",
   livestream: "Livestream",
+};
+
+/** The microphone settings in plain words. Same words as the website. */
+export const MIC_LABELS: Record<MicPolicy, { label: string; help: string }> = {
+  open: {
+    label: "Everyone can talk",
+    help: "People join with their microphone on and can mute or unmute themselves.",
+  },
+  muted_on_join: {
+    label: "Join muted, can unmute",
+    help: "People join muted and can unmute themselves when they want to speak.",
+  },
+  hosts_only: {
+    label: "Only hosts can talk",
+    help:
+      "People join muted and stay muted until a host lets them speak. Leaders, pastors and " +
+      "admins can always talk.",
+  },
 };
 
 /** "Sun 4 Jan, 18:30" in the phone's own language and time zone. */

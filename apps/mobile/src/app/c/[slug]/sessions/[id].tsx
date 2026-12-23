@@ -24,6 +24,8 @@ import {
   useSession,
   useSetRegistration,
 } from "@/features/sessions/api";
+import { useChurchView } from "@/features/church/api";
+import { QuestionBox } from "@/features/questions/question-box";
 import { errorMessage } from "@/lib/api-client";
 import { env } from "@/lib/env";
 import { fonts, useTheme } from "@/lib/theme";
@@ -34,6 +36,7 @@ export default function SessionDetail() {
   const slug = useChurchSlug();
   const { id = "" } = useLocalSearchParams<{ id: string }>();
   const session = useSession(slug, id);
+  const role = useChurchView(slug).data?.myRole;
 
   if (session.isPending) {
     return (
@@ -94,6 +97,10 @@ export default function SessionDetail() {
               onPress={() => void WebBrowser.openBrowserAsync(webUrl)}
             />
           </Card>
+        ) : null}
+
+        {s.status !== "cancelled" ? (
+          <QuestionBox sessionId={id} isLeader={role !== undefined && role !== "member"} />
         ) : null}
       </Screen>
     </>

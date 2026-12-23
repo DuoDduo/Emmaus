@@ -1,5 +1,4 @@
 import { router } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import {
   Bell,
   Church,
@@ -19,7 +18,6 @@ import { EmmausSymbol } from "@/components/logo";
 import { useAuth } from "@/features/auth/auth-provider";
 import { useChurchView, useMe } from "@/features/church/api";
 import { useUnreadCount } from "@/features/notifications/api";
-import { env } from "@/lib/env";
 import { fonts, radius, useTheme } from "@/lib/theme";
 import { setThemeChoice } from "@/lib/theme-choice";
 
@@ -128,16 +126,8 @@ function PersonMenu({
   const items: { label: string; icon: LucideIcon; run: () => void }[] = [
     { label: "Your account", icon: UserRound, run: () => router.push("/account") },
     { label: "Your churches", icon: Church, run: () => router.dismissTo("/churches") },
-    {
-      label: "Help and support",
-      icon: LifeBuoy,
-      run: () => void WebBrowser.openBrowserAsync(`${env.webUrl}/help`),
-    },
-    {
-      label: "Questions and answers",
-      icon: CircleHelp,
-      run: () => void WebBrowser.openBrowserAsync(`${env.webUrl}/faq`),
-    },
+    { label: "Help and support", icon: LifeBuoy, run: () => router.push("/support") },
+    { label: "Questions and answers", icon: CircleHelp, run: () => router.push("/help") },
     {
       label: t.dark ? "Light theme" : "Dark theme",
       icon: t.dark ? Sun : Moon,

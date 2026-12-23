@@ -95,6 +95,7 @@ function Navigator() {
         }}
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="help" options={{ title: "" }} />
         <Stack.Protected guard={!session}>
           <Stack.Screen name="onboarding" options={{ headerShown: false }} />
           <Stack.Screen name="welcome" options={{ headerShown: false }} />
@@ -105,6 +106,8 @@ function Navigator() {
           <Stack.Screen name="churches" options={{ headerShown: false }} />
           <Stack.Screen name="find-church" options={{ title: "" }} />
           <Stack.Screen name="account" options={{ title: "" }} />
+          <Stack.Screen name="support/index" options={{ title: "" }} />
+          <Stack.Screen name="support/[id]" options={{ title: "" }} />
           <Stack.Screen name="c/[slug]" options={{ headerShown: false }} />
         </Stack.Protected>
       </Stack>

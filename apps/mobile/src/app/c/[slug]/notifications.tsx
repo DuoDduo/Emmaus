@@ -1,5 +1,5 @@
 import type { AppNotification, NotificationPreferences } from "@emmaus/shared";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import {
@@ -77,6 +77,8 @@ function openLink(slug: string, link: string) {
     router.push({ pathname: "/c/[slug]/sessions/[id]", params: { slug, id: session } });
   } else if (link === `${base}/schedule`) {
     router.dismissTo({ pathname: "/c/[slug]/schedule", params: { slug } });
+  } else if (link.startsWith(`${base}/admin/`)) {
+    router.push(link as Href);
   } else if (link.startsWith("/") && !link.startsWith("//")) {
     void WebBrowser.openBrowserAsync(`${env.webUrl}${link}`);
   }

@@ -1,7 +1,6 @@
 import type { OrganizationView, Session } from "@emmaus/shared";
 import { router, type Href } from "expo-router";
 import * as Linking from "expo-linking";
-import * as WebBrowser from "expo-web-browser";
 import { BellOff } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -29,7 +28,6 @@ import {
 } from "@/features/sessions/api";
 import { SessionRow } from "@/features/sessions/session-row";
 import { errorMessage } from "@/lib/api-client";
-import { env } from "@/lib/env";
 import { fonts, useTheme } from "@/lib/theme";
 
 /** A church's home: a welcome, what is live or next, reminders, recordings
@@ -123,15 +121,11 @@ export default function ChurchHome() {
       {leads ? (
         <Section title={`Manage ${church.data.name}`}>
           <Card>
-            <Body muted>Plan sessions, approve members and change settings on the website.</Body>
+            <Body muted>Plan sessions, approve members and change settings.</Body>
             <Button
               label="Open church admin"
               variant="secondary"
-              onPress={() =>
-                void WebBrowser.openBrowserAsync(
-                  `${env.webUrl}/c/${encodeURIComponent(slug)}/admin`,
-                )
-              }
+              onPress={() => router.navigate({ pathname: "/c/[slug]/manage", params: { slug } })}
             />
           </Card>
         </Section>

@@ -4,11 +4,13 @@ import {
   CalendarDays,
   Clapperboard,
   House,
+  LayoutDashboard,
   Users,
   type LucideIcon,
 } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useChurchView } from "@/features/church/api";
 import { ChurchHeader } from "@/features/church/church-header";
 import { useChurchSlug } from "@/features/church/church-slug";
 import { fonts, radius, useTheme } from "@/lib/theme";
@@ -19,13 +21,17 @@ const TABS: { name: string; title: string; icon: LucideIcon }[] = [
   { name: "bible", title: "Bible", icon: BookOpen },
   { name: "library", title: "Library", icon: Clapperboard },
   { name: "people", title: "People", icon: Users },
+  { name: "manage", title: "Manage", icon: LayoutDashboard },
 ];
 
-/** The church's five tabs: the same pages, order and icons as the website's phone bar. */
+/** The church's tabs: the same pages, order and icons as the website's phone bar, and
+ * Manage for leaders and above. */
 export default function ChurchTabs() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const slug = useChurchSlug();
+  const role = useChurchView(slug).data?.myRole;
+  const leads = role !== undefined && role !== "member";
 
   return (
     <Tabs
@@ -50,6 +56,8 @@ export default function ChurchTabs() {
           name={name}
           options={{
             title,
+            // Hidden from members. The server refuses them these pages either way.
+            ...(name === "manage" && !leads ? { href: null } : {}),
             tabBarIcon: ({ color, focused }) => (
               <View style={[styles.pill, focused && { backgroundColor: t.chip }]}>
                 <Icon color={color} size={20} />
