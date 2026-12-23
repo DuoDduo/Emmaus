@@ -14,12 +14,21 @@ const config: ExpoConfig = {
   orientation: "portrait",
   userInterfaceStyle: "automatic",
   backgroundColor: "#f4f6f1",
+  icon: "./assets/icon.png",
   ios: {
     bundleIdentifier: "com.emmaus.app", // placeholder: confirm with the owner
     supportsTablet: true,
   },
   android: {
     package: "com.emmaus.app", // placeholder: confirm with the owner
+    // Android cuts its own shape out of these, so the logo keeps to the middle.
+    adaptiveIcon: {
+      foregroundImage: "./assets/icon-android.png",
+      monochromeImage: "./assets/icon-android-mono.png",
+      backgroundColor: "#10231a",
+    },
+    // Only developers' builds draw over other apps; people should not be asked for it.
+    blockedPermissions: ["android.permission.SYSTEM_ALERT_WINDOW"],
   },
   plugins: [
     "expo-router",

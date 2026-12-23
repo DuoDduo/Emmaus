@@ -50,18 +50,22 @@ If the emulator stops at "Downloading 99%", run `adb reverse tcp:8081 tcp:8081` 
 `exp://127.0.0.1:8081` in Expo Go. On this computer `ANDROID_HOME` points to a folder that does
 not exist; it should be `%LOCALAPPDATA%\Android\Sdk`.
 
-## Try the live room
+## Make an Android file to share (APK)
 
-Live rooms use the camera and microphone through LiveKit, which Expo Go does not contain. In
-Expo Go everything else works, and the room page says why it cannot open. To try a room, make
-a test build in the cloud (this computer does not have the space to do it):
+An APK is a file people download and install, using the same live accounts and data as the
+website. It also has the live room, which Expo Go cannot open. Expo builds it in the cloud.
 
 1. Create a free account at expo.dev.
-2. From `apps/mobile`, run `npx eas-cli login`, then `npx eas-cli init`.
-3. In the project on expo.dev, add the values from your `.env` under **Environment variables**,
-   for the `preview` environment.
-4. Run `npx eas-cli build --profile preview --platform android`, and open the link it gives on
-   your phone to install the app.
+2. From `apps/mobile`, run `pnpm dlx eas-cli login`, then `pnpm dlx eas-cli init`.
+3. Send the public settings to Expo:
+   `pnpm dlx eas-cli env:push --environment preview --path .env`.
+4. Run `pnpm dlx eas-cli build --profile preview --platform android`. When it finishes it gives a
+   link. Anyone with an Android phone can open it, download the file and install it. Android asks
+   them to allow installing from their browser the first time.
+
+People do not get updates by themselves: send a new link after each new build. iPhones cannot
+install an APK; they need an Apple Developer account (TestFlight). Try the live room with a few
+people before sharing the file widely.
 
 ## Accounts needed to publish
 
