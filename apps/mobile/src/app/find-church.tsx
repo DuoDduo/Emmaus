@@ -1,6 +1,5 @@
 import type { ChurchSearchResult, MyChurch } from "@emmaus/shared";
 import { router } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { ChurchMark } from "@/components/church-mark";
@@ -19,7 +18,6 @@ import {
 } from "@/components/ui";
 import { useChurchSearch, useJoinChurch, useMe } from "@/features/church/api";
 import { errorMessage } from "@/lib/api-client";
-import { env } from "@/lib/env";
 import { fonts, useTheme } from "@/lib/theme";
 
 /** Search for a church by name and ask to join. Only churches with a public page are
@@ -73,8 +71,7 @@ export default function FindChurch() {
           <Button
             label="Register your church instead"
             variant="secondary"
-            accessibilityHint="Opens the Emmaus website"
-            onPress={() => void WebBrowser.openBrowserAsync(`${env.webUrl}/register`)}
+            onPress={() => router.push("/register")}
           />
         </EmptyState>
       ) : (

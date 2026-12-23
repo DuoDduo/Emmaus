@@ -105,6 +105,7 @@ function Navigator() {
         <Stack.Protected guard={Boolean(session)}>
           <Stack.Screen name="churches" options={{ headerShown: false }} />
           <Stack.Screen name="find-church" options={{ title: "" }} />
+          <Stack.Screen name="register" options={{ title: "" }} />
           <Stack.Screen name="account" options={{ title: "" }} />
           <Stack.Screen name="support/index" options={{ title: "" }} />
           <Stack.Screen name="support/[id]" options={{ title: "" }} />

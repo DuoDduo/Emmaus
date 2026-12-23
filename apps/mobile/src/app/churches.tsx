@@ -1,6 +1,5 @@
 import type { MyChurch } from "@emmaus/shared";
 import { router } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ChurchMark } from "@/components/church-mark";
@@ -17,7 +16,6 @@ import {
 } from "@/components/ui";
 import { canOpenChurch, ROLE_LABELS, useMe } from "@/features/church/api";
 import { errorMessage } from "@/lib/api-client";
-import { env } from "@/lib/env";
 import { fonts, useTheme } from "@/lib/theme";
 
 /**
@@ -86,8 +84,7 @@ function FirstChurch() {
       <Button
         label="Register a church"
         variant="secondary"
-        accessibilityHint="Opens the Emmaus website"
-        onPress={() => void WebBrowser.openBrowserAsync(`${env.webUrl}/register`)}
+        onPress={() => router.push("/register")}
       />
     </EmptyState>
   );
