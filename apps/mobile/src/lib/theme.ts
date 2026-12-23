@@ -1,4 +1,5 @@
 import { useColorScheme } from "react-native";
+import { useThemeChoice } from "@/lib/theme-choice";
 
 /**
  * Emmaus brand for the app. Same palette and roles as the website
@@ -33,6 +34,7 @@ export interface Theme {
   action: string;
   onAction: string;
   error: string;
+  onError: string;
   success: string;
   warning: string;
   accent: string;
@@ -52,6 +54,7 @@ const light: Theme = {
   action: palette.forest,
   onAction: "#ffffff",
   error: "#b42318",
+  onError: "#ffffff",
   success: "#1f7a45",
   warning: "#8a5a00",
   accent: palette.lime,
@@ -71,15 +74,18 @@ const dark: Theme = {
   action: palette.lime,
   onAction: palette.night,
   error: "#ff8a8f",
+  onError: palette.night,
   success: "#6fd39a",
   warning: "#f5c26b",
   accent: palette.lime,
   onAccent: palette.night,
 };
 
-/** The theme for the phone's light or dark setting. */
+/** The colours to use: the person's choice, or the phone's light or dark setting. */
 export function useTheme(): Theme {
-  return useColorScheme() === "dark" ? dark : light;
+  const phone = useColorScheme();
+  const choice = useThemeChoice();
+  return (choice === "system" ? phone : choice) === "dark" ? dark : light;
 }
 
 /** Brand fonts (loaded in src/app/_layout.tsx): Fraunces for headings and Scripture,
@@ -87,10 +93,11 @@ export function useTheme(): Theme {
 export const fonts = {
   display: "Fraunces_600SemiBold",
   displayItalic: "Fraunces_400Regular_Italic",
+  scripture: "Fraunces_400Regular",
   ui: "Figtree_400Regular",
   uiMedium: "Figtree_500Medium",
   uiSemibold: "Figtree_600SemiBold",
   uiBold: "Figtree_700Bold",
 } as const;
 
-export const radius = { card: 16, button: 999, chip: 999 } as const;
+export const radius = { card: 12, input: 10, button: 999, chip: 999 } as const;

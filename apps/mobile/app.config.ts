@@ -26,10 +26,7 @@ const config: ExpoConfig = {
     "expo-secure-store",
     "expo-font",
     "expo-web-browser",
-    [
-      "expo-splash-screen",
-      { backgroundColor: "#1f4030", dark: { backgroundColor: "#10231a" } },
-    ],
+    ["expo-splash-screen", { backgroundColor: "#1f4030", dark: { backgroundColor: "#10231a" } }],
   ],
 };
 

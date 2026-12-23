@@ -7,10 +7,7 @@ export const env = {
     /\/$/,
     "",
   ),
-  webUrl: (process.env.EXPO_PUBLIC_WEB_URL ?? "https://emmaus-one.vercel.app").replace(
-    /\/$/,
-    "",
-  ),
+  webUrl: (process.env.EXPO_PUBLIC_WEB_URL ?? "https://emmaus-one.vercel.app").replace(/\/$/, ""),
   supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? "",
   supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "",
 };
