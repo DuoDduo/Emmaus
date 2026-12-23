@@ -11,6 +11,9 @@ const config: ExpoConfig = {
   slug: "emmaus",
   scheme: "emmaus",
   version: "0.1.0",
+  owner: "duodduo",
+  // The project at expo.dev that builds the app. Not a secret.
+  extra: { eas: { projectId: "c769f355-8ff3-4777-a347-09cbadf64ad5" } },
   orientation: "portrait",
   userInterfaceStyle: "automatic",
   backgroundColor: "#f4f6f1",
