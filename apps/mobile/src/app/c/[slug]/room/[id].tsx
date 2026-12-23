@@ -1,5 +1,5 @@
-import Constants, { ExecutionEnvironment } from "expo-constants";
 import { router, useLocalSearchParams } from "expo-router";
+import { NativeModules } from "react-native";
 import { Button, EmptyState, ErrorState, LoadingState, Screen } from "@/components/ui";
 import { useChurchSlug } from "@/features/church/church-slug";
 import { useJoin } from "@/features/room/api";
@@ -7,7 +7,7 @@ import { useSession } from "@/features/sessions/api";
 import { errorMessage } from "@/lib/api-client";
 
 /** Expo Go, the preview app, does not contain LiveKit's camera and microphone code. */
-const canHoldRooms = Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+const canHoldRooms = Boolean(NativeModules.LKRNWebRTCModule);
 
 /** Gets a place in the room, waits to be let in if the church asks for that, then opens it. */
 export default function RoomScreen() {
