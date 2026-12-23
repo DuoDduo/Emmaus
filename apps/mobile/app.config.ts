@@ -26,6 +26,15 @@ const config: ExpoConfig = {
     "expo-secure-store",
     "expo-font",
     "expo-web-browser",
+    // Live rooms: camera, microphone and the audio session.
+    ["@livekit/react-native-expo-plugin", { android: { audioType: "communication" } }],
+    [
+      "@config-plugins/react-native-webrtc",
+      {
+        cameraPermission: "Emmaus uses your camera so others can see you in a live study.",
+        microphonePermission: "Emmaus uses your microphone so others can hear you in a room.",
+      },
+    ],
     ["expo-splash-screen", { backgroundColor: "#1f4030", dark: { backgroundColor: "#10231a" } }],
   ],
 };

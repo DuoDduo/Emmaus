@@ -91,10 +91,8 @@ function Actions({ session, slug }: { session: Session; slug: string }) {
       {open ? (
         <>
           <Button
-            label={live ? "Go to the live session" : "Go to the session"}
-            onPress={() =>
-              router.push({ pathname: "/c/[slug]/sessions/[id]", params: { slug, id } })
-            }
+            label={live ? "Join the live session" : "Start the session"}
+            onPress={() => router.push({ pathname: "/c/[slug]/room/[id]", params: { slug, id } })}
           />
           <Button
             label="Share link"

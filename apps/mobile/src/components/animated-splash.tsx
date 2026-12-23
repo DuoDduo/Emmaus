@@ -13,7 +13,8 @@ const PATH_LENGTH = 70;
 /**
  * The opening: the two paths of the Burning Road draw upwards until they meet, the light
  * between them comes on, then the name appears and the app is revealed. It starts on the
- * same green (forest, or night in dark mode) as the phone's own splash screen, so there is no flash between them.
+ * same green (forest, or night in dark mode) as the phone's own splash screen, so there is no
+ * flash between them.
  * People who ask their phone for less motion only see a short fade.
  */
 export function AnimatedSplash({ onDone }: { onDone: () => void }) {

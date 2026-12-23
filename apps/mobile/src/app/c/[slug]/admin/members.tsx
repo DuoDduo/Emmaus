@@ -289,7 +289,7 @@ function Everyone({ slug, myRole }: { slug: string; myRole: OrgRole }) {
                               label="Change"
                               size="sm"
                               variant="secondary"
-                              accessibilityHint={`Change ${member.displayName}'s role or remove them`}
+                              accessibilityHint={`Role or removal for ${member.displayName}`}
                               onPress={() => setOpen(member.id)}
                             />
                           )

@@ -1,5 +1,4 @@
-import { Stack, useLocalSearchParams } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import {
   Badge,
@@ -14,6 +13,7 @@ import {
 } from "@/components/ui";
 import { useChurchSlug } from "@/features/church/church-slug";
 import {
+  canJoinNow,
   formatTime,
   formatWhen,
   KIND_LABELS,
@@ -27,7 +27,6 @@ import {
 import { useChurchView } from "@/features/church/api";
 import { QuestionBox } from "@/features/questions/question-box";
 import { errorMessage } from "@/lib/api-client";
-import { env } from "@/lib/env";
 import { fonts, useTheme } from "@/lib/theme";
 
 /** One session: when, what, who is coming, and how to join. */
@@ -56,7 +55,7 @@ export default function SessionDetail() {
   const s = session.data;
   const live = s.status === "live";
   const open = s.status === "scheduled" || live;
-  const webUrl = `${env.webUrl}/c/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(id)}`;
+  const leads = role !== undefined && role !== "member";
 
   return (
     <>
@@ -88,20 +87,20 @@ export default function SessionDetail() {
         {open ? (
           <Card style={styles.join}>
             <Text style={[styles.label, { color: t.text2 }]}>Joining</Text>
-            <Body>
-              The live room is coming to the app soon. For now, join this session on the Emmaus
-              website: it opens in your phone's browser, already on this session.
-            </Body>
-            <Button
-              label={live ? "Join on the website" : "Open on the website"}
-              onPress={() => void WebBrowser.openBrowserAsync(webUrl)}
-            />
+            {leads || canJoinNow(s) ? (
+              <Button
+                label={live ? "Join now" : leads ? "Start the session" : "Go to the room"}
+                onPress={() =>
+                  router.push({ pathname: "/c/[slug]/room/[id]", params: { slug, id } })
+                }
+              />
+            ) : (
+              <Body>The room opens 15 minutes before the start. Come back here to join.</Body>
+            )}
           </Card>
         ) : null}
 
-        {s.status !== "cancelled" ? (
-          <QuestionBox sessionId={id} isLeader={role !== undefined && role !== "member"} />
-        ) : null}
+        {s.status !== "cancelled" ? <QuestionBox sessionId={id} isLeader={leads} /> : null}
       </Screen>
     </>
   );

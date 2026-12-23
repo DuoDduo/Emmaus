@@ -41,6 +41,8 @@ export default function ChurchLayout() {
         <Stack.Screen name="sessions/[id]" options={{ title: "Session" }} />
         <Stack.Screen name="recordings/[id]" options={{ title: "Recording" }} />
         <Stack.Screen name="notifications" options={{ title: "" }} />
+        {/* Swiping back must not drop someone out of a live room. */}
+        <Stack.Screen name="room/[id]" options={{ headerShown: false, gestureEnabled: false }} />
         {ADMIN_SCREENS.map((name) => (
           <Stack.Screen key={name} name={name} options={{ title: "Manage" }} />
         ))}

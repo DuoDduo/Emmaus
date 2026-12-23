@@ -15,9 +15,16 @@ not depend on it and deploys exactly as before.
   church.
 - **Inside a church:** Home, Schedule, Bible, Library and People: the same five pages as the
   website on a phone. Also "I'm coming", email reminders, notifications and their settings.
+- **Live rooms:** video, voice, raised hands, reactions, chat, questions, a shared Bible
+  passage, quizzes, the waiting room and a leader's controls. It is the same room as on the
+  website, so phones and computers meet in it. Phones can watch a shared screen but cannot
+  share their own.
+- **For leaders:** a Manage tab with sessions, announcements, members, groups, attendance,
+  branding, settings and the audit log.
+- **Also:** registering a church, help and support requests.
 
-These still open the website: the live room, church admin, registering a church and invitation
-links.
+Only on the website: paying for a plan, downloading attendance as a spreadsheet, and
+invitation links.
 
 ## Before anyone can sign in with a code
 
@@ -35,13 +42,26 @@ Password sign-in works without this change.
 1. In `apps/mobile`, copy `.env.example` to `.env` and fill in the two Supabase values. They are
    the same public values as in `apps/web/.env.local`. Never put the service role key here:
    everything in this file ends up inside the app.
-2. From `apps/mobile`, run `npx expo start`.
+2. From `apps/mobile`, run `npx expo start --go`.
 3. **On a phone:** install **Expo Go** from the app store and scan the code shown.
    **On an Android emulator:** press `a`.
 
 If the emulator stops at "Downloading 99%", run `adb reverse tcp:8081 tcp:8081` and open
 `exp://127.0.0.1:8081` in Expo Go. On this computer `ANDROID_HOME` points to a folder that does
 not exist; it should be `%LOCALAPPDATA%\Android\Sdk`.
+
+## Try the live room
+
+Live rooms use the camera and microphone through LiveKit, which Expo Go does not contain. In
+Expo Go everything else works, and the room page says why it cannot open. To try a room, make
+a test build in the cloud (this computer does not have the space to do it):
+
+1. Create a free account at expo.dev.
+2. From `apps/mobile`, run `npx eas-cli login`, then `npx eas-cli init`.
+3. In the project on expo.dev, add the values from your `.env` under **Environment variables**,
+   for the `preview` environment.
+4. Run `npx eas-cli build --profile preview --platform android`, and open the link it gives on
+   your phone to install the app.
 
 ## Accounts needed to publish
 
@@ -54,7 +74,7 @@ not exist; it should be `%LOCALAPPDATA%\Android\Sdk`.
 Before the first store build, confirm the app's ID in `app.config.ts`. It is `com.emmaus.app`
 for now, and it can never change once the app is published.
 
-`eas.json` has three kinds of build: `development` (for building the live room), `preview` (an
+`eas.json` has three kinds of build: `development` (for changing the live room), `preview` (an
 Android file to share with testers) and `production` (for the stores).
 
 ## Payments stay on the website
@@ -65,9 +85,8 @@ plans on the website.
 
 ## What comes next
 
-- **Phase 2: the live room.** Video, voice, chat, raised hands and quizzes inside the app, using
-  LiveKit. LiveKit needs its own native code, so from then on the app no longer runs in Expo Go:
-  it needs a development build.
+- **Phase 2: the live room.** Built, but not yet tried with real people on a phone. That needs
+  the test build above.
 - **Phase 3: push notifications.** The API has nowhere to keep a phone's address yet. It needs a
   table for devices, a route to register and remove one, and sending from the existing reminders
   job. Until then, reminders arrive by email and in the app's notification list.

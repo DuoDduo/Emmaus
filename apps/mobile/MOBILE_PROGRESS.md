@@ -68,8 +68,10 @@ Screens follow the owner's design handoff (boards M01 to M14, 390 x 844, light a
 | Library with private playback | M06 | Built |
 | People, notifications and choices | M06 | Built |
 | Account: name, password, sign out, ask for deletion | M13 | Built |
-| Manage tab for leaders | M10 to M12 | Not started (use the website) |
-| Live room, quizzes, guests | M07 to M09, M14 | Needs a development build |
+| Manage tab for leaders | M10 to M12 | Built |
+| Live room and quizzes | M07 to M09 | Built, never run (needs a native build) |
+| Guests joining by link | M14 | Not started (website) |
+| Registering a church | | Built |
 | Push notifications | | Blocked on backend (section 2) |
 
 Known differences from the designs: sign-in emails a code where the design shows a link.
@@ -92,7 +94,14 @@ This replaces anything above that says these open the website.
   above with sessions, announcements, members, groups, attendance, branding, email wording,
   settings and the audit log. Quizzes can be written there too.
 - Type-checked only. Not yet tried on a phone.
-- Still opens the website: joining a live room, registering a church, some notification links.
+- Still opens the website: some notification links.
 - Not in the app: billing, and downloading attendance as a spreadsheet.
-- Next: the live room (`features/room`, `app/c/[slug]/room/[id].tsx`), using LiveKit. It cannot
-  run in Expo Go; it needs a development build. The quiz game's parts are in `features/quiz`.
+
+## Live room and church registration (23 December 2026)
+
+- `features/room` and `app/c/[slug]/room/[id].tsx` use the website's API calls and room messages,
+  so both meet in one LiveKit room. A passage or a quiz is only followed from someone whose room
+  token says they lead.
+- The room code loads only when a room opens, and never in Expo Go, where LiveKit is missing.
+- Not in the app: sharing the phone's screen.
+- `app/register.tsx` applies for a church on the free plan. There are no plans or prices.
