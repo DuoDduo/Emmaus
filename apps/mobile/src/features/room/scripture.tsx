@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Select } from "@/components/form";
 import { Body, Button, Card, LoadingState, Message, TextField } from "@/components/ui";
 import { usePassage, useTranslations } from "@/features/bible/api";
@@ -161,6 +161,8 @@ function useSending() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string>();
   async function run(action: () => Promise<void>) {
+    // The passage appears under the keyboard, so put the keyboard away.
+    Keyboard.dismiss();
     setSending(true);
     setError(undefined);
     try {

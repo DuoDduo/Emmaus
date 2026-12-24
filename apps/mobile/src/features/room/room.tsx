@@ -229,6 +229,7 @@ function Room({
     if (which !== tab) setUnseen((all) => new Set(all).add(which));
   };
   function open(which: Tab) {
+    Keyboard.dismiss();
     setTab(which);
     setUnseen((all) => {
       const next = new Set(all);
@@ -261,7 +262,6 @@ function Room({
         message.type === "quiz.reveal" ||
         message.type === "quiz.results")
     ) {
-      Keyboard.dismiss();
       setExpanded(false);
       open("quiz");
     }
