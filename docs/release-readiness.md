@@ -34,6 +34,7 @@ Android phones using the shared file, after the steps marked **Pilot** below.
 | Live room, phone with website | Seen earlier that day: waiting room, video, chat, hands, questions, mute, end for everyone |
 | Phone notices | Seen: a real "cancelled" notice arrived with the app closed, and opened the schedule |
 | Background timer | Seen: the Supabase timer reached the live API and was answered |
+| Signed-in pages after the release | Seen on a phone, as an owner: church home, schedule, a session, Bible, library, people, nine Manage pages and notifications. Looked at only: nothing was saved or sent |
 | Staying signed in | Seen: the app was closed and opened again, still signed in, in 1.6 seconds |
 
 ## Fixed during this stage
