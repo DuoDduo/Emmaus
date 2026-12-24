@@ -16,6 +16,7 @@ import { RaiseHandButton } from "./raise-hand-button";
 import { RoomStartAudio, RoomVoiceAudio, SpeakerVolumeButton } from "./speaker-volume";
 import { RoomHands } from "./room-hands";
 import { Conference } from "./conference";
+import { DeviceNote, isDeviceError } from "./device-note";
 import { RoomSidebar } from "./room-sidebar";
 import { ScriptureStage } from "./scripture-stage";
 import { SharedScriptureProvider } from "../shared-scripture";
@@ -37,9 +38,6 @@ function explain(error: Error): string {
       "set up wrongly: Emmaus staff can check them on the platform page."
     );
   }
-  if (text.includes("permission") || text.includes("notallowederror")) {
-    return "Your browser blocked the microphone or camera. Allow them for this site, then retry.";
-  }
   return "We could not connect you to the room. Check your internet connection and try again.";
 }
 
@@ -55,6 +53,7 @@ export function RoomView({ session, join }: RoomViewProps) {
   const isLivestream = session.kind === "livestream";
   const [failure, setFailure] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [deviceNote, setDeviceNote] = useState(false);
   // Only send people back to the schedule when they leave a room they were in,
   // not when the connection never opened.
   const connected = useRef(false);
@@ -104,7 +103,10 @@ export function RoomView({ session, join }: RoomViewProps) {
       onConnected={() => {
         connected.current = true;
       }}
-      onError={(error) => setFailure(explain(error))}
+      onError={(error) => {
+        if (isDeviceError(error)) setDeviceNote(true);
+        else setFailure(explain(error));
+      }}
       onDisconnected={() => {
         if (connected.current) router.push(href("schedule"));
       }}
@@ -135,6 +137,7 @@ export function RoomView({ session, join }: RoomViewProps) {
             </div>
             {session.status === "live" && <Badge tone="live">Live</Badge>}
           </header>
+          {deviceNote && <DeviceNote onClose={() => setDeviceNote(false)} />}
 
           {/* Phones: video on top, tools below, each with its share of the height. */}
           <div

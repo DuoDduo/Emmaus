@@ -13,6 +13,7 @@ import { ErrorText } from "@/components/ui/spinner-text";
 import { BibleSourceContext, type BibleSource } from "@/features/room/bible-api";
 import { BiblePanel } from "@/features/room/components/bible-panel";
 import { Conference } from "@/features/room/components/conference";
+import { DeviceNote, isDeviceError } from "@/features/room/components/device-note";
 import { ScriptureStage } from "@/features/room/components/scripture-stage";
 import { SharedScriptureProvider } from "@/features/room/shared-scripture";
 import {
@@ -317,6 +318,7 @@ export function GuestRoom({ token, preview, pass, join, onLeft }: GuestRoomProps
   const isStudy = session.kind === "study";
   const isLivestream = session.kind === "livestream";
   const [failure, setFailure] = useState<string | null>(null);
+  const [deviceNote, setDeviceNote] = useState(false);
   const bible = useMemo<BibleSource>(
     () => ({
       key: `guest-${pass.guestId}`,
@@ -345,9 +347,10 @@ export function GuestRoom({ token, preview, pass, join, onLeft }: GuestRoomProps
       options={ROOM_OPTIONS}
       audio={!isLivestream && !join.startMuted}
       video={isStudy}
-      onError={() =>
-        setFailure("We could not connect you. Check your internet connection and try again.")
-      }
+      onError={(error) => {
+        if (isDeviceError(error)) setDeviceNote(true);
+        else setFailure("We could not connect you. Check your internet connection and try again.");
+      }}
       data-lk-theme="default"
       className="emmaus-room h-dvh"
     >
@@ -366,6 +369,7 @@ export function GuestRoom({ token, preview, pass, join, onLeft }: GuestRoomProps
               <GuestHandButton token={token} pass={pass} identity={join.identity} />
               <Badge>Guest</Badge>
             </header>
+            {deviceNote && <DeviceNote onClose={() => setDeviceNote(false)} />}
             <div
               className={cn(
                 "grid min-h-0 flex-1 grid-rows-[minmax(0,0.9fr)_minmax(0,1.1fr)]",
