@@ -12,10 +12,17 @@ import type { Participant } from "livekit-client";
 import { useCallback } from "react";
 import { useChurchView } from "@/features/church/api";
 import { useChurchSlug } from "@/features/church/church-slug";
+import { useGuest } from "./guest";
+
+/** What the room needs to know about its session. Guests are told no more than their
+ * link shows, so they have no host or microphone setting here. */
+export type RoomSession = Pick<Session, "id" | "title" | "kind" | "passage"> &
+  Partial<Pick<Session, "hostId" | "micPolicy">>;
 
 /** Whether this person leads here. Only decides which controls show; the server checks. */
 export function useIsLeader(): boolean {
-  const role = useChurchView(useChurchSlug()).data?.myRole;
+  const guest = useGuest();
+  const role = useChurchView(useChurchSlug(), !guest).data?.myRole;
   return role !== undefined && hasRole(role, "leader");
 }
 
@@ -35,7 +42,7 @@ export function canLead(person: Pick<Participant, "metadata"> | undefined): bool
 }
 
 /** Hosts always keep their microphone: everyone who leads, and the session's own host. */
-export const isHost = (session: Session, person: Participant) =>
+export const isHost = (session: RoomSession, person: Participant) =>
   person.identity === session.hostId || canLead(person);
 
 /** LiveKit's numbers for each kind of source, as they appear in permissions. */

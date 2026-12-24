@@ -1,4 +1,4 @@
-import { MIC_POLICIES, type ChatMessage, type MicPolicy, type Session } from "@emmaus/shared";
+import { MIC_POLICIES, type ChatMessage, type MicPolicy } from "@emmaus/shared";
 import {
   useLocalParticipant,
   useLocalParticipantPermissions,
@@ -11,7 +11,6 @@ import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-na
 import { confirm } from "@/components/dialog";
 import { Select } from "@/components/form";
 import { Body, Button, Card, LoadingState, Message } from "@/components/ui";
-import { useMe } from "@/features/church/api";
 import { Line, Problem, Section } from "@/features/manage/parts";
 import { formatTime, MIC_LABELS } from "@/features/sessions/api";
 import { errorMessage } from "@/lib/api-client";
@@ -28,7 +27,8 @@ import {
   useSetMicPolicy,
   useWaiting,
 } from "./api";
-import { isHost, mayUse, useIsLeader, useRoomMessages } from "./messages";
+import { useMyId } from "./guest";
+import { isHost, mayUse, useIsLeader, useRoomMessages, type RoomSession } from "./messages";
 
 const MAX_LENGTH = 500;
 
@@ -36,7 +36,7 @@ const MAX_LENGTH = 500;
 export function ChatPanel({ sessionId }: { sessionId: string }) {
   const t = useTheme();
   const isLeader = useIsLeader();
-  const me = useMe().data;
+  const myId = useMyId();
   const chat = useChat(sessionId);
   const post = useSendChat(sessionId);
   const remove = useDeleteChat(sessionId);
@@ -82,7 +82,7 @@ export function ChatPanel({ sessionId }: { sessionId: string }) {
           ) : undefined
         }
         renderItem={({ item }) => {
-          const mine = item.profileId === me?.id;
+          const mine = item.profileId === myId;
           return (
             <View style={[styles.message, mine && styles.mine]}>
               <View style={styles.by}>
@@ -143,7 +143,7 @@ export function ChatPanel({ sessionId }: { sessionId: string }) {
 }
 
 /** A leader's microphone controls: mute everyone at once, and choose who may talk. */
-function MicControls({ session }: { session: Session }) {
+function MicControls({ session }: { session: RoomSession }) {
   const muteAll = useMuteAll(session.id);
   const setPolicy = useSetMicPolicy(session.id);
   const { nudge } = useRoomMessages();
@@ -196,7 +196,7 @@ function MicControls({ session }: { session: Session }) {
 }
 
 /** Why a member's microphone is off, and how to ask to speak. */
-function MicNotice({ session }: { session: Session }) {
+function MicNotice({ session }: { session: RoomSession }) {
   const permissions = useLocalParticipantPermissions();
   if (session.micPolicy !== "hosts_only" || mayUse("microphone", permissions)) return null;
   return (
@@ -207,7 +207,7 @@ function MicNotice({ session }: { session: Session }) {
 }
 
 /** Who is waiting, whose hand is up, and who is here, with a leader's controls. */
-export function PeoplePanel({ session }: { session: Session }) {
+export function PeoplePanel({ session }: { session: RoomSession }) {
   const isLeader = useIsLeader();
   const people = useParticipants();
   const { localParticipant } = useLocalParticipant();

@@ -1,9 +1,10 @@
-import type { AttendanceRecord, Session } from "@emmaus/shared";
+import type { AttendanceRecord, CsvCell, Session } from "@emmaus/shared";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Share, StyleSheet, View } from "react-native";
 import { confirm } from "@/components/dialog";
 import { CheckRow, Select } from "@/components/form";
+import { ShareTableButton } from "@/components/share-table-button";
 import { Badge, Body, Button, Card, TextLink } from "@/components/ui";
 import { useChurchSlug } from "@/features/church/church-slug";
 import {
@@ -280,6 +281,38 @@ function describe(record: AttendanceRecord): string {
   return parts.join(" · ");
 }
 
+// The same columns as the website's download.
+const ATTENDANCE_HEADER = [
+  "Name",
+  "Type",
+  "Email",
+  "Status",
+  "Joined",
+  "Left",
+  "Minutes in the room",
+  "Visits",
+];
+
+function attendanceRows(
+  present: AttendanceRecord[],
+  absent: { displayName: string }[],
+): CsvCell[][] {
+  const when = (iso: string) => new Date(iso).toLocaleString();
+  return [
+    ...present.map((record) => [
+      record.displayName,
+      record.isGuest ? "Guest" : "Member",
+      record.email ?? "",
+      record.source === "manual" ? "Marked present" : "Came",
+      record.source === "manual" ? "" : when(record.joinedAt),
+      record.leftAt ? when(record.leftAt) : "",
+      Math.round(record.durationSeconds / 60),
+      record.visits,
+    ]),
+    ...absent.map((person) => [person.displayName, "Member", "", "Did not come", "", "", 0, 0]),
+  ];
+}
+
 /** Who came. The live room records people itself; leaders add those there in person. */
 function Attendance({ sessionId }: { sessionId: string }) {
   const attendance = useAttendance(sessionId);
@@ -367,6 +400,13 @@ function Attendance({ sessionId }: { sessionId: string }) {
                 </Card>
               ) : null}
               <Problem errors={[mark.error]} />
+              {present.length || absent.length ? (
+                <ShareTableButton
+                  name="attendance-session"
+                  header={ATTENDANCE_HEADER}
+                  rows={() => attendanceRows(present, absent)}
+                />
+              ) : null}
             </>
           );
         }}

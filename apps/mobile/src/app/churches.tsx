@@ -1,5 +1,5 @@
 import type { MyChurch } from "@emmaus/shared";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ChurchMark } from "@/components/church-mark";
@@ -15,12 +15,14 @@ import {
   TextLink,
 } from "@/components/ui";
 import { canOpenChurch, ROLE_LABELS, useMe } from "@/features/church/api";
+import { takeAfterSignIn } from "@/lib/after-sign-in";
 import { errorMessage } from "@/lib/api-client";
 import { fonts, useTheme } from "@/lib/theme";
 
 /**
  * After signing in: the person's churches, or, for someone new, the step that finds
  * theirs. Someone in exactly one church is taken straight inside; Back returns here.
+ * Someone who was following a link when they signed in continues to it.
  */
 export default function Churches() {
   const me = useMe();
@@ -28,7 +30,14 @@ export default function Churches() {
   const churches = me.data?.churches;
 
   useEffect(() => {
-    if (!churches || entered.current) return;
+    if (entered.current) return;
+    const wanted = takeAfterSignIn();
+    if (wanted && wanted !== "/churches") {
+      entered.current = true;
+      router.push(wanted as Href, { withAnchor: true });
+      return;
+    }
+    if (!churches) return;
     entered.current = true;
     const [only] = churches;
     if (churches.length === 1 && only?.status === "active" && canOpenChurch(only)) {
@@ -64,6 +73,7 @@ export default function Churches() {
         </>
       )}
       <View style={styles.footer}>
+        <TextLink label="Open an invitation link" onPress={() => router.push("/open-link")} />
         <TextLink label="Your account" onPress={() => router.push("/account")} />
       </View>
     </Screen>
@@ -146,5 +156,5 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, minWidth: 0, gap: 2 },
   name: { fontFamily: fonts.display, fontSize: 18 },
   sub: { fontFamily: fonts.ui, fontSize: 14 },
-  footer: { marginTop: "auto", paddingTop: 24 },
+  footer: { marginTop: "auto", paddingTop: 24, gap: 8 },
 });

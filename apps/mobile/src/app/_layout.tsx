@@ -9,7 +9,7 @@ import {
   Fraunces_400Regular_Italic,
   Fraunces_600SemiBold,
 } from "@expo-google-fonts/fraunces";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -20,8 +20,11 @@ import { AnimatedSplash } from "@/components/animated-splash";
 import { Dialogs } from "@/components/dialog";
 import { Body, Card, Screen, Title } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/features/auth/auth-provider";
+import { listenForPush, refreshPush, takeOpeningLink } from "@/features/notifications/push";
+import { goAfterSignIn } from "@/lib/after-sign-in";
 import { ApiError } from "@/lib/api-client";
 import { missingEnv } from "@/lib/env";
+import { appPath, followLink, openLink } from "@/lib/links";
 import { fonts, useTheme } from "@/lib/theme";
 
 void SplashScreen.preventAutoHideAsync();
@@ -69,12 +72,41 @@ export default function RootLayout() {
   );
 }
 
+/** Notifications tapped to open the app, or while it is open, lead to their page. */
+function usePushLinks() {
+  const { session, loading } = useAuth();
+  const queryClient = useQueryClient();
+  const person = session?.user.id;
+
+  // Before the first screen shows, so opening goes straight on to the page.
+  useState(() => {
+    const link = takeOpeningLink();
+    if (!link) return;
+    const path = appPath(link);
+    if (path) goAfterSignIn(path);
+    else setTimeout(() => openLink(link), 0);
+  });
+
+  useEffect(() => {
+    if (loading) return;
+    return listenForPush(
+      (link) => void followLink(link),
+      () => void queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+    );
+  }, [loading, queryClient]);
+
+  useEffect(() => {
+    if (person) void refreshPush(person);
+  }, [person]);
+}
+
 /** The screens. Signed-out people reach the welcome, sign-in and sign-up screens;
  * signed-in people the rest. The opening animation plays over them once. */
 function Navigator() {
   const t = useTheme();
   const { session, loading } = useAuth();
   const [opening, setOpening] = useState(true);
+  usePushLinks();
 
   useEffect(() => {
     if (!loading) void SplashScreen.hideAsync();
@@ -97,6 +129,14 @@ function Navigator() {
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="help" options={{ title: "" }} />
+        <Stack.Screen name="open-link" options={{ title: "" }} />
+        {/* A guest's room opens inside the session invitation: no swiping out of it. */}
+        <Stack.Screen
+          name="invite/session/[token]"
+          options={{ headerShown: false, gestureEnabled: false }}
+        />
+        <Stack.Screen name="invite/[token]" options={{ headerShown: false }} />
+        <Stack.Screen name="+not-found" options={{ headerShown: false }} />
         <Stack.Protected guard={!session}>
           <Stack.Screen name="onboarding" options={{ headerShown: false }} />
           <Stack.Screen name="welcome" options={{ headerShown: false }} />

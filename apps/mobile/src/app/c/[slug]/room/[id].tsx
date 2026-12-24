@@ -1,13 +1,10 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { NativeModules } from "react-native";
 import { Button, EmptyState, ErrorState, LoadingState, Screen } from "@/components/ui";
 import { useChurchSlug } from "@/features/church/church-slug";
 import { useJoin } from "@/features/room/api";
+import { canHoldRooms, NoRoomsHere } from "@/features/room/can-hold-rooms";
 import { useSession } from "@/features/sessions/api";
 import { errorMessage } from "@/lib/api-client";
-
-/** Expo Go, the preview app, does not contain LiveKit's camera and microphone code. */
-const canHoldRooms = Boolean(NativeModules.LKRNWebRTCModule);
 
 /** Gets a place in the room, waits to be let in if the church asks for that, then opens it. */
 export default function RoomScreen() {
@@ -17,21 +14,7 @@ export default function RoomScreen() {
   const join = useJoin(id, canHoldRooms);
   const back = <Button label="Go back" variant="secondary" onPress={() => router.back()} />;
 
-  if (!canHoldRooms) {
-    return (
-      <Screen edges={["top", "bottom"]}>
-        <EmptyState
-          title="Live rooms need the Emmaus app itself"
-          message={
-            "You are using Expo Go, a preview app that cannot open the camera and microphone " +
-            "for live rooms. Install the Emmaus test build to join."
-          }
-        >
-          {back}
-        </EmptyState>
-      </Screen>
-    );
-  }
+  if (!canHoldRooms) return <NoRoomsHere onBack={() => router.back()} />;
 
   // Once inside, a failed check in the background is no reason to close the room. Before
   // that an error matters: it may be a leader turning this person away.

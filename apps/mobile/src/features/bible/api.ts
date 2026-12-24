@@ -1,13 +1,15 @@
 import type { BibleNote, BiblePassage, BibleTranslations } from "@emmaus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { churchApi } from "@/features/church/api";
+import { useBibleCall } from "@/features/room/guest";
 import { api } from "@/lib/api-client";
 
 /** Translations this church's readers can choose, and the church's default. */
 export function useTranslations(slug: string) {
+  const read = useBibleCall(slug);
   return useQuery({
     queryKey: ["bible", slug, "translations"],
-    queryFn: () => api<BibleTranslations>(churchApi(slug, "/bible/translations")),
+    queryFn: () => read<BibleTranslations>("/bible/translations"),
     staleTime: 60 * 60_000,
   });
 }
@@ -18,11 +20,12 @@ export function useTranslations(slug: string) {
  * uses the church default. Never filled in or substituted on the phone.
  */
 export function usePassage(slug: string, reference: string, bible?: string) {
+  const read = useBibleCall(slug);
   const query = new URLSearchParams({ ref: reference });
   if (bible) query.set("bible", bible);
   return useQuery({
     queryKey: ["bible", slug, "passage", reference, bible ?? ""],
-    queryFn: () => api<BiblePassage>(churchApi(slug, `/bible/passage?${query}`)),
+    queryFn: () => read<BiblePassage>(`/bible/passage?${query}`),
     enabled: reference.trim().length >= 2,
     staleTime: 24 * 60 * 60_000,
     retry: false,

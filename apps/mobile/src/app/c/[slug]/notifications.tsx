@@ -1,6 +1,4 @@
 import type { AppNotification, NotificationPreferences } from "@emmaus/shared";
-import { router, type Href } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import {
   Body,
@@ -21,9 +19,10 @@ import {
   usePreferences,
   useUpdatePreferences,
 } from "@/features/notifications/api";
+import { PhoneSwitch } from "@/features/notifications/phone-switch";
 import { formatWhen } from "@/features/sessions/api";
 import { errorMessage } from "@/lib/api-client";
-import { env } from "@/lib/env";
+import { openLink } from "@/lib/links";
 import { fonts, useTheme } from "@/lib/theme";
 
 /** Notices from this church, newest first, then the person's choices about them. */
@@ -66,26 +65,6 @@ export default function Notifications() {
   );
 }
 
-/** Opens the page a notice points to: in the app when it is one of the church's screens
- * here, otherwise on the website. Links are paths like /c/grace/sessions/123. */
-function openLink(slug: string, link: string) {
-  const base = `/c/${slug}`;
-  const session = link.startsWith(`${base}/sessions/`)
-    ? link.slice(`${base}/sessions/`.length)
-    : "";
-  if (session && !session.includes("/")) {
-    router.push({ pathname: "/c/[slug]/sessions/[id]", params: { slug, id: session } });
-  } else if (link === `${base}/schedule`) {
-    router.dismissTo({ pathname: "/c/[slug]/schedule", params: { slug } });
-  } else if (link === `${base}/admin`) {
-    router.dismissTo({ pathname: "/c/[slug]/manage", params: { slug } });
-  } else if (link.startsWith(`${base}/admin/`)) {
-    router.push(link as Href);
-  } else if (link.startsWith("/") && !link.startsWith("//")) {
-    void WebBrowser.openBrowserAsync(`${env.webUrl}${link}`);
-  }
-}
-
 function Notice({ slug, item }: { slug: string; item: AppNotification }) {
   const t = useTheme();
   const markRead = useMarkRead(slug);
@@ -100,7 +79,7 @@ function Notice({ slug, item }: { slug: string; item: AppNotification }) {
       accessibilityHint={link ? "Opens it" : unread ? "Marks it as read" : undefined}
       onPress={() => {
         if (unread) markRead.mutate(item.id);
-        if (link) openLink(slug, link);
+        if (link) openLink(link);
       }}
       style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
     >
@@ -136,7 +115,7 @@ const CHOICES: { key: keyof NotificationPreferences; label: string; hint: string
   {
     key: "inApp",
     label: "Show notifications in Emmaus",
-    hint: "This list, and the count on the bell.",
+    hint: "This list, the count on the bell, and your phone's screen.",
   },
 ];
 
@@ -170,6 +149,7 @@ function Preferences({ slug }: { slug: string }) {
             </View>
           ))
         : null}
+      {prefs.data ? <PhoneSwitch /> : null}
       {prefs.isPending ? <LoadingState /> : null}
       <Message text={error ? errorMessage(error) : undefined} />
     </Card>

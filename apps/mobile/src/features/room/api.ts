@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { churchApi } from "@/features/church/api";
 import { useChurchSlug } from "@/features/church/church-slug";
 import { api, send } from "@/lib/api-client";
+import { useSessionCall } from "./guest";
 
 /** The same calls as the website's room (apps/web/src/features/room/room-api.ts). The server
  * checks every one of them, whatever this screen shows. */
@@ -53,10 +54,11 @@ export function useRefreshRoom(sessionId: string) {
 }
 
 function useRoomPart<T>(sessionId: string, part: Part, rest: string, every: number, on = true) {
-  const { slug, path } = useRoomPath(sessionId);
+  const slug = useChurchSlug();
+  const call = useSessionCall(sessionId);
   return useQuery({
     queryKey: ["room", slug, sessionId, part],
-    queryFn: () => api<T[]>(path(rest)),
+    queryFn: () => call<T[]>("GET", `/room${rest}`),
     refetchInterval: every,
     enabled: on,
   });
@@ -73,10 +75,10 @@ export const useWaiting = (sessionId: string, enabled: boolean) =>
   useRoomPart<WaitingPerson>(sessionId, "waiting", "/waiting", 4_000, enabled);
 
 export function useSendChat(sessionId: string) {
-  const { path } = useRoomPath(sessionId);
+  const call = useSessionCall(sessionId);
   const refresh = useRefreshRoom(sessionId);
   return useMutation({
-    mutationFn: (body: string) => send<ChatMessage>("POST", path("/messages"), { body }),
+    mutationFn: (body: string) => call<ChatMessage>("POST", "/room/messages", { body }),
     onSuccess: () => refresh("chat"),
   });
 }
@@ -91,10 +93,10 @@ export function useDeleteChat(sessionId: string) {
 }
 
 export function useSetHand(sessionId: string) {
-  const { path } = useRoomPath(sessionId);
+  const call = useSessionCall(sessionId);
   const refresh = useRefreshRoom(sessionId);
   return useMutation({
-    mutationFn: (raised: boolean) => send("PUT", path("/hand"), { raised }),
+    mutationFn: (raised: boolean) => call("PUT", "/room/hand", { raised }),
     onSuccess: () => refresh("hands"),
   });
 }

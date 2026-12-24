@@ -39,10 +39,11 @@ export function useMe() {
 }
 
 /** The church and the caller's role in it. Errors (403, 404) are shown, not retried. */
-export function useChurchView(slug: string) {
+export function useChurchView(slug: string, enabled = true) {
   return useQuery({
     queryKey: ["church", slug],
     queryFn: () => api<OrganizationView>(churchApi(slug)),
+    enabled,
     retry: false,
   });
 }

@@ -1,4 +1,3 @@
-import type { Session } from "@emmaus/shared";
 import { useIsRecording } from "@livekit/components-react";
 import {
   AudioSession,
@@ -9,7 +8,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useKeepAwake } from "expo-keep-awake";
-import { Track, type RoomOptions } from "livekit-client";
+import { DisconnectReason, Track, type RoomOptions } from "livekit-client";
 import { Volume2 } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -26,7 +25,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { confirm } from "@/components/dialog";
 import { LoudnessControl, useLoudness } from "@/components/loudness";
 import { Button, EmptyState, Screen } from "@/components/ui";
-import { useMe } from "@/features/church/api";
 import { useChurchSlug } from "@/features/church/church-slug";
 import { Problem } from "@/features/manage/parts";
 import { QuestionBox, questionsKey } from "@/features/questions/question-box";
@@ -40,7 +38,8 @@ import {
   useRoomRecording,
   useWaiting,
 } from "./api";
-import { canLead, useIsLeader, useRoomMessages } from "./messages";
+import { useGuest, useMyId } from "./guest";
+import { canLead, useIsLeader, useRoomMessages, type RoomSession } from "./messages";
 import { ChatPanel, PeoplePanel } from "./panels";
 import { QuizHost, QuizPlay } from "./quiz";
 import { BiblePanel, ScriptureStage, SharedScriptureProvider } from "./scripture";
@@ -76,9 +75,18 @@ function explain(error: Error): string {
 
 /**
  * The live room, the same one the website opens, so phones and computers meet in it: people
- * on top, and the Bible, chat, questions, people and quiz below.
+ * on top, and the Bible, chat, questions, people and quiz below. `onLeft` runs when the
+ * person is out of it, by choice or not; without it the app goes back.
  */
-export function RoomView({ session, seat }: { session: Session; seat: Seat }) {
+export function RoomView({
+  session,
+  seat,
+  onLeft,
+}: {
+  session: RoomSession;
+  seat: Seat;
+  onLeft?: (removed: boolean) => void;
+}) {
   useKeepAwake();
   const [failure, setFailure] = useState<string>();
   const [note, setNote] = useState<string>();
@@ -95,17 +103,25 @@ export function RoomView({ session, seat }: { session: Session; seat: Seat }) {
   }, []);
 
   // LiveKitRoom attaches again whenever one of these changes, so they must not.
-  const leave = useCallback(() => {
-    if (left.current) return;
-    left.current = true;
-    router.back();
-  }, []);
+  const finish = useCallback(
+    (removed: boolean) => {
+      if (left.current) return;
+      left.current = true;
+      if (onLeft) onLeft(removed);
+      else router.back();
+    },
+    [onLeft],
+  );
+  const leave = useCallback(() => finish(false), [finish]);
   const onConnected = useCallback(() => {
     connected.current = true;
   }, []);
-  const onDisconnected = useCallback(() => {
-    if (connected.current) leave();
-  }, [leave]);
+  const onDisconnected = useCallback(
+    (reason?: DisconnectReason) => {
+      if (connected.current) finish(reason === DisconnectReason.PARTICIPANT_REMOVED);
+    },
+    [finish],
+  );
   const onError = useCallback((error: Error) => {
     // Without the camera or microphone people can still watch, listen and chat.
     if (isRefusal(error)) {
@@ -162,6 +178,8 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "people", label: "People" },
   { id: "quiz", label: "Quiz" },
 ];
+/** Guests take part, but quizzes and the list of people are for the church. */
+const GUEST_TABS = TABS.filter(({ id }) => id !== "people" && id !== "quiz");
 
 function useKeyboardOpen(): boolean {
   const [open, setOpen] = useState(false);
@@ -182,7 +200,7 @@ function Room({
   onNote,
   onLeave,
 }: {
-  session: Session;
+  session: RoomSession;
   note: string | undefined;
   onNote: (text: string | undefined) => void;
   onLeave: () => void;
@@ -191,6 +209,7 @@ function Room({
   const { id } = session;
   const slug = useChurchSlug();
   const isLeader = useIsLeader();
+  const guest = useGuest();
   const queryClient = useQueryClient();
   const refresh = useRefreshRoom(id);
   const { nudge } = useRoomMessages();
@@ -237,6 +256,7 @@ function Room({
     // A question has a time limit, so members are taken straight to it, and to the results.
     if (
       !isLeader &&
+      !guest &&
       (message.type === "quiz.question" ||
         message.type === "quiz.reveal" ||
         message.type === "quiz.results")
@@ -343,7 +363,7 @@ function Room({
 
         <View style={[styles.tools, { backgroundColor: t.bg }, expanded && styles.gone]}>
           <View accessibilityRole="tablist" style={styles.tabs}>
-            {TABS.map(({ id: which, label }) => {
+            {(guest ? GUEST_TABS : TABS).map(({ id: which, label }) => {
               const selected = which === tab;
               const count = counts[which] ?? 0;
               const isNew = !count && unseen.has(which);
@@ -383,7 +403,7 @@ function Room({
             <QuestionBox sessionId={id} isLeader={isLeader} onChanged={() => nudge("questions")} />
           </Panel>
           <Panel shown={tab === "people"}>
-            <PeoplePanel session={session} />
+            {guest ? null : <PeoplePanel session={session} />}
             {isLeader ? (
               <>
                 <Button
@@ -405,7 +425,7 @@ function Room({
             ) : null}
           </Panel>
           <Panel shown={tab === "quiz"}>
-            {isLeader ? <QuizHost sessionId={id} /> : <QuizPlay />}
+            {guest ? null : isLeader ? <QuizHost sessionId={id} /> : <QuizPlay />}
           </Panel>
         </View>
       </KeyboardAvoidingView>
@@ -440,14 +460,14 @@ function useRoomLoudness() {
 /** Messages from others since the Chat tab was last open in this visit. */
 function useUnreadChat(sessionId: string, open: boolean): number {
   const messages = useChat(sessionId).data;
-  const me = useMe().data;
+  const myId = useMyId();
   const [seen, setSeen] = useState("");
   const latest = messages?.reduce((max, m) => (m.createdAt > max ? m.createdAt : max), "") ?? "";
   useEffect(() => {
     if (open && latest > seen) setSeen(latest);
   }, [open, latest, seen]);
   if (open || !messages) return 0;
-  return messages.filter((m) => m.createdAt > seen && m.profileId !== me?.id).length;
+  return messages.filter((m) => m.createdAt > seen && m.profileId !== myId).length;
 }
 
 /** Leaders start and stop recording; everyone sees when the room is being recorded. */

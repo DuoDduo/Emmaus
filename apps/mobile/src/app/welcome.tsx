@@ -45,6 +45,16 @@ export default function Welcome() {
             Bring your church
           </Text>
         </Text>
+        <Text style={[styles.leading, { color: t.text2 }]}>
+          Got a link to a session?{" "}
+          <Text
+            accessibilityRole="link"
+            onPress={() => router.push("/open-link")}
+            style={[styles.bring, { color: t.link }]}
+          >
+            Open it here
+          </Text>
+        </Text>
       </View>
     </SafeAreaView>
   );

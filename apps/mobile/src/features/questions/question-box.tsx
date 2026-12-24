@@ -15,10 +15,10 @@ import {
   Segmented,
   TextField,
 } from "@/components/ui";
-import { churchApi } from "@/features/church/api";
 import { useChurchSlug } from "@/features/church/church-slug";
+import { useGuest, useSessionCall } from "@/features/room/guest";
 import { formatTime } from "@/features/sessions/api";
-import { api, errorMessage, send } from "@/lib/api-client";
+import { errorMessage } from "@/lib/api-client";
 import { fonts, radius, useTheme } from "@/lib/theme";
 
 type Change =
@@ -33,23 +33,22 @@ export const questionsKey = (slug: string, sessionId: string) =>
 function useQuestions(sessionId: string, onChanged?: () => void) {
   const slug = useChurchSlug();
   const queryClient = useQueryClient();
-  const path = (rest = "") =>
-    churchApi(slug, `/sessions/${encodeURIComponent(sessionId)}/questions${rest}`);
+  const call = useSessionCall(sessionId);
   const list = useQuery({
     queryKey: questionsKey(slug, sessionId),
-    queryFn: () => api<StudyQuestion[]>(path()),
+    queryFn: () => call<StudyQuestion[]>("GET", "/questions"),
     refetchInterval: 60_000,
   });
   const change = useMutation({
     mutationFn: async (input: Change): Promise<void> => {
       if (input.kind === "ask") {
-        await send("POST", path(), { body: input.body, anonymous: input.anonymous });
+        await call("POST", "/questions", { body: input.body, anonymous: input.anonymous });
       } else if (input.kind === "vote") {
-        await send("PUT", path(`/${input.id}/vote`), { voted: input.voted });
+        await call("PUT", `/questions/${input.id}/vote`, { voted: input.voted });
       } else if (input.kind === "status") {
-        await send("PATCH", path(`/${input.id}`), { status: input.status });
+        await call("PATCH", `/questions/${input.id}`, { status: input.status });
       } else {
-        await send("DELETE", path(`/${input.id}`));
+        await call("DELETE", `/questions/${input.id}`);
       }
     },
     onSuccess: () => {
@@ -161,6 +160,7 @@ function Row({
   onChange: (change: Change) => void;
 }) {
   const t = useTheme();
+  const guest = useGuest();
   const { id, status, voted, votes } = question;
   const set = (next: StudyQuestionStatus) => onChange({ kind: "status", id, status: next });
 
@@ -208,7 +208,7 @@ function Row({
               <Button label="Hide" size="sm" variant="ghost" onPress={() => set("hidden")} />
             ) : null}
           </View>
-        ) : question.isMine && status === "open" ? (
+        ) : question.isMine && status === "open" && !guest ? (
           <View style={styles.actions}>
             <Button
               label="Remove"

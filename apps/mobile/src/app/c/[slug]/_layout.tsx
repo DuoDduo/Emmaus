@@ -16,6 +16,9 @@ const ADMIN_SCREENS = [
   "admin/audit",
 ];
 
+/** Someone sent straight to a session or a notice still has the tabs behind it. */
+export const unstable_settings = { anchor: "(tabs)" };
+
 /**
  * Inside one church: the tabs (home, schedule, Bible, library, people) and the screens
  * that open on top of them. Every API call below uses the church in the address

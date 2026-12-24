@@ -2,6 +2,7 @@ import type { PersonAttendance } from "@emmaus/shared";
 import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Select } from "@/components/form";
+import { ShareTableButton } from "@/components/share-table-button";
 import { Badge, Body, Button, Card, Segmented } from "@/components/ui";
 import {
   useAttendanceReport,
@@ -25,6 +26,18 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "all", label: "Everyone" },
   { value: "missing", label: "Missed 3 or more in a row" },
   { value: "never", label: "Did not come at all" },
+];
+
+// The same columns as the website's download.
+const PEOPLE_HEADER = [
+  "Name",
+  "Role",
+  "Came",
+  "Expected",
+  "Rate %",
+  "Missed in a row",
+  "Last came",
+  "Minutes",
 ];
 
 /** Someone who has been away for a while: worth a call. */
@@ -63,7 +76,7 @@ export default function Reports() {
               { value: "guests", label: "Guests" },
             ]}
           />
-          {tab === "people" ? <People period={period} /> : null}
+          {tab === "people" ? <People period={period} days={days} /> : null}
           {tab === "sessions" ? <Sessions period={period} /> : null}
           {tab === "guests" ? <Guests period={period} /> : null}
         </>
@@ -100,7 +113,7 @@ function Numbers({ period }: { period: Period }) {
   );
 }
 
-function People({ period }: { period: Period }) {
+function People({ period, days }: { period: Period; days: string }) {
   const people = usePeopleAttendance(period);
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<string>();
@@ -112,38 +125,56 @@ function People({ period }: { period: Period }) {
           const shown = data.members.filter((person) => matches(person, filter));
           if (!shown.length) return <Body muted>Nobody matches this view.</Body>;
           return (
-            <Card style={styles.list}>
-              {shown.map((person, i) => {
-                const rate = person.expected ? ` (${person.rate}%)` : "";
-                const last = person.lastAttendedAt
-                  ? `last came ${formatDay(person.lastAttendedAt)}`
-                  : "not in this period";
-                return (
-                  <Line
-                    key={person.profileId}
-                    title={person.displayName}
-                    detail={`Came ${person.attended} of ${person.expected}${rate} · ${last}`}
-                    last={i === shown.length - 1}
-                  >
-                    {person.missedInARow >= AWAY ? (
-                      <Badge tone="warning" label={`Missed ${person.missedInARow} in a row`} />
-                    ) : null}
-                    <Button
-                      label={open === person.profileId ? "Close" : "Details"}
-                      size="sm"
-                      variant="ghost"
-                      accessibilityHint={person.displayName}
-                      onPress={() =>
-                        setOpen(open === person.profileId ? undefined : person.profileId)
-                      }
-                    />
-                    {open === person.profileId ? (
-                      <History profileId={person.profileId} period={period} />
-                    ) : null}
-                  </Line>
-                );
-              })}
-            </Card>
+            <>
+              <ShareTableButton
+                name={`attendance-people-${days}-days`}
+                header={PEOPLE_HEADER}
+                rows={() =>
+                  shown.map((person) => [
+                    person.displayName,
+                    person.role,
+                    person.attended,
+                    person.expected,
+                    person.rate,
+                    person.missedInARow,
+                    person.lastAttendedAt ? formatDay(person.lastAttendedAt) : "",
+                    person.minutes,
+                  ])
+                }
+              />
+              <Card style={styles.list}>
+                {shown.map((person, i) => {
+                  const rate = person.expected ? ` (${person.rate}%)` : "";
+                  const last = person.lastAttendedAt
+                    ? `last came ${formatDay(person.lastAttendedAt)}`
+                    : "not in this period";
+                  return (
+                    <Line
+                      key={person.profileId}
+                      title={person.displayName}
+                      detail={`Came ${person.attended} of ${person.expected}${rate} · ${last}`}
+                      last={i === shown.length - 1}
+                    >
+                      {person.missedInARow >= AWAY ? (
+                        <Badge tone="warning" label={`Missed ${person.missedInARow} in a row`} />
+                      ) : null}
+                      <Button
+                        label={open === person.profileId ? "Close" : "Details"}
+                        size="sm"
+                        variant="ghost"
+                        accessibilityHint={person.displayName}
+                        onPress={() =>
+                          setOpen(open === person.profileId ? undefined : person.profileId)
+                        }
+                      />
+                      {open === person.profileId ? (
+                        <History profileId={person.profileId} period={period} />
+                      ) : null}
+                    </Line>
+                  );
+                })}
+              </Card>
+            </>
           );
         }}
       </Loaded>
@@ -197,6 +228,18 @@ function Sessions({ period }: { period: Period }) {
       {({ sessions }) =>
         sessions.length ? (
           <>
+            <ShareTableButton
+              name="attendance-sessions"
+              header={["Session", "Date", "Status", "People"]}
+              rows={() =>
+                sessions.map((session) => [
+                  session.title,
+                  formatDay(session.startsAt),
+                  session.status,
+                  session.attendees,
+                ])
+              }
+            />
             <Card style={styles.list}>
               {sessions.map((session, i) => (
                 <Line
@@ -228,18 +271,33 @@ function Guests({ period }: { period: Period }) {
       <Loaded query={people}>
         {({ guests }) =>
           guests.length ? (
-            <Card style={styles.list}>
-              {guests.map((guest, i) => (
-                <Line
-                  key={guest.email}
-                  title={guest.displayName}
-                  detail={`${guest.email} · ${guest.visits} visit${
-                    guest.visits === 1 ? "" : "s"
-                  } · last ${formatDay(guest.lastVisitAt)}`}
-                  last={i === guests.length - 1}
-                />
-              ))}
-            </Card>
+            <>
+              <ShareTableButton
+                name="attendance-guests"
+                header={["Name", "Email", "Visits", "Last visit", "Sessions"]}
+                rows={() =>
+                  guests.map((guest) => [
+                    guest.displayName,
+                    guest.email,
+                    guest.visits,
+                    formatDay(guest.lastVisitAt),
+                    guest.sessions.join("; "),
+                  ])
+                }
+              />
+              <Card style={styles.list}>
+                {guests.map((guest, i) => (
+                  <Line
+                    key={guest.email}
+                    title={guest.displayName}
+                    detail={`${guest.email} · ${guest.visits} visit${
+                      guest.visits === 1 ? "" : "s"
+                    } · last ${formatDay(guest.lastVisitAt)}`}
+                    last={i === guests.length - 1}
+                  />
+                ))}
+              </Card>
+            </>
           ) : (
             <Body muted>No guests came in this period.</Body>
           )

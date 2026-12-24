@@ -1,6 +1,9 @@
 import type { Session } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { forgetPhone } from "@/features/notifications/push";
+import { goAfterSignIn } from "@/lib/after-sign-in";
+import { clearSharedTables } from "@/lib/share-table";
 import { supabase } from "@/lib/supabase";
 
 interface AuthValue {
@@ -29,10 +32,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => {
         if (active) setLoading(false);
       });
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => {
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
       setSession(next);
       // A different person (or nobody) now: forget the last person's churches.
-      if (!next) queryClient.clear();
+      if (next) return;
+      queryClient.clear();
+      clearSharedTables();
+      // Ended from another device: this phone must stop getting their notices too.
+      if (event === "SIGNED_OUT") void forgetPhone(false);
     });
     return () => {
       active = false;
@@ -45,6 +52,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       loading,
       signOut: async (everywhere = false) => {
+        goAfterSignIn(null);
+        // While still signed in, so the server knows whose phone it is.
+        await forgetPhone(everywhere);
         const { error } = await supabase.auth.signOut({
           scope: everywhere ? "global" : "local",
         });
