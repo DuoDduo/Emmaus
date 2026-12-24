@@ -1,6 +1,7 @@
 package com.emmaus.loudness
 
 import android.media.audiofx.LoudnessEnhancer
+import android.util.Log
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -17,7 +18,9 @@ class LoudnessModule : Module() {
 
     // `player` is expo-video's player. Answers whether the phone could do it.
     AsyncFunction("setGain") { player: SharedObject, millibels: Int ->
-      runCatching { boost(audioSession(player), millibels) }.getOrDefault(false)
+      runCatching { boost(audioSession(player), millibels) }
+        .onFailure { Log.w("EmmausLoudness", "This phone could not boost the sound", it) }
+        .getOrDefault(false)
     }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("release") { release() }.runOnQueue(Queues.MAIN)
