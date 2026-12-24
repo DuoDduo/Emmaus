@@ -4,7 +4,7 @@ import Link from "next/link";
 import { PageShell } from "@/components/layout/page-shell";
 
 export const metadata: Metadata = {
-  title: "Questions and help",
+  title: "FAQs",
   description:
     "How to sign in, join your church, join a session, stop emails and register " +
     "a church: answers to common Emmaus questions.",

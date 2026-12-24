@@ -278,7 +278,7 @@ The seed data creates a church, Grace Chapel (`/c/grace`), owned by
 | App | File | Required | Optional |
 | --- | --- | --- | --- |
 | API | `apps/api/.env` | `WEB_ORIGIN`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | `R2_*` (recordings and uploads), `API_PREFIX` (`/api` on Vercel), `CRON_SECRET` (background jobs), `BREVO_API_KEY`, `EMAIL_FROM_*`, `API_BIBLE_KEY`, `API_BIBLE_BIBLE_ID`, `PAYSTACK_SECRET_KEY`, `STRIPE_*` |
-| Web | `apps/web/.env.local` | `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_CONTACT_EMAIL` |
+| Web | `apps/web/.env.local` | `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `NEXT_PUBLIC_SITE_URL` |
 
 Each `.env.example` explains its values. Secrets live only in the API. Anything
 starting with `NEXT_PUBLIC_` is visible in the browser. The API refuses to start if a

@@ -225,6 +225,12 @@ The Free plan gains recording, 5 GB of storage and `recording_retention_days: 7`
 without that key keeps library items until a leader deletes them. `organizations` gains
 `requested_plan`, the plan chosen when applying (every church starts on Free).
 
+### Yearly billing and plan sizes (`20261224000400`)
+
+Adds `billing_period`, sets the first naira prices, and resizes the plans: Free 200 members and
+2 GB, Growth 500 and 25 GB, Church 2,000 and 100 GB, Enterprise any number and 500 GB. An hour of
+recorded video takes about 0.55 GB, and an hour of sound about 0.03 GB.
+
 ### Question box (`20261222000100`)
 
 | Table | What it holds | Notes |

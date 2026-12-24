@@ -28,6 +28,8 @@ const securityHeaders = [
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // For files in public/, which Next does not prefix by itself (lib/site.ts).
+  env: { NEXT_PUBLIC_BASE_PATH: process.env.PAGES_BASE_PATH ?? "" },
   // The shared package ships TypeScript source, so Next compiles it too.
   transpilePackages: ["@emmaus/shared"],
   ...(isStaticExport

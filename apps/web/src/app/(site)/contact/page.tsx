@@ -54,11 +54,9 @@ export default function ContactPage() {
             </li>
           ))}
         </ul>
-        {SITE.contactEmail && (
-          <p className="text-body">
-            Or email us directly: <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a>
-          </p>
-        )}
+        <p className="text-body">
+          Or email us directly: <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a>
+        </p>
         <p className="text-small text-text-2">
           See our <Link href="/privacy">privacy policy</Link> and{" "}
           <Link href="/terms">terms of service</Link>.

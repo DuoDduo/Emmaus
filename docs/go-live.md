@@ -85,7 +85,6 @@ ID (details in [setup.md](setup.md), step 3).
    | `NEXT_PUBLIC_API_URL` | Your address followed by `/api` |
    | `NEXT_PUBLIC_SUPABASE_URL` | Supabase **Project URL** |
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase **anon public** key (never service_role) |
-   | `NEXT_PUBLIC_CONTACT_EMAIL` | Where the contact page sends people |
 
    A random `CRON_SECRET`:
 
@@ -178,8 +177,8 @@ copyright line appear.
 ## 10. Payments (Paystack, Stripe)
 
 Use **test keys first**. Full steps are in [setup.md](setup.md), "Taking payments":
-prices in `plans.prices`, `PAYSTACK_SECRET_KEY`, `STRIPE_SECRET_KEY`,
-`STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICES`, and the webhook URLs
+the migration `20261224000400_yearly_billing.sql` (it also sets the naira prices),
+`PAYSTACK_SECRET_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and the webhook URLs
 `/api/webhooks/paystack` and `/api/webhooks/stripe`.
 **Check:** as a church owner, **Manage > Billing > Upgrade**, pay with the provider's
 test card. Back in Emmaus the plan shows as changed, and the audit log has

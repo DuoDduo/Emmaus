@@ -58,8 +58,13 @@ const SECTIONS: LegalSection[] = [
     id: "plans",
     heading: "Plans",
     body: [
-      "Emmaus is free for churches of up to 50 members. Paid plans with higher limits will " +
-        "be offered later; their prices will be shown before anyone is asked to pay.",
+      "Emmaus is free for churches of up to 200 members. Paid plans with higher limits are " +
+        "on the pricing page, by the month or by the year.",
+      "Plans paid with Stripe renew until the church's owner stops them under Manage > " +
+        "Billing. Plans paid with Paystack last for the time paid for and do not renew by " +
+        "themselves. A plan that is stopped runs until its paid-until date.",
+      "When a plan ends, the free plan's limits apply. Recordings are kept for another 30 " +
+        "days; after that, recordings more than 7 days old are deleted, as on the free plan.",
     ],
   },
   {

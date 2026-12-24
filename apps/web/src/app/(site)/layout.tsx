@@ -44,8 +44,11 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
         identityLabel="Emmaus home"
         identity={<EmmausLogo />}
         links={[
-          { href: "/#features", label: "Features", wideOnly: true },
-          { href: "/#how", label: "How it works", wideOnly: true },
+          { href: "/#features", label: "Features" },
+          { href: "/#walkthrough", label: "Watch the video" },
+          { href: "/pricing", label: "Pricing" },
+          { href: "/faq", label: "FAQs" },
+          { href: "/contact", label: "Contact us" },
         ]}
         account={<AccountNav compact />}
         cta={<RegisterCta />}

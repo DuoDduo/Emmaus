@@ -4,11 +4,8 @@ import { useEffect } from "react";
 import { Card, CardEyebrow } from "@/components/ui";
 import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
 import { usePlans } from "@/features/billing/api";
-import {
-  headlinePrice,
-  LimitCell,
-  PLAN_ROWS,
-} from "@/features/marketing/components/pricing-table";
+import { currenciesOf, planPrice } from "@/features/billing/plan-price";
+import { LimitCell, PLAN_ROWS } from "@/features/marketing/components/pricing-table";
 import { cn } from "@/lib/cn";
 
 type Choice = { id: string; name: string };
@@ -38,6 +35,8 @@ export function PlanPicker({
   if (plans.isPending) return <LoadingText>Loading the plans…</LoadingText>;
   if (plans.isError) return <ErrorText>{plans.error.message}</ErrorText>;
 
+  const currency = currenciesOf(plans.data)[0] ?? "";
+
   return (
     <fieldset className="flex flex-col gap-3">
       <legend className="mb-2 font-display text-title">Choose a plan</legend>
@@ -48,6 +47,7 @@ export function PlanPicker({
       <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
         {plans.data.map((plan) => {
           const selected = plan.id === value;
+          const price = planPrice(plan, currency, "monthly");
           return (
             <label key={plan.id} className="cursor-pointer">
               <input
@@ -69,7 +69,13 @@ export function PlanPicker({
                   <CardEyebrow>{plan.name}</CardEyebrow>
                   {selected && <span className="text-small font-semibold">Chosen</span>}
                 </div>
-                <p className="font-display text-title">{headlinePrice(plan)}</p>
+                <p className="font-display text-title">
+                  {plan.id === "free"
+                    ? "Free"
+                    : price
+                      ? `${price.amount} ${price.every}`
+                      : "Ask us"}
+                </p>
                 {plan.description && <p className="text-small text-text-2">{plan.description}</p>}
                 <dl className="flex flex-col gap-1.5">
                   {PLAN_ROWS.map((row) => (

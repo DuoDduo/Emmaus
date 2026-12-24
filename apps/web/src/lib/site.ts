@@ -1,7 +1,6 @@
 /**
  * Public details about Emmaus itself, shown on the contact, terms and privacy pages.
- * The contact address comes from NEXT_PUBLIC_CONTACT_EMAIL (apps/web/.env.local,
- * or a repository variable for the GitHub Pages build).
+ * The API sends the contact form to the same address (contact_email in core/config.py).
  */
 const vercelUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
   ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
@@ -22,6 +21,15 @@ export const SITE = {
   description:
     "Video Bible studies, voice prayer rooms and Sunday livestreams, with a shared Bible " +
     "that follows the leader, live quizzes and recordings, under your church's own name.",
-  contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "",
-  legalUpdated: "21 December 2026",
+  contactEmail: "emmaushq@outlook.com",
+  legalUpdated: "24 December 2026",
 };
+
+/** The Android app: always the newest file attached to a GitHub release. */
+export const ANDROID_APP = {
+  url: "https://github.com/DuoDduo/Emmaus/releases/latest/download/emmaus.apk",
+  size: "73 MB",
+};
+
+/** The address of a file in apps/web/public, also where the site sits in a folder. */
+export const publicFile = (path: string) => `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}${path}`;

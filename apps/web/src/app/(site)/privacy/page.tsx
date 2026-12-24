@@ -26,6 +26,8 @@ const SECTIONS: LegalSection[] = [
       "• Your account: your name and email address, which you give when you join.",
       "• Your churches: which churches you belong to and your role in each.",
       "• Church activity: sessions you join, quiz answers and scores, and reminders you set.",
+      "• Messages: what you write on the contact page, with your name and email address, " +
+        "so we can answer you.",
       "• Recordings: video and sound of a session, only when a leader starts recording. " +
         "Everyone in the room sees a Recording label while it runs.",
       "• Technical data needed to run the service, such as sign-in sessions kept in your " +
@@ -69,6 +71,9 @@ const SECTIONS: LegalSection[] = [
       "• Supabase: accounts, sign-in emails and the database.",
       "• LiveKit: live video and audio during sessions.",
       "• Cloudflare R2: storage for recordings, when a church records.",
+      "• Brevo: sending emails, such as reminders and contact messages.",
+      "• Paystack and Stripe: payments, when a church's owner pays for a plan. Card " +
+        "details go to them, never to Emmaus.",
       "• Unsplash: photographs on the public website are loaded from Unsplash.",
       "Some of these providers store data outside Nigeria. We use them because they " +
         "offer strong security, and we only share what each service needs.",

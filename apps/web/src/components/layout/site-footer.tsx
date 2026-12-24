@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { EmmausSymbol } from "@/components/brand/logo";
-import { PHOTO_CREDITS } from "@/lib/photos";
 import { cn } from "@/lib/cn";
+import { FooterWordmark } from "./footer-wordmark";
 import { GUTTER } from "./gutter";
 
 const COLUMNS = [
@@ -11,6 +11,8 @@ const COLUMNS = [
       { href: "/features", label: "Features" },
       { href: "/pricing", label: "Pricing" },
       { href: "/#how", label: "How it works" },
+      { href: "/#walkthrough", label: "Watch the video" },
+      { href: "/#app", label: "Get the Android app" },
       { href: "/register", label: "Register a church" },
     ],
   },
@@ -26,7 +28,7 @@ const COLUMNS = [
   {
     title: "Company",
     links: [
-      { href: "/faq", label: "Questions and help" },
+      { href: "/faq", label: "FAQs" },
       { href: "/contact", label: "Contact us" },
     ],
   },
@@ -38,10 +40,6 @@ const COLUMNS = [
     ],
   },
 ];
-
-const WORDMARK =
-  "pointer-events-none mt-4 select-none whitespace-nowrap pb-[0.14em] text-center " +
-  "font-display text-[22vw] font-semibold leading-[0.8] text-action opacity-[0.14]";
 
 /** Footer: brand, link columns, a bottom bar with legal links, and the large wordmark. */
 export function SiteFooter() {
@@ -96,28 +94,9 @@ export function SiteFooter() {
             </Link>
           </nav>
         </div>
-
-        <p className="text-label text-text-2">
-          Photographs from{" "}
-          <a href="https://unsplash.com" rel="noopener noreferrer">
-            Unsplash
-          </a>{" "}
-          by{" "}
-          {PHOTO_CREDITS.map((name, index) => (
-            <span key={name}>
-              {index > 0 && ", "}
-              <a href={`https://unsplash.com/@${name}`} rel="noopener noreferrer">
-                @{name}
-              </a>
-            </span>
-          ))}
-          .
-        </p>
       </div>
 
-      <p aria-hidden className={WORDMARK}>
-        emmaus
-      </p>
+      <FooterWordmark />
     </footer>
   );
 }

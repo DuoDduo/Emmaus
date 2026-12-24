@@ -123,7 +123,7 @@ Earlier security findings and fixes are in [SECURITY_AUDIT.md](SECURITY_AUDIT.md
 | When | What |
 | --- | --- |
 | Pilot | Make a new Android file, so phones get this stage's app fixes |
-| Pilot | Move each pilot church with over 50 members or 3 leaders to a bigger plan by hand |
+| Pilot | Move each pilot church with over 200 members or 3 leaders to a bigger plan by hand |
 | Pilot | Turn on database backups, or export the database before the pilot |
 | Pilot | Hold one practice service with 5 to 10 people on phones and computers, including a quiz and a recording |
 | Pilot | Follow one sign-up, one forgotten password and one invitation email to the end |

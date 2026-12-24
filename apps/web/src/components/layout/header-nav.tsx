@@ -3,7 +3,7 @@
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { NAV_LINK_CLASSES, type NavLink } from "./nav-link";
 
@@ -19,13 +19,16 @@ function isCurrent(pathname: string, href: string, all: NavLink[]): boolean {
 /**
  * The main links: inline on wide screens, behind a Menu button on phones and tablets,
  * unless the page has its own bar for them there (`mobileMenu={false}`).
+ * `children` (account links, the theme switch) sit between the two: Menu comes last.
  */
 export function HeaderNav({
   links,
   mobileMenu = true,
+  children,
 }: {
   links: NavLink[];
   mobileMenu?: boolean;
+  children?: ReactNode;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -45,7 +48,7 @@ export function HeaderNav({
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  if (links.length === 0) return null;
+  if (links.length === 0) return children;
 
   const items = links.map((link) => ({ ...link, current: isCurrent(pathname, link.href, links) }));
 
@@ -64,17 +67,19 @@ export function HeaderNav({
         ))}
       </nav>
 
+      {children}
+
       {mobileMenu && (
         <button
           ref={button}
           type="button"
+          aria-label="Menu"
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => setOpen((value) => !value)}
-          className={cn(NAV_LINK_CLASSES, "inline-flex items-center gap-1.5 lg:hidden")}
+          className={cn(NAV_LINK_CLASSES, "w-10 justify-center lg:hidden")}
         >
-          {open ? <X size={18} aria-hidden /> : <Menu size={18} aria-hidden />}
-          Menu
+          {open ? <X size={22} aria-hidden /> : <Menu size={22} aria-hidden />}
         </button>
       )}
 
