@@ -9,7 +9,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Header, Request
 
-from app.api.deps import AppSettings, Db
+from app.api.deps import AppSettings, Db, Push
 from app.clients.livekit import create_webhook_receiver
 from app.core.errors import AppError
 from app.services import attendance, live_notices
@@ -25,6 +25,7 @@ async def livekit_webhook(
     db: Db,
     settings: AppSettings,
     background: BackgroundTasks,
+    push: Push,
     authorization: Annotated[str | None, Header()] = None,
 ) -> dict[str, bool]:
     body = (await request.body()).decode()
@@ -40,7 +41,9 @@ async def livekit_webhook(
         # church still hears that it has started.
         started = await set_status_by_room(db, room_name, "live")
         if started:
-            background.add_task(live_notices.notify_live, db, started, None, settings.web_origin)
+            background.add_task(
+                live_notices.notify_live, db, started, None, settings.web_origin, push
+            )
     elif event.event == "room_finished" and room_name:
         # An empty room does not end the session by itself: see room_closed.
         await room_closed(db, room_name)

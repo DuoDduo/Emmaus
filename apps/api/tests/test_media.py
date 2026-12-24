@@ -253,3 +253,12 @@ def test_members_download_a_recording_under_its_title_and_day(as_user, db, media
 def test_hidden_items_cannot_be_downloaded_by_members(as_user, db, media) -> None:
     next(r for r in db.tables["recordings"] if r["id"] == REC_GRACE)["published"] = False
     assert as_user(MEMBER).get(f"{BASE}/recordings/{REC_GRACE}/download").status_code == 404
+
+
+def test_voice_recordings_play_and_download_as_sound(as_user, db, media) -> None:
+    row = next(r for r in db.tables["recordings"] if r["id"] == REC_GRACE)
+    row.update(content_type="audio/mp4", storage_key="recordings/grace/1.mp4")
+    play = as_user(MEMBER).get(f"{BASE}/recordings/{REC_GRACE}/playback").json()["url"]
+    save = as_user(MEMBER).get(f"{BASE}/recordings/{REC_GRACE}/download").json()["url"]
+    assert "type=audio/mp4" in play
+    assert "type=audio/mp4" in save and '.m4a"' in save

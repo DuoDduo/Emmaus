@@ -30,6 +30,32 @@ class FakeEmail:
         return f"<msg-{len(self.sent)}@fake>"
 
 
+class FakePush:
+    """Records what would reach phones. Tokens in `gone` have removed the app."""
+
+    def __init__(self) -> None:
+        self.sent: list[dict[str, Any]] = []
+        self.gone: set[str] = set()
+        self.answers: dict[str, dict[str, Any]] = {}
+        self.fail_with: Exception | None = None
+
+    async def send(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if self.fail_with:
+            raise self.fail_with
+        tickets = []
+        for message in messages:
+            if message["to"] in self.gone:
+                error = {"error": "DeviceNotRegistered"}
+                tickets.append({"status": "error", "details": error})
+                continue
+            self.sent.append(message)
+            tickets.append({"status": "ok", "id": f"ticket-{message['to']}"})
+        return tickets
+
+    async def receipts(self, ticket_ids: list[str]) -> dict[str, dict[str, Any]]:
+        return {key: self.answers[key] for key in ticket_ids if key in self.answers}
+
+
 class FakeBible:
     name = "fake"
     bible_id = "fake-bible"
@@ -153,6 +179,8 @@ class FakeR2:
         url = f"https://r2.example/{operation}/{Params['Key']}?expires={ExpiresIn}"
         if "ResponseContentDisposition" in Params:
             url += f"&disposition={Params['ResponseContentDisposition']}"
+        if "ResponseContentType" in Params:
+            url += f"&type={Params['ResponseContentType']}"
         return url
 
     def head_object(self, Bucket: str, Key: str) -> dict:  # noqa: N803

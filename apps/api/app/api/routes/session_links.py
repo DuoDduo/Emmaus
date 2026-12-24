@@ -4,9 +4,10 @@ session allows it, guests join with a name and email and no account."""
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Path
+from fastapi import APIRouter, Depends, Header, Path, Query
 
-from app.api.deps import AppSettings, CurrentUser, Db, get_current_user
+from app.api.deps import AppSettings, Bible, CurrentUser, Db, get_current_user
+from app.schemas.bible import BiblePassage, BibleTranslations
 from app.schemas.guest import GuestJoinResult, GuestPass, GuestRequest
 from app.schemas.room import ChatCreate, ChatMessage, HandUpdate, RaisedHand
 from app.schemas.session_link import SessionLinkAccepted, SessionLinkPreview
@@ -74,6 +75,29 @@ async def guest_hand(
     token: Token, guest_id: UUID, body: HandUpdate, db: Db, key: GuestKey = None
 ) -> None:
     await guests.set_hand(db, token, guest_id, key, body.raised)
+
+
+@public_router.get("/{token}/guests/{guest_id}/bible/passage", response_model=BiblePassage)
+async def guest_passage(
+    token: Token,
+    guest_id: UUID,
+    db: Db,
+    provider: Bible,
+    ref: Annotated[str, Query(min_length=2, max_length=60)],
+    bible: Annotated[str | None, Query(max_length=40, pattern=r"^[A-Za-z0-9-]+$")] = None,
+    key: GuestKey = None,
+):
+    """The text of a passage, for a guest who has been let in."""
+    return await guests.get_passage(db, provider, token, guest_id, key, ref, bible)
+
+
+@public_router.get(
+    "/{token}/guests/{guest_id}/bible/translations", response_model=BibleTranslations
+)
+async def guest_translations(
+    token: Token, guest_id: UUID, db: Db, provider: Bible, key: GuestKey = None
+):
+    return await guests.list_translations(db, provider, token, guest_id, key)
 
 
 @public_router.get("/{token}/guests/{guest_id}/questions", response_model=list[StudyQuestion])

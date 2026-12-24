@@ -7,10 +7,15 @@ import { decodeMessage, encodeMessage } from "@emmaus/shared";
 import { useDataChannel } from "@livekit/components-react";
 import { Hand } from "lucide-react";
 import { DisconnectReason } from "livekit-client";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Badge, Button, Card, CardEyebrow } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
+import { BibleSourceContext, type BibleSource } from "@/features/room/bible-api";
+import { BiblePanel } from "@/features/room/components/bible-panel";
 import { Conference } from "@/features/room/components/conference";
+import { DeviceNote, isDeviceError } from "@/features/room/components/device-note";
+import { ScriptureStage } from "@/features/room/components/scripture-stage";
+import { SharedScriptureProvider } from "@/features/room/shared-scripture";
 import {
   RoomStartAudio,
   RoomVoiceAudio,
@@ -21,6 +26,7 @@ import { HandsQueue } from "@/features/room/components/hands-queue";
 import { ScreenNotice } from "@/features/room/components/mic-controls";
 import { cn } from "@/lib/cn";
 import {
+  guestFetch,
   useGuestAskQuestion,
   useGuestChat,
   useGuestHands,
@@ -92,22 +98,26 @@ function GuestQuestions({ token, pass }: { token: string; pass: GuestPass }) {
   );
 }
 
-/** Chat and the question box, one at a time, for a guest. */
+/** The Bible, chat and the question box, one at a time, for a guest. The Bible stays
+ * loaded, so it keeps following the leader. */
 function GuestTools({
   token,
   pass,
   identity,
+  passage,
 }: {
   token: string;
   pass: GuestPass;
   identity: string;
+  passage: string | null;
 }) {
-  const [tab, setTab] = useState<"chat" | "questions">("chat");
+  const [tab, setTab] = useState<"bible" | "chat" | "questions">("bible");
   return (
     <div className="flex flex-col gap-3">
-      <div role="tablist" aria-label="Session tools" className="grid grid-cols-2 gap-1">
+      <div role="tablist" aria-label="Session tools" className="grid grid-cols-3 gap-1">
         {(
           [
+            ["bible", "Bible"],
             ["chat", "Chat"],
             ["questions", "Q&A"],
           ] as const
@@ -126,6 +136,9 @@ function GuestTools({
             {label}
           </button>
         ))}
+      </div>
+      <div hidden={tab !== "bible"}>
+        <BiblePanel initialReference={passage} />
       </div>
       <div hidden={tab !== "chat"}>
         <GuestChat token={token} pass={pass} identity={identity} />
@@ -298,13 +311,21 @@ function DisconnectWatcher({ onLeft }: { onLeft: (removed: boolean) => void }) {
   return null;
 }
 
-/** The room for a guest: video or voice, raised hands by name, and the chat. No Bible,
- * quiz or leader tools: those are for church members. */
+/** The room for a guest: video or voice, raised hands by name, the Bible, chat
+ * and questions. No quiz or leader tools: those are for church members. */
 export function GuestRoom({ token, preview, pass, join, onLeft }: GuestRoomProps) {
   const { session, church } = preview;
   const isStudy = session.kind === "study";
   const isLivestream = session.kind === "livestream";
   const [failure, setFailure] = useState<string | null>(null);
+  const [deviceNote, setDeviceNote] = useState(false);
+  const bible = useMemo<BibleSource>(
+    () => ({
+      key: `guest-${pass.guestId}`,
+      get: (path) => guestFetch(token, pass, path),
+    }),
+    [token, pass],
+  );
 
   if (failure) {
     return (
@@ -326,44 +347,56 @@ export function GuestRoom({ token, preview, pass, join, onLeft }: GuestRoomProps
       options={ROOM_OPTIONS}
       audio={!isLivestream && !join.startMuted}
       video={isStudy}
-      onError={() =>
-        setFailure("We could not connect you. Check your internet connection and try again.")
-      }
+      onError={(error) => {
+        if (isDeviceError(error)) setDeviceNote(true);
+        else setFailure("We could not connect you. Check your internet connection and try again.");
+      }}
       data-lk-theme="default"
       className="emmaus-room h-dvh"
     >
       <DisconnectWatcher onLeft={onLeft} />
-      <div className="flex h-full flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4 text-text">
-          <div className="flex min-w-0 flex-1 flex-col">
-            <p className="truncate font-display text-title text-text">{session.title}</p>
-            <p className="truncate text-small text-text-2">
-              {church.name} · you are a guest as {pass.displayName}
-            </p>
-          </div>
-          <SpeakerVolumeButton />
-          <GuestHandButton token={token} pass={pass} identity={join.identity} />
-          <Badge>Guest</Badge>
-        </header>
-        <div
-          className={cn(
-            "grid min-h-0 flex-1 grid-rows-[minmax(0,0.9fr)_minmax(0,1.1fr)]",
-            "lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-1",
-          )}
-        >
-          <div className="relative min-h-0 overflow-hidden">
-            {isStudy || isLivestream ? <Conference /> : <AudioConference />}
-            <GuestHands token={token} pass={pass} identity={join.identity} />
-            <RoomStartAudio />
-          </div>
-          <aside className="relative z-10 min-h-0 overflow-y-auto border-t border-line bg-bg p-3 text-text lg:border-l lg:border-t-0">
-            <div className="mb-3 empty:hidden">
-              <ScreenNotice kind={session.kind} />
+      <BibleSourceContext value={bible}>
+        <SharedScriptureProvider>
+          <div className="flex h-full flex-col">
+            <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4 text-text">
+              <div className="flex min-w-0 flex-1 flex-col">
+                <p className="truncate font-display text-title text-text">{session.title}</p>
+                <p className="truncate text-small text-text-2">
+                  {church.name} · you are a guest as {pass.displayName}
+                </p>
+              </div>
+              <SpeakerVolumeButton />
+              <GuestHandButton token={token} pass={pass} identity={join.identity} />
+              <Badge>Guest</Badge>
+            </header>
+            {deviceNote && <DeviceNote onClose={() => setDeviceNote(false)} />}
+            <div
+              className={cn(
+                "grid min-h-0 flex-1 grid-rows-[minmax(0,0.9fr)_minmax(0,1.1fr)]",
+                "lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-1",
+              )}
+            >
+              <div className="relative min-h-0 overflow-hidden">
+                {isStudy || isLivestream ? <Conference /> : <AudioConference />}
+                <GuestHands token={token} pass={pass} identity={join.identity} />
+                <ScriptureStage />
+                <RoomStartAudio />
+              </div>
+              <aside className="relative z-10 min-h-0 overflow-y-auto border-t border-line bg-bg p-3 text-text lg:border-l lg:border-t-0">
+                <div className="mb-3 empty:hidden">
+                  <ScreenNotice kind={session.kind} />
+                </div>
+                <GuestTools
+                  token={token}
+                  pass={pass}
+                  identity={join.identity}
+                  passage={session.passage}
+                />
+              </aside>
             </div>
-            <GuestTools token={token} pass={pass} identity={join.identity} />
-          </aside>
-        </div>
-      </div>
+          </div>
+        </SharedScriptureProvider>
+      </BibleSourceContext>
       {!isStudy && !isLivestream && <RoomVoiceAudio />}
     </LiveKitRoom>
   );

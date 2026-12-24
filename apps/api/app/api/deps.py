@@ -23,6 +23,7 @@ from supabase import AsyncClient
 from app.clients.bible import BibleProvider, create_bible_provider
 from app.clients.email import EmailProvider, create_email_provider
 from app.clients.payments import PaymentProvider, create_payment_providers
+from app.clients.push import PushProvider, create_push_provider
 from app.core.config import Settings, get_settings
 from app.core.constants import OrgRole
 from app.core.errors import AppError, not_found
@@ -234,6 +235,11 @@ def get_email_provider(request: Request) -> EmailProvider:
     return provider or create_email_provider(get_settings())
 
 
+def get_push_provider(request: Request) -> PushProvider:
+    provider = getattr(request.app.state, "push", None)
+    return provider or create_push_provider(get_settings())
+
+
 def get_bible_provider(request: Request) -> BibleProvider:
     provider = getattr(request.app.state, "bible", None)
     return provider or create_bible_provider(get_settings())
@@ -257,6 +263,7 @@ async def require_cron(
 
 
 Email = Annotated[EmailProvider, Depends(get_email_provider)]
+Push = Annotated[PushProvider, Depends(get_push_provider)]
 Bible = Annotated[BibleProvider, Depends(get_bible_provider)]
 Payments = Annotated[dict[str, PaymentProvider], Depends(get_payment_providers)]
 LiveKit = Annotated[api.LiveKitAPI, Depends(get_livekit)]

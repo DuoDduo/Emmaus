@@ -1,6 +1,7 @@
 // Public entry point of @emmaus/shared. Import from here, not from inner files.
 export * from "./audit";
 export * from "./constants";
+export * from "./csv";
 export * from "./realtime";
 export * from "./schemas/common";
 export * from "./schemas/profile";

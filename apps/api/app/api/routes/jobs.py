@@ -7,8 +7,8 @@ so running a job twice at once, or late, is safe.
 
 from fastapi import APIRouter, Depends
 
-from app.api.deps import R2, AppSettings, Db, Email, LiveKit, require_cron
-from app.services import email_outbox, recordings, reminders, sessions
+from app.api.deps import R2, AppSettings, Db, Email, LiveKit, Push, require_cron
+from app.services import email_outbox, push, recordings, reminders, sessions
 from app.services.platform import track_run
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"], dependencies=[Depends(require_cron)])
@@ -23,10 +23,10 @@ async def send_emails(db: Db, email: Email) -> dict[str, int]:
 
 
 @router.api_route("/reminders", methods=["GET", "POST"])
-async def deliver_reminders(db: Db, settings: AppSettings) -> dict[str, int]:
+async def deliver_reminders(db: Db, settings: AppSettings, phones: Push) -> dict[str, int]:
     """Turns due reminders into notifications and queued emails."""
     async with track_run(db, "reminders") as run:
-        run.result = await reminders.deliver_due(db, settings.web_origin)
+        run.result = await reminders.deliver_due(db, settings.web_origin, push=phones)
     return run.result
 
 
@@ -48,14 +48,15 @@ async def end_stale_sessions(db: Db, livekit: LiveKit) -> dict[str, int]:
 
 @router.api_route("/tick", methods=["GET", "POST"])
 async def tick(
-    db: Db, email: Email, r2: R2, settings: AppSettings, livekit: LiveKit
+    db: Db, email: Email, r2: R2, settings: AppSettings, livekit: LiveKit, phones: Push
 ) -> dict[str, dict[str, int]]:
     """Every job in order (reminders first, so their emails go out in the same run)."""
     async with track_run(db, "tick") as run:
         run.result = {
-            "reminders": await reminders.deliver_due(db, settings.web_origin),
+            "reminders": await reminders.deliver_due(db, settings.web_origin, push=phones),
             "emails": await email_outbox.send_due(db, email),
             "media": await recordings.expire_due(db, r2, settings),
             "sessions": await sessions.end_stale(db, livekit),
+            "phones": await push.check_receipts(db, phones),
         }
     return run.result

@@ -118,6 +118,8 @@ in that church. Ids from another church answer 404.
 | GET | `/notifications?unread=` | Member | Their own notifications |
 | GET | `/notifications/unread-count` | Member | `{ count }` |
 | POST | `/notifications/:id/read`, `/notifications/read-all` | Member | 204 |
+| POST | `/me/devices` | Signed in | `{ token, platform }`: send notices to this phone |
+| DELETE | `/me/devices/:id`, `/me/devices` | Signed in | Stop for one phone, or all |
 | GET, PATCH | `/notification-preferences` | Member | Email reminders, announcements |
 | POST | `/announcements` | Leader | In-app to every member, email unless opted out |
 | PATCH | `/sessions/:id` | Leader | Moving the start moves its reminders |
@@ -274,6 +276,8 @@ account. The guest's private key comes back once and is sent as the `X-Guest-Key
 | POST | `/public/session-links/:token/guests/:guestId/join` | Guest | LiveKit token once a leader lets them in, else `waiting` |
 | GET, POST | `/public/session-links/:token/guests/:guestId/messages` | Guest | Room chat |
 | GET | `/public/session-links/:token/guests/:guestId/hands` | Guest | Raised hands |
+| GET | `/public/session-links/:token/guests/:guestId/bible/passage?ref=` | Guest | Passage text, once let in |
+| GET | `/public/session-links/:token/guests/:guestId/bible/translations` | Guest | Translations, once let in |
 | PUT | `/public/session-links/:token/guests/:guestId/hand` | Guest | `{ raised }` |
 | GET, POST | `/public/session-links/:token/guests/:guestId/questions` | Guest | The study's question box; `{ body, anonymous }` |
 | PUT | `/public/session-links/:token/guests/:guestId/questions/:questionId/vote` | Guest | `{ voted }` |

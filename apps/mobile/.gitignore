@@ -1,0 +1,16 @@
+# Expo generated files
+.expo/
+expo-env.d.ts
+web-build/
+
+# Native folders, made by `expo prebuild` or EAS (this app uses managed workflow)
+/ios
+/android
+
+# EAS / signing
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+credentials.json

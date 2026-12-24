@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     email_from_address: str = "no-reply@example.com"
     email_from_name: str = "Emmaus"
 
+    # Phone notifications go through Expo. Only needed if the Expo project turns on
+    # "enhanced security for push notifications".
+    expo_access_token: str = ""
+
     # Scripture text from API.Bible. Empty key: the Bible panel shows references only.
     api_bible_key: str = ""
     api_bible_url: str = "https://rest.api.bible/v1"
