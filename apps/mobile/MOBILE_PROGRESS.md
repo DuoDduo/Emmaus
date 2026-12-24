@@ -111,7 +111,8 @@ Faults found and fixed, but not yet seen working (each needs the next build or r
 Not checked: whether speech from the phone is heard on the website, how loud it sounds, recording
 in the room, running a quiz, the app's own guest page and real invitations.
 
-The sessions "App test" and "App test 2" in My Church are ended and still need deleting.
+Both test sessions, "App test" and "App test 2", were then deleted from the app, and Attendance no
+longer lists them.
 
 ## 5. Known issues
 
