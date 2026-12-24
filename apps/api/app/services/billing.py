@@ -7,6 +7,8 @@ The rules:
     from the payment page or by the provider's webhook. Nothing is marked paid on
     a redirect or a webhook body alone.
   - Each webhook is stored once in billing_events; repeats are acknowledged and skipped.
+    Only the fields in EVENT_FIELDS are kept: providers also send the payer's details and,
+    for Paystack, a code that can charge their card again.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -29,6 +31,17 @@ from app.schemas.common import AuthUser
 from app.services import audit, entitlements
 
 PERIOD = timedelta(days=31)
+EVENT_FIELDS = (
+    "id",
+    "reference",
+    "client_reference_id",
+    "status",
+    "payment_status",
+    "amount",
+    "amount_total",
+    "currency",
+    "subscription",
+)
 
 
 def _provider(providers: dict[str, PaymentProvider], name: str) -> PaymentProvider:
@@ -254,6 +267,13 @@ def _reference(data: dict[str, Any]) -> str | None:
     return str(value) if value else None
 
 
+def _invoice_subscription(invoice: dict[str, Any]) -> str | None:
+    """The subscription a Stripe invoice is for. API versions from 2025-03-31 moved it from
+    `subscription` to `parent.subscription_details.subscription`."""
+    details = (invoice.get("parent") or {}).get("subscription_details") or {}
+    return invoice.get("subscription") or details.get("subscription")
+
+
 async def _set_subscription_by_provider_id(
     db: AsyncClient, subscription_id: str | None, changes: dict[str, Any]
 ) -> None:
@@ -300,7 +320,7 @@ async def handle_webhook(
                     "provider": name,
                     "provider_event_id": event.event_id,
                     "type": event.type,
-                    "payload": event.data,
+                    "payload": {k: event.data[k] for k in EVENT_FIELDS if k in event.data},
                     "processed_at": None,
                 },
                 on_conflict="provider,provider_event_id",
@@ -346,7 +366,7 @@ async def _process(
         await _set_subscription_by_provider_id(db, data.get("id"), {"status": "cancelled"})
     elif name == "stripe" and kind == "invoice.payment_failed":
         await _set_subscription_by_provider_id(
-            db, data.get("subscription"), {"status": "past_due"}
+            db, _invoice_subscription(data), {"status": "past_due"}
         )
     elif name == "stripe" and kind == "invoice.paid":
         end = datetime.now(UTC) + PERIOD
@@ -356,7 +376,7 @@ async def _process(
             end = datetime.fromtimestamp(period_end, UTC)
         await _set_subscription_by_provider_id(
             db,
-            data.get("subscription"),
+            _invoice_subscription(data),
             {"status": "active", "current_period_end": end.isoformat()},
         )
     return None
