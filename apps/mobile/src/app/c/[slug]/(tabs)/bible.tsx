@@ -23,6 +23,7 @@ import {
   useNotes,
   usePassage,
   useTranslations,
+  useUpdateNote,
 } from "@/features/bible/api";
 import { chapterOf, stepChapter } from "@/features/bible/books";
 import { PassagePicker } from "@/features/bible/passage-picker";
@@ -277,11 +278,60 @@ function Notes({
             {note.body === null ? <Bookmark color={t.link} size={16} /> : null}
             <Text style={[styles.chipText, { color: t.link }]}>{note.reference}</Text>
           </Pressable>
-          {note.body ? <Body muted>{note.body}</Body> : null}
-          <TextLink label="Remove" onPress={() => confirmRemove(note)} />
+          <NoteWords slug={slug} note={note} onRemove={() => confirmRemove(note)} />
         </View>
       ))}
     </View>
+  );
+}
+
+/** What a saved note says, with a box to change it. */
+function NoteWords({
+  slug,
+  note,
+  onRemove,
+}: {
+  slug: string;
+  note: BibleNote;
+  onRemove: () => void;
+}) {
+  const update = useUpdateNote(slug);
+  // The words being typed; undefined while only reading.
+  const [draft, setDraft] = useState<string>();
+
+  if (draft === undefined) {
+    return (
+      <>
+        {note.body ? <Body muted>{note.body}</Body> : null}
+        <View style={styles.noteActions}>
+          <TextLink
+            label={note.body === null ? "Add a note" : "Edit"}
+            onPress={() => setDraft(note.body ?? "")}
+          />
+          <TextLink label="Remove" onPress={onRemove} />
+        </View>
+      </>
+    );
+  }
+  return (
+    <>
+      <TextField
+        label={`Your note on ${note.reference}`}
+        input={{ value: draft, multiline: true, maxLength: 4000, onChangeText: setDraft }}
+      />
+      <Message text={update.isError ? errorMessage(update.error) : undefined} />
+      <Button
+        label="Save note"
+        busy={update.isPending}
+        onPress={() =>
+          update.mutate(
+            { id: note.id, body: draft.trim() || null },
+            { onSuccess: () => setDraft(undefined) },
+          )
+        }
+      />
+      <TextLink label="Cancel" onPress={() => setDraft(undefined)} />
+    </>
   );
 }
 
@@ -378,6 +428,7 @@ const styles = StyleSheet.create({
   step: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44 },
   note: { gap: 12 },
   notes: { gap: 14, marginTop: 8 },
+  noteActions: { flexDirection: "row", gap: 20 },
   heading: { fontFamily: fonts.display, fontSize: 20 },
   saved: { borderLeftWidth: 2, paddingLeft: 14, gap: 4 },
   savedHead: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 32 },

@@ -42,7 +42,7 @@ const tool = (
 ): Tool => ({ page, label, hint, minimum, icon });
 
 /** The website's management pages (apps/web/src/features/church/admin-sections.ts), with the
- * same names and roles. Billing is left to the website. */
+ * same names and roles. Billing and library editing are left to the website. */
 const TOOLS: { title: string; tools: Tool[] }[] = [
   {
     title: "Gatherings",
@@ -110,6 +110,10 @@ export default function Manage() {
               </Section>
             );
           })}
+          <Body muted>
+            To upload a recording, or change its title, chapters or series, use the Library page of
+            the Emmaus website.
+          </Body>
           {can("admin") ? (
             <Body muted>Your church's plan and payments are not handled in the app.</Body>
           ) : null}

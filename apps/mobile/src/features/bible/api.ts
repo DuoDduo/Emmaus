@@ -55,6 +55,19 @@ export function useAddNote(slug: string) {
   });
 }
 
+/** Change the words of a note; with no words left it is a bookmark. */
+export function useUpdateNote(slug: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: string | null }) =>
+      api<BibleNote>(churchApi(slug, `/bible/notes/${encodeURIComponent(id)}`), {
+        method: "PATCH",
+        body: JSON.stringify({ body }),
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: notesKey(slug) }),
+  });
+}
+
 export function useDeleteNote(slug: string) {
   const queryClient = useQueryClient();
   return useMutation({
