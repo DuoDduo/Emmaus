@@ -4,9 +4,9 @@ Baseline: `66a8504` on `main`. Fixes: branch `security-audit`. How Emmaus is pro
 general is in [SECURITY.md](SECURITY.md).
 
 **In short:** no critical problem was found. One high, three medium and nine low findings were
-fixed in code, each with a test or a check where one was possible. The high one stays open on
-the live database until the owner runs the new migration. This audit lowers risk; it does not
-prove that Emmaus has no other weaknesses.
+fixed in code, each with a test or a check where one was possible. All are live since
+24 December 2026, including the database change for the high one. This audit lowers risk; it
+does not prove that Emmaus has no other weaknesses.
 
 ## Scope
 
@@ -34,7 +34,7 @@ and Expo accounts; attacks on the live site; an iPhone build; load or denial-of-
 
 | # | Severity | Finding | Status |
 | --- | --- | --- | --- |
-| 1 | High | Private columns readable straight from Supabase | Fixed in code; **migration must be run** |
+| 1 | High | Private columns readable straight from Supabase | Fixed; migration run on 24 December 2026 |
 | 2 | Medium | A guest's email was enough to pass the waiting room | Fixed |
 | 3 | Medium | Removed people could come back on an old room pass | Fixed; about a second of exposure remains |
 | 4 | Medium | The website could be sent elsewhere after sign-in | Fixed |
@@ -177,5 +177,8 @@ printing. So there was no broad rewrite, only the changes the findings needed.
 | Website production build | Pass; the headers were seen on the running build |
 | Expo doctor | 20 of 20 passed |
 
-Not checked: the fixes on the live site or a phone, since none is released yet; a real LiveKit
+Seen on the live site after release: direct database reads refused, private routes and a forged
+webhook turned away, and the security headers present.
+
+Not checked: signed-in website pages since the release; a real LiveKit
 arrival being turned away (tested with a stand-in); findings 5 and 9 in a browser; real payments.

@@ -215,20 +215,21 @@ stateDiagram-v2
 An empty room before the planned end (a dropped phone, a reload, everyone stepping out)
 leaves the session live, so people and guests can come back; LiveKit opens the room again
 when someone joins. A session with no end time is taken to run two hours. The
-`/jobs/tick` run (every 10 minutes) ends live sessions still empty 30 minutes after their
+`/jobs/tick` run (every 5 minutes) ends live sessions still empty 30 minutes after their
 planned end.
 
 ## Background jobs
 
 Vercel runs no always-on workers, so background work is done by one protected endpoint,
-`POST /api/jobs/tick`, called with `Authorization: Bearer <CRON_SECRET>`. Vercel Cron
-calls it once a day (the Hobby plan's limit) and the GitHub Actions workflow
-`jobs.yml` calls it every 10 minutes. Database tables are the queue: each row has a
+`POST /api/jobs/tick`, called with `Authorization: Bearer <CRON_SECRET>`. A timer
+inside Supabase (`20261224000300_job_timer.sql`) calls it every 5 minutes. Vercel Cron, once a
+day, and the GitHub Actions workflow `jobs.yml`, every few hours, are spares.
+Database tables are the queue: each row has a
 status, attempts, the next attempt time and the last error.
 
 ```mermaid
 flowchart LR
-    cron[Vercel Cron, daily<br/>GitHub Actions, every 10 min] --> tick[POST /api/jobs/tick]
+    cron[Supabase timer, every 5 min<br/>Spares: Vercel Cron, GitHub Actions] --> tick[POST /api/jobs/tick]
     tick --> rem[Due reminders]
     tick --> out[Email outbox]
     tick --> media[Expired media]

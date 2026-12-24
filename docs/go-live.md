@@ -120,8 +120,11 @@ fixed at build time.
    repository secret**, twice:
    - `APP_URL` = `https://<your address>` (no slash at the end)
    - `CRON_SECRET` = the same value as in Vercel
-3. **Actions > Background jobs > Run workflow**.
-4. **Check:** the run is green and its log does **not** say "skipping". Also:
+3. **Supabase:** **Integrations > Vault > Add new secret**, named `cron_secret` in small
+   letters, with the same value as in Vercel. Then run
+   `supabase/migrations/20261224000300_job_timer.sql` in the SQL Editor. This is what sends reminders on time, every 5 minutes.
+4. **Actions > Background jobs > Run workflow**.
+5. **Check:** the run is green and its log does **not** say "skipping". Also:
 
    ```powershell
    curl.exe -X POST -H "Authorization: Bearer <CRON_SECRET>" https://<your address>/api/jobs/tick

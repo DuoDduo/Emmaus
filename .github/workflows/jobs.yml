@@ -1,4 +1,5 @@
-# Runs the API's background jobs every 10 minutes (reminders, emails).
+# A spare for the timer in Supabase (20261224000300_job_timer.sql), which starts the
+# background jobs every 5 minutes. GitHub runs this one only every few hours.
 # Vercel's Hobby plan only allows one cron run per day, so this calls the same
 # protected endpoint more often. Needs two repository secrets:
 #   APP_URL      e.g. https://emmaus.vercel.app (no trailing slash)

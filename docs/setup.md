@@ -183,9 +183,14 @@ Then share `https://<your address>/sign-up` with the church.
 There are no always-on workers. The database is the queue, and a scheduler calls
 `/api/jobs/tick`, which sends due reminders and then queued emails (with retries).
 
+- **Supabase** calls it every 5 minutes and is the one to rely on. Open **Integrations >
+  Vault > Add new secret**, name it `cron_secret` (small letters), and give it the same value as
+  `CRON_SECRET` in Vercel. Then run `supabase/migrations/20261224000300_job_timer.sql`.
+  If your address is not `emmaus-one.vercel.app`, change `app_url` in the Vault.
 - **Vercel Cron** (in `vercel.json`) calls it once a day; Vercel's Hobby plan allows
   no more. Vercel sends the `CRON_SECRET` setting automatically.
-- **GitHub Actions** (`.github/workflows/jobs.yml`) calls it every 10 minutes. In the
+- **GitHub Actions** (`.github/workflows/jobs.yml`) is a spare. It asks for
+  every 10 minutes, but GitHub has run it only every 3 to 9 hours. In the
   repository's **Settings > Secrets and variables > Actions**, add two secrets:
   `APP_URL` (your address, no trailing slash) and `CRON_SECRET` (the same value as
   in Vercel). Without them the workflow does nothing.

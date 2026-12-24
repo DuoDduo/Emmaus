@@ -1,6 +1,6 @@
 # Emmaus mobile: progress and completion report
 
-Branch: `mobile-app`, merged to `main` and live. Security fixes: `security-audit` (not on `main`).
+Branches `mobile-app` and `security-audit` are merged to `main` and live.
 Expo SDK 58, React Native 0.88, Expo Router, TypeScript. Last updated: 2026-12-24.
 
 The API is the single source of truth. Every church address is `/orgs/{slug}/...`, and the
@@ -30,7 +30,8 @@ server checks membership and role on each call. The app only decides which butto
 | Volume control, sound player, louder playback | Implemented but not fully verified | All open at 200%; loudness not judged by ear                            |
 | Church and session invitations by link        | Implemented but not fully verified | Broken links explained; a real invitation not tried                     |
 | Guests without an account                     | Implemented but not fully verified | Website guest let in from the phone; the app's own guest page not tried |
-| Push notifications                            | Blocked by external configuration  | Needs Firebase and a new build                                          |
+| Push notifications                            | Complete and verified              | Real "cancelled" notice came with the app closed; tap opened schedule   |
+| Reminders on time                             | Implemented but not fully verified | Supabase timer reaches the API; no real reminder seen on a phone yet    |
 | Sharing the phone's own screen                | Not implemented                    | Phones can watch a shared screen                                        |
 | Billing                                       | Not implemented                    | On purpose: plans stay on the website                                   |
 
@@ -131,12 +132,10 @@ has been seen on a phone.
 
 ## 6. Left to do before release
 
-1. Run `20261224000200_api_only_reads.sql`, then put `security-audit` live. The earlier migration
-   and release are done.
+1. See a real reminder arrive on a phone, an hour before a session.
 2. Add `{{ .Token }}` to the Magic Link email in Supabase.
-3. Set up Firebase and make a new build for push notifications.
-4. Try everything marked "not fully verified" on a phone, and a live room with several people.
-5. Confirm the app's ID, `com.emmaus.app`. It can never change after publishing.
-6. Open the store accounts, add Google Play's signing fingerprint, and prepare the listings.
+3. Try everything marked "not fully verified" on a phone, and a live room with several people.
+4. Confirm the app's ID, `com.emmaus.app`. It can never change after publishing.
+5. Open the store accounts, add Google Play's signing fingerprint, and prepare the listings.
 
 The steps are in `docs/mobile.md`. The app is not ready for the stores until these are done.
