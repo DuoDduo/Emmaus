@@ -11,28 +11,28 @@ server checks membership and role on each call. The app only decides which butto
 - **Complete and verified**: seen working on a phone with a real account.
 - **Implemented but not fully verified**: written and type-checked; the note says what is unseen.
 
-| Feature                                       | Status                             | Note                                               |
-| --------------------------------------------- | ---------------------------------- | -------------------------------------------------- |
-| Introduction, church home                     | Complete and verified              | Light and dark                                     |
-| Password sign-in                              | Complete and verified              |                                                    |
-| Email code sign-in                            | Blocked by external configuration  | The email template needs `{{ .Token }}`            |
-| Sign-up, forgotten and changed password       | Implemented but not fully verified | Emails not followed end to end                     |
-| Schedule tab                                  | Implemented but not fully verified | Page seen; "I'm coming" and reminders not tried    |
-| Library and People tabs, switching church     | Implemented but not fully verified | Address fix in place; not seen on a phone since    |
-| Bible, notes and bookmarks                    | Implemented but not fully verified | Page seen while the passage was still loading      |
-| Finding and joining a church, registering one | Implemented but not fully verified | Register form seen, nothing submitted              |
-| Notifications page and choices                | Implemented but not fully verified |                                                    |
-| Notification links, signed in or out          | Implemented but not fully verified | Address rules tested; taps not tried on a phone    |
-| Manage tab and audit log                      | Implemented but not fully verified | Opened on a phone; only making a session was tried |
-| Attendance as a spreadsheet                   | Implemented but not fully verified | Share sheet not tried on a phone                   |
-| Live room                                     | Implemented but not fully verified | Opened and ended; see section 4                    |
-| Quizzes                                       | Implemented but not fully verified | Needs a room with several people                   |
-| Volume control, sound player, louder playback | Implemented but not fully verified | Newer than the build that was tried                |
-| Church and session invitations by link        | Implemented but not fully verified | Automatic opening also waits for a website release |
-| Guests without an account                     | Implemented but not fully verified | Their Bible needs the API release                  |
-| Push notifications                            | Blocked by external configuration  | Needs the migration, API release and Firebase      |
-| Sharing the phone's own screen                | Not implemented                    | Phones can watch a shared screen                   |
-| Billing                                       | Not implemented                    | On purpose: plans stay on the website              |
+| Feature                                       | Status                             | Note                                                          |
+| --------------------------------------------- | ---------------------------------- | ------------------------------------------------------------- |
+| Introduction, church home                     | Complete and verified              | Light and dark                                                |
+| Password sign-in                              | Complete and verified              |                                                               |
+| Email code sign-in                            | Blocked by external configuration  | The email template needs `{{ .Token }}`                       |
+| Sign-up, forgotten and changed password       | Implemented but not fully verified | Emails not followed end to end                                |
+| Schedule tab                                  | Implemented but not fully verified | All pages open; "I'm coming" and reminders not tried          |
+| Library and People tabs, switching church     | Complete and verified              | Two churches, each with its own people and recordings         |
+| Bible, notes and bookmarks                    | Implemented but not fully verified | Passage text loads; notes and bookmarks not tried             |
+| Finding and joining a church, registering one | Implemented but not fully verified | Register form seen, nothing submitted                         |
+| Notifications page and choices                | Implemented but not fully verified | Page seen; choices not changed                                |
+| Notification links, signed in or out          | Implemented but not fully verified | Links work with the app open and closed; signed out not tried |
+| Manage tab and audit log                      | Implemented but not fully verified | Every page opens; only making and ending a session was tried  |
+| Attendance as a spreadsheet                   | Complete and verified              | Share sheet opens with the named file; nothing was sent       |
+| Live room                                     | Implemented but not fully verified | Opened and ended; see section 4                               |
+| Quizzes                                       | Implemented but not fully verified | Needs a room with several people                              |
+| Volume control, sound player, louder playback | Implemented but not fully verified | Sound player and Loudness work; the room volume is not tried  |
+| Church and session invitations by link        | Implemented but not fully verified | Broken links explained; a real invitation not tried           |
+| Guests without an account                     | Implemented but not fully verified | Their Bible needs the API release                             |
+| Push notifications                            | Blocked by external configuration  | Needs the migration, API release and Firebase                 |
+| Sharing the phone's own screen                | Not implemented                    | Phones can watch a shared screen                              |
+| Billing                                       | Not implemented                    | On purpose: plans stay on the website                         |
 
 ## 2. What changed in this round
 
@@ -72,14 +72,27 @@ The app has no automated tests of its own, and no lint script.
 
 ## 4. Tried on a phone (Samsung Galaxy A12s, Android 13)
 
-Done with an earlier build that has none of section 2's additions: introduction, sign-in, home,
-Schedule, Bible page, Manage, audit log, the forms for planning a session and registering a
-church. A session was created, started, joined and ended from the phone.
+With the build made on 24 December 2026, signed in as an owner of two churches:
 
-Not checked: camera picture, sound, chat, the Bible in the room, and a second person. App and
-website use the same join address in code, but nobody has yet met across the two.
+- All six tabs, every Manage page, Help, Support, Account, Find a church and Notifications open.
+- Switching church changes the schedule, people and library. Back returns to the last page.
+- Links open the right page with the app open or closed. An unknown church, a made-up page and
+  two invalid invitations each get a clear message.
+- Attendance opens the phone's share sheet with a named spreadsheet.
+- A voice recording plays in the sound player.
+- **Fault found and fixed:** the Loudness control was missing, because release builds renamed two
+  functions it looks up. `modules/loudness/android/consumer-rules.pro` keeps them. The control
+  then appeared at 200% in the next build.
+- **Added:** Attendance opens past sessions, which could not be reached once they ended.
+- Emmaus's own pop-up was seen on the question about deleting a session.
 
-The session called "App test" is ended and still needs deleting.
+With an earlier build, a session was created, started, joined and ended from the phone.
+
+Not checked: camera picture, sound, volume, chat and the Bible in a live room, a second person,
+quizzes, guests and real invitations. App and website use the same join address in code, but
+nobody has yet met across the two.
+
+The session called "App test" in My Church is ended and still needs deleting.
 
 ## 5. Known issues
 
