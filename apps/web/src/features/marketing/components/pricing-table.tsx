@@ -265,7 +265,9 @@ function PriceBlock({
           : !price
             ? "A price that fits your churches."
             : price.perMonth
-              ? `About ${price.perMonth} a month.${price.saving ? ` You save ${price.saving}.` : ""}`
+              ? [`About ${price.perMonth} a month.`, price.saving && `You save ${price.saving}.`]
+                  .filter(Boolean)
+                  .join(" ")
               : "Pay month by month."}
       </p>
     </div>

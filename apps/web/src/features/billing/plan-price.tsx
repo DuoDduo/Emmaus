@@ -97,7 +97,7 @@ export function PeriodSwitch({
             />
             {period.label}
             {period.value === "yearly" && note && (
-              <span className="rounded-pill bg-brand-lime px-2 py-0.5 text-[12px] leading-4 text-brand-night">
+              <span className="rounded-pill bg-brand-lime px-2 py-0.5 text-[12px]/4 text-brand-night">
                 {note}
               </span>
             )}

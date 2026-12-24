@@ -340,7 +340,7 @@ function PlanCard({
             <p className="text-small text-text-2">
               {current
                 ? "With Paystack, the new time is added to what you have left."
-                : `Starts today and replaces ${billing.planName}. Time left on it is not carried over.`}
+                : `Starts today and replaces ${billing.planName}. Time left on it is lost.`}
             </p>
           )}
           {checkout.isError && <ErrorText>{checkout.error.message}</ErrorText>}

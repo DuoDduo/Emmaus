@@ -33,7 +33,7 @@ export function AppDownload() {
               <p className="text-label font-semibold uppercase text-brand-lime">
                 Emmaus for Android
               </p>
-              <h2 className="font-display text-[2.25rem] font-semibold leading-tight lg:text-[3rem]">
+              <h2 className="font-display text-4xl font-semibold leading-tight lg:text-5xl">
                 Want to experience Emmaus on mobile?
               </h2>
               <p className="max-w-xl text-body text-brand-paper/90">
