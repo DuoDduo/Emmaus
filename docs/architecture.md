@@ -223,7 +223,8 @@ planned end.
 Vercel runs no always-on workers, so background work is done by one protected endpoint,
 `POST /api/jobs/tick`, called with `Authorization: Bearer <CRON_SECRET>`. A timer
 inside Supabase (`20261224000300_job_timer.sql`) calls it every 5 minutes. Vercel Cron, once a
-day, and the GitHub Actions workflow `jobs.yml`, every few hours, are spares. Database tables are the queue: each row has a
+day, and the GitHub Actions workflow `jobs.yml`, every few hours, are spares.
+Database tables are the queue: each row has a
 status, attempts, the next attempt time and the last error.
 
 ```mermaid

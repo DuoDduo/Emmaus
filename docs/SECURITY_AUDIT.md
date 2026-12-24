@@ -5,8 +5,8 @@ general is in [SECURITY.md](SECURITY.md).
 
 **In short:** no critical problem was found. One high, three medium and nine low findings were
 fixed in code, each with a test or a check where one was possible. All are live since
-24 December 2026, including the database change for the high one. This audit lowers risk; it does not
-prove that Emmaus has no other weaknesses.
+24 December 2026, including the database change for the high one. This audit lowers risk; it
+does not prove that Emmaus has no other weaknesses.
 
 ## Scope
 
