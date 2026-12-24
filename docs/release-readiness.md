@@ -1,8 +1,8 @@
 # Release readiness
 
 The final check of the website, the API, the database and the phone app, on 24 December 2026.
-Code: branch `final-qa`, made from the live version (`30059db`). **The fixes below are not live
-until that branch is released.**
+The website and API fixes below went live that day as `502983e`; the version before was
+`30059db`. **The app's fixes still need a new Android file.**
 
 ## The answer
 
@@ -54,7 +54,7 @@ The first five have tests that fail on the live version's code and pass now.
 | Website tried refused pages again before saying so | Every error was retried | "Not allowed" and "not found" show at once |
 | The error log could hold a private invitation or guest link | The page address was sent whole | The key is removed first, with a test |
 | A guest was offered "Go back in" after the session ended | The page did not look again | It looks again, and then says the session is over |
-| The API ran in Washington, the database is in Ireland | Vercel's default region | Set to Dublin. **Unproven until a test deployment** |
+| The API ran in Washington, the database is in Ireland | Vercel's default region | Set to Dublin. Seen live: a small database read answers in about 0.3 seconds |
 | App said churches register "on our website", and could not change a note | Out of date; missing | Corrected; added |
 
 ## Tests and build results
@@ -121,7 +121,6 @@ Earlier security findings and fixes are in [SECURITY_AUDIT.md](SECURITY_AUDIT.md
 
 | When | What |
 | --- | --- |
-| Pilot | Release `final-qa`. On its test deployment, first check that the website and `/api/health` open, and that the API answers from `dub1` |
 | Pilot | Make a new Android file, so phones get this stage's app fixes |
 | Pilot | Move each pilot church with over 50 members or 3 leaders to a bigger plan by hand |
 | Pilot | Turn on database backups, or export the database before the pilot |
