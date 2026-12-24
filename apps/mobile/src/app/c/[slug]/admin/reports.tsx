@@ -1,9 +1,11 @@
 import type { PersonAttendance } from "@emmaus/shared";
+import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Select } from "@/components/form";
 import { ShareTableButton } from "@/components/share-table-button";
 import { Badge, Body, Button, Card, Segmented } from "@/components/ui";
+import { useChurchSlug } from "@/features/church/church-slug";
 import {
   useAttendanceReport,
   usePeopleAttendance,
@@ -222,6 +224,7 @@ function History({ profileId, period }: { profileId: string; period: Period }) {
 }
 
 function Sessions({ period }: { period: Period }) {
+  const slug = useChurchSlug();
   const report = useAttendanceReport(period);
   return (
     <Loaded query={report}>
@@ -247,7 +250,21 @@ function Sessions({ period }: { period: Period }) {
                   title={session.title}
                   detail={`${formatDay(session.startsAt)} · ${session.attendees} people`}
                   last={i === sessions.length - 1}
-                />
+                >
+                  {/* The only way back to a session that has ended. */}
+                  <Button
+                    label="Open"
+                    size="sm"
+                    variant="ghost"
+                    accessibilityHint={session.title}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/c/[slug]/admin/sessions/[id]",
+                        params: { slug, id: session.sessionId },
+                      })
+                    }
+                  />
+                </Line>
               ))}
             </Card>
             <Body muted>People counts include guests.</Body>
