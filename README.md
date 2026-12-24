@@ -295,7 +295,8 @@ required setting is missing, and says which one.
 - **Checks** (`.github/workflows/ci.yml`) run on every pull request: Ruff, the API
   tests, Prettier, the website's tests, TypeScript and a production build.
 - **Background jobs** (reminders, emails, media clean-up) run through `/api/jobs/tick`:
-  daily from Vercel Cron and every 10 minutes from `.github/workflows/jobs.yml`.
+  every 5 minutes from a timer in Supabase, with Vercel Cron and
+  `.github/workflows/jobs.yml` as spares.
 - **GitHub Pages** (`.github/workflows/pages.yml`) publishes a static copy of the
   public pages.
 
