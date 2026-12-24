@@ -277,7 +277,8 @@ Limits of this work:
   members), then a full comparison. Storage is shown as hours of video too.
 - Yearly billing, stop and restart renewal, and notices before a plan ends.
 - A full library now stops new live recordings as well as uploads.
-- The contact form sends to the Emmaus inbox instead of opening the visitor's email.
+- The contact form opens a request in the staff console's inbox and emails a notice to
+  emmaushq@outlook.com. Staff reply from the console; the person gets it by email.
 - The home page has the video walkthrough and the Android download. Its picture is generated
   (a made-up person), with the app's real opening screen laid over the phone.
 - Run migration `20261224000400`. Test payments with Paystack and Stripe are still to do.

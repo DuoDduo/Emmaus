@@ -235,7 +235,7 @@ cancelled ones, so a session marked complete leaves the schedule.
 
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
-| POST | `/public/contact` | Anyone | The contact form. Emails the Emmaus inbox |
+| POST | `/public/contact` | Anyone | The contact form. Opens a request in the staff inbox and emails a notice |
 | GET | `/public/orgs?q=` | Anyone | Churches with a public page whose name matches (two letters at least, 20 at most) |
 | POST | `/sessions/:id/complete` | Leader | Before it starts or while live; drops unsent reminders quietly (audited) |
 | DELETE | `/sessions/:id` | Leader | For good; 409 while live or if it has recordings; tells people with a reminder (audited) |

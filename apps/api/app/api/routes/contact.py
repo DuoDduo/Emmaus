@@ -11,6 +11,6 @@ router = APIRouter(prefix="/public", tags=["Support"])
 
 @router.post("/contact", status_code=202)
 async def send_message(body: ContactMessage, db: Db, settings: AppSettings) -> dict[str, bool]:
-    """Queues the message for the Emmaus inbox; it is sent within a few minutes."""
-    await contact.send(db, body, settings.contact_email)
+    """Opens a request in the staff inbox and emails a notice of it."""
+    await contact.send(db, settings, body)
     return {"accepted": True}

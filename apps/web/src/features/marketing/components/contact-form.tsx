@@ -19,7 +19,7 @@ const TOPICS = [
 
 const EMPTY = { name: "", email: "", church: "", topic: TOPICS[0]!, message: "", website: "" };
 
-/** Sends the message to the Emmaus inbox from the page itself; replies come by email. */
+/** Sends the message to the staff inbox from the page itself; replies come by email. */
 export function ContactForm() {
   const me = useMe();
   const [form, setForm] = useState(EMPTY);

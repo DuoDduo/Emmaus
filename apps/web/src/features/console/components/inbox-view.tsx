@@ -24,6 +24,7 @@ import {
 } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
 import { cn } from "@/lib/cn";
+import { SITE } from "@/lib/site";
 import { useDebounced } from "@/lib/use-debounced";
 import {
   type InboxStatus,
@@ -228,7 +229,11 @@ export function TicketView({ id, me }: { id: string; me: StaffMember }) {
             ))}
           </ol>
           {canWork ? (
-            <ReplyBox id={id} requester={data.requesterName} />
+            <ReplyBox
+              id={id}
+              requester={data.requesterName}
+              hasAccount={data.requesterId !== null}
+            />
           ) : (
             <p className="text-small text-text-2">
               Viewers can read requests but not answer them.
@@ -348,7 +353,15 @@ export function TicketView({ id, me }: { id: string; me: StaffMember }) {
   );
 }
 
-function ReplyBox({ id, requester }: { id: string; requester: string }) {
+function ReplyBox({
+  id,
+  requester,
+  hasAccount,
+}: {
+  id: string;
+  requester: string;
+  hasAccount: boolean;
+}) {
   const [body, setBody] = useState("");
   const [internal, setInternal] = useState(false);
   const reply = useStaffReply(id);
@@ -374,7 +387,9 @@ function ReplyBox({ id, requester }: { id: string; requester: string }) {
         hint={
           internal
             ? "Only Emmaus staff see notes."
-            : "They get this by email and see it under Help and support."
+            : hasAccount
+              ? "They get this by email and see it under Help and support."
+              : `They get this by email. If they write back, it goes to ${SITE.contactEmail}.`
         }
         value={body}
         maxLength={5000}

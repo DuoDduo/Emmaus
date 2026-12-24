@@ -1,5 +1,5 @@
 """Support requests: members, leaders and applicants ask from the app, staff answer from
-the console's inbox.
+the console's inbox. The website's contact form lands there too.
 
 Requesters see their own requests and the public replies. Staff also see internal notes,
 who it is assigned to and which team holds it. A staff reply emails the requester; a
@@ -9,7 +9,7 @@ requester's reply emails the assignee, if there is one.
 from datetime import UTC, datetime, timedelta
 from html import escape
 from typing import Any
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from supabase import AsyncClient
 
@@ -180,6 +180,51 @@ async def open_ticket(db: AsyncClient, user: AuthUser, data: SupportTicketCreate
         .execute()
     )
     return await my_ticket(db, user, row["id"])
+
+
+async def open_from_website(
+    db: AsyncClient, *, key: str, name: str, email: str, subject: str, category: str, body: str
+) -> UUID:
+    """A request from someone who is not signed in. The email is only what they typed, so it
+    is never linked to an account. The same `key` twice makes one request."""
+    now = _now()
+    ticket_id = uuid5(NAMESPACE_URL, f"emmaus-contact:{key}")
+    await (
+        db.table("support_tickets")
+        .upsert(
+            {
+                "id": str(ticket_id),
+                "requester_id": None,
+                "requester_name": name,
+                "requester_email": email,
+                "subject": subject,
+                "category": category,
+                "page": "the website's contact form",
+                "updated_at": now,
+                "last_requester_reply_at": now,
+            },
+            on_conflict="id",
+            ignore_duplicates=True,
+        )
+        .execute()
+    )
+    await (
+        db.table("support_messages")
+        .upsert(
+            {
+                "id": str(uuid5(ticket_id, "first")),
+                "ticket_id": str(ticket_id),
+                "author_id": None,
+                "author_name": name,
+                "from_staff": False,
+                "body": body,
+            },
+            on_conflict="id",
+            ignore_duplicates=True,
+        )
+        .execute()
+    )
+    return ticket_id
 
 
 async def requester_reply(
@@ -397,7 +442,16 @@ async def staff_reply(
             values["assignee_id"] = str(staff.id)
     await db.table("support_tickets").update(values).eq("id", str(ticket_id)).execute()
     if not data.internal and current.requester_email:
+        # Someone who wrote from the website has no account to open the conversation with, so
+        # they answer the email itself, which reaches the Emmaus address.
+        has_account = current.requester_id is not None
         link = f"{settings.web_origin}/support?id={ticket_id}"
+        more_html = (
+            f'<a href="{escape(link)}">See the whole conversation or reply</a>'
+            if has_account
+            else "Reply to this email to write back."
+        )
+        more_text = f"Reply here: {link}" if has_account else "Reply to this email to write back."
         await email_outbox.enqueue(
             db,
             to_email=current.requester_email,
@@ -407,16 +461,17 @@ async def staff_reply(
                 f"<p>Hi {escape(current.requester_name)},</p>"
                 f"<p>{escape(data.body).replace(chr(10), '<br>')}</p>"
                 f"<p>{escape(staff.display_name)}, Emmaus support</p>"
-                f'<p><a href="{escape(link)}">See the whole conversation or reply</a></p>'
+                f"<p>{more_html}</p>"
             ),
             text=(
                 f"Hi {current.requester_name},\n\n{data.body}\n\n"
-                f"{staff.display_name}, Emmaus support\n\nReply here: {link}"
+                f"{staff.display_name}, Emmaus support\n\n{more_text}"
             ),
             kind="support.answer",
             idempotency_key=f"support-answer:{ticket_id}:{now}",
             profile_id=current.requester_id,
             from_name="Emmaus support",
+            reply_to=None if has_account else settings.contact_email,
         )
     return await staff_ticket(db, ticket_id)
 
