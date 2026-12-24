@@ -5,6 +5,7 @@ import { supabase } from "./supabase";
 /** Thrown when the API answers with an error status. `message` is safe to show. */
 export class ApiError extends Error {
   constructor(
+    /** HTTP status; 0 when the server could not be reached at all. */
     readonly status: number,
     message: string,
     /** A short machine-readable reason from the API, e.g. "two_step_required". */
@@ -26,7 +27,12 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (init.body) headers.set("Content-Type", "application/json");
   if (data.session) headers.set("Authorization", `Bearer ${data.session.access_token}`);
 
-  const response = await fetch(`${publicEnv.apiUrl}${path}`, { ...init, headers });
+  let response: Response;
+  try {
+    response = await fetch(`${publicEnv.apiUrl}${path}`, { ...init, headers });
+  } catch {
+    throw new ApiError(0, "Could not reach Emmaus. Check your internet connection.");
+  }
   if (response.status === 204) return undefined as T;
 
   const body: unknown = await response.json().catch(() => null);

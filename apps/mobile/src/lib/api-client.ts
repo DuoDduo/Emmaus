@@ -16,6 +16,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Phones wait for a silent server for ever; people should be told and can try again. */
+const TIMEOUT_MS = 30_000;
+
 /** Calls the Emmaus API with the member's sign-in token and returns the JSON body. */
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const { data } = await supabase.auth.getSession();
@@ -26,14 +29,19 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (data.session) headers.set("Authorization", `Bearer ${data.session.access_token}`);
 
   let response: Response;
+  let body: unknown = null;
+  const patience = new AbortController();
+  const timer = setTimeout(() => patience.abort(), TIMEOUT_MS);
   try {
-    response = await fetch(`${env.apiUrl}${path}`, { ...init, headers });
+    response = await fetch(`${env.apiUrl}${path}`, { ...init, headers, signal: patience.signal });
+    if (response.status === 204) return undefined as T;
+    body = await response.json().catch(() => null);
+    if (patience.signal.aborted) throw new Error("Timed out");
   } catch {
     throw new ApiError(0, "Could not reach Emmaus. Check your internet connection.");
+  } finally {
+    clearTimeout(timer);
   }
-  if (response.status === 204) return undefined as T;
-
-  const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const error = (body as ApiErrorBody | null)?.error;
     // This device's sign-in was ended (signed out elsewhere, or expired): try a refresh,

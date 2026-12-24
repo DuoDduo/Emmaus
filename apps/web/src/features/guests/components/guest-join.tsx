@@ -36,7 +36,15 @@ export function GuestJoin({ token }: { token: string }) {
     [ask, setPass],
   );
 
-  const onLeft = useCallback((removed: boolean) => setLeft(removed ? "removed" : "left"), []);
+  const { refetch } = preview;
+  const onLeft = useCallback(
+    (removed: boolean) => {
+      setLeft(removed ? "removed" : "left");
+      // It may have ended for everyone: the page then says so instead of "Go back in".
+      void refetch();
+    },
+    [refetch],
+  );
 
   if (preview.isPending || !loaded) return <LoadingText />;
   if (preview.isError) {

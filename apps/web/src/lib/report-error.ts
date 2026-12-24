@@ -1,3 +1,4 @@
+import { withoutLinkKey } from "@emmaus/shared";
 import { publicEnv } from "./env";
 
 const sent = new Set<string>();
@@ -17,7 +18,7 @@ export function reportError(error: unknown, where?: string): void {
     const body = {
       kind: err.name.slice(0, 120) || "Error",
       message: (err.message || String(error)).slice(0, 500),
-      location: (where ?? window.location.pathname).slice(0, 300),
+      location: withoutLinkKey(where ?? window.location.pathname).slice(0, 300),
       detail: (err.stack ?? "").slice(0, 4000),
     };
     void fetch(`${publicEnv.apiUrl}/public/errors`, {
