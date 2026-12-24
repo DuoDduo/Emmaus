@@ -184,7 +184,7 @@ There are no always-on workers. The database is the queue, and a scheduler calls
 `/api/jobs/tick`, which sends due reminders and then queued emails (with retries).
 
 - **Supabase** calls it every 5 minutes and is the one to rely on. Open **Integrations >
-  Vault > Add new secret**, name it `cron_secret`, and give it the same value as
+  Vault > Add new secret**, name it `cron_secret` (small letters), and give it the same value as
   `CRON_SECRET` in Vercel. Then run `supabase/migrations/20261224000300_job_timer.sql`.
   If your address is not `emmaus-one.vercel.app`, change `app_url` in the Vault.
 - **Vercel Cron** (in `vercel.json`) calls it once a day; Vercel's Hobby plan allows
