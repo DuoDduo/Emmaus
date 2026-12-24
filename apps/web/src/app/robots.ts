@@ -9,7 +9,15 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/c/", "/account", "/churches", "/platform", "/invite/", "/reset-password"],
+      disallow: [
+        "/c/",
+        "/account",
+        "/churches",
+        "/platform",
+        "/invite/",
+        "/guest/",
+        "/reset-password",
+      ],
     },
     sitemap: `${SITE.url}/sitemap.xml`,
   };

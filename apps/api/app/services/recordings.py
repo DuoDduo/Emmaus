@@ -30,6 +30,7 @@ from app.core.constants import (
     UPLOAD_URL_TTL_SECONDS,
 )
 from app.core.errors import AppError, not_found
+from app.core.rows import all_rows
 from app.schemas.recording import (
     Chapter,
     ChapterCreate,
@@ -303,8 +304,10 @@ async def _require_storage(db: AsyncClient, org_id: UUID, extra_bytes: int) -> N
     limit_gb = (await entitlements.plan_limits(db, org_id)).get("storage_gb")
     if limit_gb is None:
         return
-    result = await db.table("recordings").select("size_bytes").eq("org_id", str(org_id)).execute()
-    used = sum(row.get("size_bytes") or 0 for row in result.data)
+    files = await all_rows(
+        lambda: db.table("recordings").select("size_bytes").eq("org_id", str(org_id)), "id"
+    )
+    used = sum(row.get("size_bytes") or 0 for row in files)
     if used + extra_bytes > limit_gb * GB:
         raise AppError(
             403, f"Your church's plan includes {limit_gb} GB of media storage. Upgrade for more."

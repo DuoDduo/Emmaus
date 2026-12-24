@@ -51,6 +51,9 @@ flowchart TD
   (`CurrentUser`) and role checks (`Leader`).
 - **Services hold the rules** and talk to the database. They raise `AppError`
   with a message a person can understand.
+- **Lists that can grow** (members, attendance, answers) are read with `all_rows` from
+  `core/rows.py`. Supabase answers with at most 1,000 rows and does not say it left any out.
+  Long lists of ids go through `chunks`, and notices to many people through `notify_many`.
 - **Pure logic is separate** so it can be tested without a database
   (see `services/quiz_scoring.py` and `tests/test_quiz_scoring.py`).
 

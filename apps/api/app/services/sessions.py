@@ -335,8 +335,9 @@ async def end_stale(db: AsyncClient, livekit: Any) -> dict[str, int]:
             )
             if people.participants:
                 continue  # still going: leave it live
-        except api.TwirpError:
-            pass  # no such room: nobody is in it
+        except api.TwirpError as exc:
+            if exc.code != api.TwirpErrorCode.NOT_FOUND:
+                continue  # LiveKit could not say who is there: look again at the next run
         await (
             db.table("sessions")
             .update({"status": "ended"})

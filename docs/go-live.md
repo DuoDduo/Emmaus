@@ -166,7 +166,7 @@ which providers are set up (yes or no, never keys).
 Verify a sender in Brevo, create an API key, then in Vercel set `BREVO_API_KEY`,
 `EMAIL_FROM_ADDRESS` (the verified sender) and `EMAIL_FROM_NAME`. Redeploy.
 **Check:** send an announcement from **Manage > Announcements**; it arrives within
-about 10 minutes (the next job run) and `/platform` shows the job run as ok.
+about 5 minutes (the next job run) and `/platform` shows the job run as ok.
 
 ## 9. Scripture (API.Bible)
 

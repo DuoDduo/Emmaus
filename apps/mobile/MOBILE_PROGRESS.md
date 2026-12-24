@@ -71,6 +71,21 @@ phones receiving notices.
 
 The app has no automated tests of its own, and no lint script.
 
+### Final check of the whole platform, later on 24 December
+
+The results for the website, the API and the app are in `docs/release-readiness.md`. In the app:
+
+- A silent server is given up on after 30 seconds, with "Could not reach Emmaus" and Try again.
+- Nothing is asked of the server while the app is in the background. Coming back reads again.
+- A screen that breaks shows a message with Try again, and is reported to the staff console.
+- A saved Bible note can be changed, as on the website.
+- Sign-up no longer says a church can only be registered on the website.
+- Manage says that uploading and editing recordings is done on the website.
+
+These pass the type check and are in the Android bundle. **They need a new build, and none has
+been seen on a phone.** On the phone's present build, closing and opening the app again took 1.6
+seconds and the person was still signed in.
+
 ## 4. Tried on a phone (Samsung Galaxy A12s, Android 13)
 
 With the build made on 24 December 2026, signed in as an owner of two churches:
@@ -123,8 +138,6 @@ has been seen on a phone.
 
 ## 5. Known issues
 
-- A guest on the website is still offered "Go back in" after a session has ended. It only
-  answers that the session is no longer running.
 - No iPhone build has been made or tried.
 - Louder recordings work on Android only, through `modules/loudness`.
 - Android draws its own permission questions and share sheet. Apps cannot restyle them.

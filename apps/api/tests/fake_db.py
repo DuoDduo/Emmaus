@@ -1,7 +1,7 @@
 """A small in-memory stand-in for the Supabase client, for tests only.
 
 It supports the query-builder calls the services use (select, eq, neq, gte, lte,
-is_, order, limit, insert, update, upsert, delete, execute).
+is_, order, limit, range, insert, update, upsert, delete, execute).
 
 Like Postgres, it fills in column defaults on insert (TABLE_DEFAULTS), and it
 resolves simple embeds such as "organizations(name)" through RELATIONS. Other
@@ -15,6 +15,9 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
+
+# Supabase answers with at most this many rows and does not say it left some out.
+MAX_ROWS = 1000
 
 _TICKET_NUMBERS = itertools.count(1)
 
@@ -151,8 +154,9 @@ class Query:
         self.db, self.table = db, table
         self.filters: list[Any] = []
         self.op, self.payload, self.count = "select", None, False
-        self.sort: tuple[str, bool] | None = None
-        self.max_rows: int | None = None
+        self.sort: list[tuple[str, bool]] = []
+        self.first_row = 0
+        self.max_rows = MAX_ROWS
         self.conflict: list[str] = []
         self.ignore_duplicates = False
         self.embeds: list[tuple[str, str | None]] = []
@@ -246,12 +250,16 @@ class Query:
         return self
 
     def order(self, column: str, desc: bool = False) -> "Query":
-        self.sort = (column, desc)
+        self.sort.append((column, desc))
         return self
 
     def limit(self, rows: int) -> "Query":
-        self.max_rows = rows
+        self.max_rows = min(rows, MAX_ROWS)
         return self
+
+    def range(self, start: int, end: int) -> "Query":
+        self.first_row = start
+        return self.limit(end - start + 1)
 
     # Writing ---------------------------------------------------------------
     def insert(self, rows: Any) -> "Query":
@@ -262,10 +270,8 @@ class Query:
         self.op, self.payload = "update", values
         return self
 
-    def upsert(
-        self, row: dict[str, Any], on_conflict: str = "", ignore_duplicates: bool = False
-    ) -> "Query":
-        self.op, self.payload = "upsert", [row]
+    def upsert(self, rows: Any, on_conflict: str = "", ignore_duplicates: bool = False) -> "Query":
+        self.op, self.payload = "upsert", rows if isinstance(rows, list) else [rows]
         self.conflict = [c.strip() for c in on_conflict.split(",") if c.strip()]
         self.ignore_duplicates = ignore_duplicates
         return self
@@ -289,15 +295,18 @@ class Query:
             rows.extend(added)
             return Result(data=[dict(row) for row in added])
         if self.op == "upsert":
-            row = self.payload[0]
-            existing = [r for r in rows if all(_same(r.get(c), row.get(c)) for c in self.conflict)]
-            if existing:
-                if not self.ignore_duplicates:
-                    existing[0].update(row)
-                return Result(data=[dict(existing[0])])
-            added = self.db.new_row(row, self.table)
-            rows.append(added)
-            return Result(data=[dict(added)])
+            written = []
+            for row in self.payload:
+                match = [
+                    r for r in rows if all(_same(r.get(c), row.get(c)) for c in self.conflict)
+                ]
+                if not match:
+                    match = [self.db.new_row(row, self.table)]
+                    rows.append(match[0])
+                elif not self.ignore_duplicates:
+                    match[0].update(row)
+                written.append(dict(match[0]))
+            return Result(data=written)
         matching = self._matching()
         if self.op == "update":
             for row in matching:
@@ -307,12 +316,10 @@ class Query:
             self.db.tables[self.table] = [r for r in rows if r not in matching]
             return Result(data=[dict(row) for row in matching])
 
-        if self.sort:
-            column, desc = self.sort
+        for column, desc in reversed(self.sort):
             matching = sorted(matching, key=lambda r: str(r.get(column)), reverse=desc)
         total = len(matching)
-        if self.max_rows is not None:
-            matching = matching[: self.max_rows]
+        matching = matching[self.first_row : self.first_row + self.max_rows]
         return Result(
             data=[self._embed(row) for row in matching], count=total if self.count else None
         )

@@ -17,17 +17,21 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AnimatedSplash } from "@/components/animated-splash";
+import { CrashScreen } from "@/components/crash-screen";
 import { Dialogs } from "@/components/dialog";
 import { Body, Card, Screen, Title } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/features/auth/auth-provider";
 import { listenForPush, refreshPush, takeOpeningLink } from "@/features/notifications/push";
 import { goAfterSignIn } from "@/lib/after-sign-in";
 import { ApiError } from "@/lib/api-client";
+import "@/lib/app-focus";
 import { missingEnv } from "@/lib/env";
 import { appPath, followLink, openLink } from "@/lib/links";
 import { fonts, useTheme } from "@/lib/theme";
 
 void SplashScreen.preventAutoHideAsync();
+
+export { CrashScreen as ErrorBoundary };
 
 export default function RootLayout() {
   const [queryClient] = useState(

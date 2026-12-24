@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ErrorReporter } from "@/components/layout/error-reporter";
 import { DialogProvider } from "@/components/ui/dialog-provider";
 import { UndoProvider } from "@/components/ui/undo";
+import { ApiError } from "@/lib/api-client";
 import { supabase } from "@/lib/supabase";
 
 /** App-wide client providers. One QueryClient per browser tab. */
@@ -13,7 +14,14 @@ export function Providers({ children }: { children: ReactNode }) {
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { staleTime: 30_000, refetchOnWindowFocus: true },
+          queries: {
+            staleTime: 30_000,
+            refetchOnWindowFocus: true,
+            // "Not allowed" and "not found" will not change by asking again: say so at once.
+            retry: (count, error) =>
+              !(error instanceof ApiError && error.status >= 400 && error.status < 500) &&
+              count < 2,
+          },
         },
       }),
   );

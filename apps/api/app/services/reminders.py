@@ -212,6 +212,19 @@ async def _profile(db: AsyncClient, profile_id: str) -> dict[str, Any] | None:
     return result.data[0] if result.data else None
 
 
+async def _is_active_member(db: AsyncClient, org_id: str, profile_id: str) -> bool:
+    """Someone suspended or removed since they asked gets nothing more from the church."""
+    result = await (
+        db.table("organization_members")
+        .select("status")
+        .eq("org_id", str(org_id))
+        .eq("profile_id", str(profile_id))
+        .limit(1)
+        .execute()
+    )
+    return bool(result.data) and result.data[0]["status"] == "active"
+
+
 async def _org(db: AsyncClient, org_id: str, cache: dict[str, Any]) -> dict[str, Any] | None:
     if org_id not in cache:
         result = await (
@@ -276,6 +289,7 @@ async def deliver_due(
         session = await _session(db, str(row["org_id"]), str(row["session_id"]))
         recipient = await _profile(db, row["profile_id"])
         usable = org and org["status"] == "active" and recipient
+        usable = usable and await _is_active_member(db, org["id"], row["profile_id"])
         if not usable or not session or session["status"] not in ("scheduled", "live"):
             counts["skipped"] += 1
             continue

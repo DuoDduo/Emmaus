@@ -19,3 +19,4 @@ export * from "./schemas/reminder";
 export * from "./schemas/session";
 export * from "./schemas/study-question";
 export * from "./schemas/console";
+export * from "./private-path";

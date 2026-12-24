@@ -13,7 +13,7 @@ type Method = "password" | "link";
 type Status = "idle" | "sending" | "sent" | "reset-sent";
 
 const TEXT_BUTTON =
-  "self-start text-small font-semibold text-action underline-offset-4 hover:underline";
+  "min-h-6 self-start text-small font-semibold text-action underline-offset-4 hover:underline";
 
 /**
  * Sign-in for people who already joined: email and password, or a one-time link by

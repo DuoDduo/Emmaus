@@ -16,6 +16,7 @@ from supabase import AsyncClient
 
 from app.core.config import Settings
 from app.core.errors import AppError, not_found
+from app.core.rows import chunks
 from app.schemas.platform import (
     Health,
     JobStatus,
@@ -91,8 +92,12 @@ async def list_churches(db: AsyncClient, search: str = "") -> list[PlatformChurc
         for row in result.data
         if not needle or needle in row["name"].lower() or needle in row["slug"].lower()
     ]
-    subs = await db.table("subscriptions").select("org_id, plan_id").execute()
-    plans = {row["org_id"]: row["plan_id"] for row in subs.data}
+    plans: dict[str, str] = {}
+    for ids in chunks([row["id"] for row in rows]):
+        subs = await (
+            db.table("subscriptions").select("org_id, plan_id").in_("org_id", ids).execute()
+        )
+        plans |= {row["org_id"]: row["plan_id"] for row in subs.data}
     applicant_ids = sorted({row["created_by"] for row in rows if row.get("created_by")})
     applicants: dict[str, dict[str, Any]] = {}
     if applicant_ids:

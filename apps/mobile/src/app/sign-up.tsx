@@ -37,8 +37,8 @@ const PATHS: { value: Path; title: string; body: string }[] = [
     value: "church",
     title: "Register a church",
     body:
-      "For pastors and church leaders. Next you add your church's details on our website, " +
-      "and Emmaus reviews it.",
+      "For pastors and church leaders. Next you add your church's details, and Emmaus " +
+      "reviews it.",
   },
 ];
 
@@ -95,7 +95,8 @@ export default function SignUp() {
           </Body>
           <Body muted>
             {path === "church"
-              ? "The link opens our website, where you add your church's details."
+              ? "Then add your church's details on the page it opens, or sign in here and choose " +
+                "Register a church."
               : "Then sign in here to find your church and ask to join."}
           </Body>
           <Body muted>Can't see it? Look in your spam or promotions folder.</Body>

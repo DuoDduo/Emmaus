@@ -30,7 +30,8 @@ not depend on it and deploys exactly as before.
   join there with a name and email, no account. Notifications lead to the right page.
 - **Attendance** can be saved or sent as a spreadsheet, with the same columns as the website.
 
-Only on the website: paying for a plan, and Emmaus staff pages.
+Only on the website: paying for a plan, uploading recordings and editing their titles, chapters
+and series, and Emmaus staff pages. Manage says so to leaders.
 
 ## Before anyone can sign in with a code
 
