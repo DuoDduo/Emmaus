@@ -55,6 +55,9 @@ jobs:
       - name: Formatting
         run: pnpm exec prettier --check "apps/web/src/**/*.{ts,tsx,css}" "packages/shared/src/**/*.ts"
 
+      - name: Tests
+        run: pnpm test:web
+
       - name: Types
         run: pnpm typecheck
 

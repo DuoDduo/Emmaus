@@ -9,8 +9,25 @@ import type { NextConfig } from "next";
  */
 const isStaticExport = process.env.NEXT_OUTPUT === "export";
 
+/** Sent with every page. Emmaus is never shown inside another website, where a person could
+ * be tricked into pressing its buttons; only Emmaus itself may ask for camera and sound. */
+const securityHeaders = [
+  { key: "X-Frame-Options", value: "DENY" },
+  {
+    key: "Content-Security-Policy",
+    value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+  },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(self), microphone=(self), display-capture=(self), geolocation=()",
+  },
+];
+
 const config: NextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
   // The shared package ships TypeScript source, so Next compiles it too.
   transpilePackages: ["@emmaus/shared"],
   ...(isStaticExport
@@ -24,6 +41,9 @@ const config: NextConfig = {
         trailingSlash: true,
       }
     : {
+        async headers() {
+          return [{ source: "/:path*", headers: securityHeaders }];
+        },
         // Pages from before Emmaus served many churches now live under /c/{slug}.
         async redirects() {
           return [

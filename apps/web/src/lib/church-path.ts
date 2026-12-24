@@ -9,7 +9,19 @@ export function churchApi(slug: string, path = ""): string {
   return `/orgs/${encodeURIComponent(slug)}${path}`;
 }
 
-/** Only same-site paths are allowed as a "come back here" target after sign-in. */
+const HERE = "https://emmaus.invalid";
+
+/**
+ * Only same-site paths are allowed as a "come back here" target after sign-in. The browser's
+ * own reading decides, as it takes "/\site.com" and "/<tab>/site.com" for another website.
+ */
 export function safeNext(next: string | null | undefined, fallback = "/churches"): string {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : fallback;
+  if (!next?.startsWith("/")) return fallback;
+  try {
+    const { origin, pathname, search, hash } = new URL(next, HERE);
+    if (origin !== HERE || pathname.startsWith("//")) return fallback;
+    return pathname + search + hash;
+  } catch {
+    return fallback;
+  }
 }
