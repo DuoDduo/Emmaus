@@ -44,7 +44,9 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation(_: Request, exc: RequestValidationError) -> JSONResponse:
-        return _error(422, "Some fields are not valid", issues=exc.errors())
+        # What was typed is left out: it could be sent on to a log along with the error.
+        issues = [{key: issue[key] for key in ("type", "loc", "msg")} for issue in exc.errors()]
+        return _error(422, "Some fields are not valid", issues=issues)
 
     @app.exception_handler(StarletteHTTPException)
     async def handle_http(_: Request, exc: StarletteHTTPException) -> JSONResponse:
