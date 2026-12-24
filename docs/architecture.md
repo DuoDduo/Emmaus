@@ -245,6 +245,9 @@ flowchart LR
   idempotency key so the same email is not queued twice.
 - **Media clean-up** deletes library items past their keep date on the Free plan.
 
+A run keeps sending until nothing is due or 40 seconds have passed, so a large church's
+emails do not wait for the next run. People who left a church or are suspended get no reminder.
+
 The staff console's overview warns when no job has run for 30 minutes.
 
 ## Help, support and errors
@@ -272,8 +275,9 @@ Unexpected errors are grouped by a fingerprint (the kind of error and where it
 happened, with numbers and ids taken out). Errors come from two places:
 
 - **The API:** the error handler records every unexpected error before answering 500.
-- **Browsers:** the website sends errors it catches to `POST /public/errors`, at most
-  10 per page and 50 new kinds an hour.
+- **Browsers and phones:** the website and the app send errors they catch to
+  `POST /public/errors`, at most 10 per page and 50 new kinds an hour. The key inside an
+  invitation or guest link is taken out first (`packages/shared/src/private-path.ts`).
 
 A new error, or one marked fixed that comes back, emails owners, admins and the
 Engineering team once.
@@ -298,6 +302,9 @@ staff ends their access at once, because every staff request checks the staff li
 | Local | localhost:3000 and localhost:4000 | Supabase in Docker, or a free Supabase project | LiveKit Cloud (development keys) |
 | Preview | A Vercel preview for each pull request | Whatever Vercel's Preview settings point to | Whatever Vercel's Preview settings point to |
 | Production | Vercel, from the main branch (web at `/`, API at `/api`) | Supabase project in the Emmaus organization | LiveKit Cloud; stage 1 of the [scaling plan](scaling-plan.md) weighs moving to our own servers |
+
+The database is in Ireland (AWS `eu-west-1`), so `vercel.json` runs the API beside it, in
+Dublin (`dub1`). One page can need several database reads, so the distance matters.
 
 Database changes are SQL files in `supabase/migrations/`, run in order in the Supabase
 SQL Editor before the code that needs them is merged.

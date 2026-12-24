@@ -264,6 +264,22 @@ payment failed, or more than 3 days past its paid-until date), the free plan's l
 apply until it is renewed. Paystack payments here are one month at a time; there is
 no automatic Paystack renewal yet.
 
+### Giving a church a bigger plan by hand
+
+Every church starts on Free: 50 members and 3 leaders. Until payments are switched on, or for a
+church that pays another way, change its plan in the Supabase SQL editor. The staff console shows
+a church's plan but cannot change it. Use the church's address name and one of `growth`, `church`
+or `enterprise`:
+
+```sql
+insert into subscriptions (org_id, plan_id, status, current_period_end)
+select id, 'church', 'active', null from organizations where slug = 'grace'
+on conflict (org_id) do update
+set plan_id = excluded.plan_id, status = 'active', current_period_end = null;
+```
+
+With no end date the plan does not run out by itself.
+
 ## Staff console (Emmaus staff)
 
 Staff work from the staff console at `/platform`: an overview, the support inbox, the

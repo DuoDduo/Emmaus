@@ -1,16 +1,17 @@
 # Engineering progress
 
 The living record of what has been built. A new session should read this first, then
-[scaling-plan.md](scaling-plan.md) for what comes next. Last updated: 22 December 2026.
+[scaling-plan.md](scaling-plan.md) for what comes next. Last updated: 24 December 2026.
+What is ready, and what is not: [release-readiness.md](release-readiness.md).
 
 ## Current state
 
 Emmaus is live on Vercel from the main branch, with its database on Supabase. Every
 change since 21 December 2026 has gone through a pull request with automatic checks,
-and all database migrations up to `20261222000200_staff_console.sql` have been run on
+and all database migrations up to `20261224000300_job_timer.sql` have been run on
 the production database.
 
-- **API tests:** 348 passing, with Ruff, Prettier, TypeScript and a production build
+- **API tests:** 391 passing, with Ruff, Prettier, TypeScript and a production build
   checked on every pull request (`.github/workflows/ci.yml`).
 - **Next:** stage 1 of the [scaling plan](scaling-plan.md), getting ready for 5,000
   users. It waits on the owner's decisions listed there.
@@ -41,8 +42,11 @@ the production database.
   our own servers before 5,000 users.
 - **Large services** use meeting rooms, which suit about 100 viewers each; a broadcast
   mode (HLS) is planned for stage 3 of the scaling plan.
-- **Background jobs** run every 10 minutes at best (GitHub Actions), and once a day from
-  Vercel Cron on the Hobby plan.
+- **Background jobs** run every 5 minutes from a timer in Supabase. GitHub Actions and Vercel
+  Cron are spares.
+- **Plans:** no prices or payment keys are set on the live site, so every church is on Free (50
+  members, 3 leaders). Staff cannot change a plan on screen: see
+  [setup.md](setup.md), "Giving a church a bigger plan by hand".
 - **Backups:** the Supabase free plan has no daily backups; Supabase Pro is the first
   decision in the scaling plan.
 - **Room updates** arrive as LiveKit data messages, with a 60-second fallback poll; they
@@ -59,7 +63,8 @@ and is kept for reference. Some of its "next" lists are now done.
 ### Enterprise phases (21 December 2026)
 
 **Enterprise mandate (21 December 2026): all seven phases built and committed.**
-Nothing has been pushed. No migration has been run on a real database yet.
+On that day nothing had been pushed and no migration had been run on a real database.
+Both have happened since.
 
 | Phase | Commit | What is in it |
 | --- | --- | --- |

@@ -313,6 +313,7 @@ required setting is missing, and says which one.
 | [docs/api.md](docs/api.md) | Every endpoint, who can call it, and the room messages |
 | [docs/product-spec.md](docs/product-spec.md) | Who uses Emmaus, every screen, and the permission matrix |
 | [docs/scaling-plan.md](docs/scaling-plan.md) | Growing from 5,000 to 1 million users: stages, costs, prices, team, risks |
+| [docs/release-readiness.md](docs/release-readiness.md) | What was tested before release, what is unfinished, and what the owner must do |
 | [docs/progress.md](docs/progress.md) | What has been built and merged, and what is next |
 | [docs/roadmap.md](docs/roadmap.md) | The build phases and their status |
 | [docs/brand.md](docs/brand.md) | Colours, type, logo use and the contrast checks |
