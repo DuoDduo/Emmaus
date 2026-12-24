@@ -5,11 +5,19 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 
-from app.api.deps import CurrentUser, Db, OrgLeader, OrgMember, OrgPastor, get_current_user
+from app.api.deps import (
+    CurrentUser,
+    Db,
+    LiveKit,
+    OrgLeader,
+    OrgMember,
+    OrgPastor,
+    get_current_user,
+)
 from app.core.errors import AppError, not_found
 from app.schemas.common import ApiModel
 from app.schemas.profile import Member, RoleUpdate
-from app.services import members, organizations
+from app.services import live_room, members, organizations
 
 router = APIRouter(
     prefix="/orgs/{org_slug}", tags=["Members"], dependencies=[Depends(get_current_user)]
@@ -38,9 +46,11 @@ async def set_role(profile_id: UUID, body: RoleUpdate, ctx: OrgPastor, db: Db):
 
 
 @router.delete("/members/{profile_id}", status_code=204)
-async def remove_member(profile_id: UUID, ctx: OrgMember, db: Db) -> None:
-    """Remove someone (admins), or leave the church (anyone, for themselves)."""
+async def remove_member(profile_id: UUID, ctx: OrgMember, db: Db, livekit: LiveKit) -> None:
+    """Remove someone (pastors and above), or leave the church (anyone, for themselves).
+    They also leave any live room of the church they are in."""
     await members.remove(db, ctx.org_id, ctx.user, ctx.role, profile_id)
+    await live_room.leave_live_rooms(db, livekit, ctx.org_id, profile_id)
 
 
 @router.post("/members/{profile_id}/approve", status_code=204)

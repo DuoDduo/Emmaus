@@ -6,6 +6,9 @@ email, without an Emmaus account (for example visitors who are not church member
 - Guests go through the same waiting room as members: with a waiting room a leader lets
   them in; without one they go straight in. A guest a leader removed or turned away can
   ask again and waits for a leader's decision.
+- An email address is not proof of who someone is. Behind a waiting room, asking again
+  with an email that was let in means waiting again, unless the browser also sends the
+  key it was given: otherwise anyone who knew a guest's email could walk in as them.
 - The browser gets a private key once and sends it with every guest call; only a hash
   of it is stored. The same email asking again gets a new key (one row per email).
 - In the room a guest's identity is "guest_<id>" and their name shows as "Name (guest)".
@@ -53,6 +56,10 @@ def _hash(key: str) -> str:
     return hashlib.sha256(key.encode()).hexdigest()
 
 
+def _key_matches(guest: dict[str, Any], key: str | None) -> bool:
+    return bool(key) and hmac.compare_digest(guest["key_hash"], _hash(key))
+
+
 async def _session(db: AsyncClient, token: str) -> dict[str, Any]:
     """The session a share link points to, if it takes guests and is still running."""
     result = await (
@@ -73,8 +80,11 @@ async def _session(db: AsyncClient, token: str) -> dict[str, Any]:
     return session
 
 
-async def request(db: AsyncClient, token: str, data: GuestRequest) -> GuestPass:
-    """A guest asks to join. Returns their pass (with a fresh private key)."""
+async def request(
+    db: AsyncClient, token: str, data: GuestRequest, current_key: str | None = None
+) -> GuestPass:
+    """A guest asks to join. Returns their pass (with a fresh private key). `current_key`
+    is the one they already hold, when they are coming back."""
     session = await _session(db, token)
     email = data.email.lower()
     key = secrets.token_urlsafe(32)
@@ -91,7 +101,8 @@ async def request(db: AsyncClient, token: str, data: GuestRequest) -> GuestPass:
 
     if existing:
         status = existing["status"]
-        if status in ("denied", "removed"):
+        unproven = not open_door and not _key_matches(existing, current_key)
+        if status in ("denied", "removed") or unproven:
             status = "waiting"  # asking again; a leader decides
         values = {"display_name": data.name, "key_hash": _hash(key), "status": status}
         if status == "waiting" and existing["status"] != "waiting":
@@ -155,7 +166,7 @@ async def _guest(
         .execute()
     )
     guest = found.data[0] if found.data else None
-    if not guest or not key or not hmac.compare_digest(guest["key_hash"], _hash(key)):
+    if not guest or not _key_matches(guest, key):
         raise AppError(401, "This guest pass is not valid. Enter your name and email again.")
     return session, guest
 

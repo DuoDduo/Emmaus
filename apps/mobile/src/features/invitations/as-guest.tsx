@@ -6,7 +6,7 @@ import { EMAIL_PATTERN } from "@/features/auth/password-rules";
 import { ChurchSlugProvider } from "@/features/church/church-slug";
 import { canHoldRooms, NoRoomsHere } from "@/features/room/can-hold-rooms";
 import { guestCall, GuestProvider, linkApi } from "@/features/room/guest";
-import { errorMessage, send } from "@/lib/api-client";
+import { api, errorMessage } from "@/lib/api-client";
 import { SessionInvitationPage } from "./parts";
 
 /** Joining one session without an account: a name and an email, the wait for a host, and
@@ -32,9 +32,11 @@ export function AsGuest({
 
   const ask = useMutation({
     mutationFn: () =>
-      send<GuestPass>("POST", `${linkApi(token)}/guests`, {
-        name: name.trim(),
-        email: email.trim(),
+      api<GuestPass>(`${linkApi(token)}/guests`, {
+        method: "POST",
+        // Someone coming back shows the key they have, so they need not wait again.
+        headers: pass && { "X-Guest-Key": pass.key },
+        body: JSON.stringify({ name: name.trim(), email: email.trim() }),
       }),
     onSuccess: (next) => {
       setLeft(undefined);

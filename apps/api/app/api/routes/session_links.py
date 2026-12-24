@@ -40,9 +40,10 @@ async def accept_link(token: Token, user: CurrentUser, db: Db):
 
 
 @public_router.post("/{token}/guests", response_model=GuestPass, status_code=201)
-async def ask_to_join_as_guest(token: Token, body: GuestRequest, db: Db):
-    """Join this session as a guest with a name and email. Never makes them a member."""
-    return await guests.request(db, token, body)
+async def ask_to_join_as_guest(token: Token, body: GuestRequest, db: Db, key: GuestKey = None):
+    """Join this session as a guest with a name and email. Never makes them a member.
+    Someone coming back sends the key they have, so they need not wait again."""
+    return await guests.request(db, token, body, key)
 
 
 @public_router.post("/{token}/guests/{guest_id}/join", response_model=GuestJoinResult)
