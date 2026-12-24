@@ -256,6 +256,29 @@
   }
 }
 
+/* The large name in the footer: pale, then lime, then forest, then pale again. */
+.emmaus-wordmark-letter {
+  color: color-mix(in srgb, var(--color-action) 14%, transparent);
+  animation: wordmark-colour 10s ease-in-out infinite;
+}
+
+@keyframes wordmark-colour {
+  25%,
+  40% {
+    color: var(--em-lime);
+  }
+  60%,
+  75% {
+    color: var(--em-forest);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .emmaus-wordmark-letter {
+    animation: none;
+  }
+}
+
 /* LiveKit's video tiles and control bar in Emmaus colours and type, instead of its
    default blue and system font. Scoped to the room so nothing else changes. */
 .emmaus-room[data-lk-theme="default"] {

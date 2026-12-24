@@ -270,3 +270,15 @@ Limits of this work:
   an hour), grouped by language, with `API_BIBLE_BIBLE_ID` (or the KJV) as the default.
   The choice is kept on the device. A translation the key does not include is refused.
 - Passages stay cached per translation for 24 hours.
+
+#### Website, plans and payments (24 December 2026)
+
+- Pricing page rebuilt: monthly or yearly, four plans (200, 500, 2,000 and any number of
+  members), then a full comparison. Storage is shown as hours of video too.
+- Yearly billing, stop and restart renewal, and notices before a plan ends.
+- A full library now stops new live recordings as well as uploads.
+- The contact form opens a request in the staff console's inbox and emails a notice to
+  emmaushq@outlook.com. Staff reply from the console; the person gets it by email.
+- The home page has the video walkthrough and the Android download. Its picture is generated
+  (a made-up person), with the app's real opening screen laid over the phone.
+- Run migration `20261224000400`. Test payments with Paystack and Stripe are still to do.

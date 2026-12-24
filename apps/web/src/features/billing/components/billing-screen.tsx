@@ -1,45 +1,65 @@
 "use client";
 
-import type { PaymentProviderName, Plan } from "@emmaus/shared";
+import type { BillingPeriod, BillingSummary, PaymentProviderName, Plan } from "@emmaus/shared";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Button, Card, CardEyebrow, Notice, Select } from "@/components/ui";
+import { Button, Card, CardEyebrow, Notice, Select, useConfirm } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
 import { useChurch } from "@/features/church/church-context";
-import { useBilling, useConfirmCheckout, usePlans, useStartCheckout } from "../api";
+import { useBilling, useConfirmCheckout, usePlans, useSetRenewal, useStartCheckout } from "../api";
+import { currenciesOf, freeMonths, PeriodSwitch, planPrice } from "../plan-price";
 
 const PROVIDER_LABELS: Record<PaymentProviderName, string> = {
   paystack: "Paystack",
   stripe: "Stripe",
 };
 
-function money(minor: number, currency: string): string {
-  return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(minor / 100);
-}
+/** How the API's plan status reads to people. */
+const STATUS_WORDS: Record<string, string> = {
+  active: "Active",
+  trialing: "On trial",
+  past_due: "The last payment did not go through",
+  cancelled: "Ended",
+  incomplete: "Payment not finished",
+};
 
-function limit(value: number | boolean | null | undefined): string {
-  if (value === null || value === undefined) return "unlimited";
-  return String(value);
+/** "500 members", "1 campus" or "unlimited leaders". */
+function limit(value: number | boolean | null | undefined, one: string, many: string): string {
+  if (typeof value !== "number") return `unlimited ${many}`;
+  return `${value.toLocaleString()} ${value === 1 ? one : many}`;
 }
 
 /** The church's plan, what it uses, and (for owners) paying for a bigger plan. */
 export function BillingScreen() {
-  const reference = useSearchParams().get("reference");
+  const query = useSearchParams();
+  const reference = query.get("reference");
   const billing = useBilling();
   const plans = usePlans();
+  // Chosen on the pricing page: /admin/billing?plan=growth&period=yearly
+  const [period, setPeriod] = useState<BillingPeriod>(
+    query.get("period") === "yearly" ? "yearly" : "monthly",
+  );
 
   if (billing.isLoading) return <LoadingText>Loading your plan…</LoadingText>;
   if (billing.isError) return <ErrorText>{billing.error.message}</ErrorText>;
   const data = billing.data;
   if (!data) return null;
+  const first = query.get("plan") ?? data.requestedPlanId;
+  const currencies = currenciesOf(plans.data ?? []);
+  const months = freeMonths(plans.data ?? [], currencies[0] ?? "");
 
   return (
     <div className="flex flex-col gap-6">
       {reference && <PaymentReturn reference={reference} />}
+      {query.has("cancelled") && !reference && (
+        <Notice>You left the payment page. Nothing was charged and your plan is the same.</Notice>
+      )}
       {data.lapsed && (
         <Notice tone="warning" title="This plan has lapsed">
-          The free plan&apos;s limits apply until it is renewed.
+          The free plan&apos;s limits apply until it is renewed. Recordings are kept for 30 days
+          after a plan ends; after that, Free keeps them for 7 days only.
         </Notice>
       )}
       <Card className="flex flex-col gap-5">
@@ -49,11 +69,11 @@ export function BillingScreen() {
             <p className="font-display text-h2">{data.planName}</p>
           </div>
           <p className="text-small text-text-2">
-            Status: {data.status}
-            {data.currentPeriodEnd &&
-              ` · paid until ${new Date(data.currentPeriodEnd).toLocaleDateString()}`}
+            {data.lapsed ? "Ended" : (STATUS_WORDS[data.status] ?? data.status)}
+            {data.currentPeriodEnd && ` · paid until ${longDate(data.currentPeriodEnd)}`}
           </p>
         </div>
+        <Renewal billing={data} />
         <ul className="grid gap-5 border-t border-line pt-5 sm:grid-cols-3">
           <Usage label="Members" used={data.usage.members} max={data.limits.members} />
           <Usage label="Leaders" used={data.usage.leaders} max={data.limits.leaders} />
@@ -63,7 +83,7 @@ export function BillingScreen() {
       <UpgradeHint
         members={data.usage.members}
         memberLimit={data.limits.members}
-        keepDays={data.limits.recording_retention_days}
+        keepDays={data.lapsed ? null : data.limits.recording_retention_days}
         chosen={
           data.requestedPlanId && data.requestedPlanId !== data.planId
             ? plans.data?.find((plan) => plan.id === data.requestedPlanId)?.name
@@ -71,23 +91,71 @@ export function BillingScreen() {
         }
       />
       {plans.isError && <ErrorText>{plans.error.message}</ErrorText>}
+      {currencies.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-title">Choose a plan</h2>
+          <PeriodSwitch
+            name="billing-period"
+            value={period}
+            onChange={setPeriod}
+            note={months ? `${months} months free` : undefined}
+          />
+        </div>
+      )}
       <div className="grid gap-4 md:grid-cols-2">
         {plans.data
           ?.filter((plan) => plan.id !== "free")
-          // The plan chosen when applying comes first.
-          .sort(
-            (a, b) =>
-              Number(b.id === data.requestedPlanId) - Number(a.id === data.requestedPlanId),
-          )
+          // The plan chosen on the pricing page, or when applying, comes first.
+          .sort((a, b) => Number(b.id === first) - Number(a.id === first))
           .map((plan) => (
-            <PlanCard
-              key={plan.id}
-              plan={plan}
-              current={plan.id === data.planId && !data.lapsed}
-              providers={data.providers}
-            />
+            <PlanCard key={plan.id} plan={plan} period={period} billing={data} />
           ))}
       </div>
+    </div>
+  );
+}
+
+function longDate(value: string): string {
+  return new Date(value).toLocaleDateString(undefined, { dateStyle: "long" });
+}
+
+/** Whether the plan pays for itself again, and the owner's button to stop or restart it. */
+function Renewal({ billing }: { billing: BillingSummary }) {
+  const { can } = useChurch();
+  const confirm = useConfirm();
+  const renewal = useSetRenewal();
+  if (!billing.currentPeriodEnd || billing.lapsed) return null;
+  const end = longDate(billing.currentPeriodEnd);
+
+  async function stop() {
+    const sure = await confirm({
+      title: "Stop renewing this plan?",
+      body: `You keep ${billing.planName} until ${end}. After that the church moves to Free.`,
+      confirmLabel: "Stop renewing",
+    });
+    if (sure) renewal.mutate(false);
+  }
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 text-small">
+      <p className="text-text-2">
+        {billing.renews === null
+          ? `This plan does not renew by itself. Pay again before ${end} to keep it.`
+          : billing.renews
+            ? `Renews by itself on ${end}.`
+            : `Will not renew. It ends on ${end}.`}
+      </p>
+      {billing.renews !== null && can("owner") && (
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={renewal.isPending}
+          onClick={() => (billing.renews ? void stop() : renewal.mutate(true))}
+        >
+          {renewal.isPending ? "Saving…" : billing.renews ? "Stop renewing" : "Renew again"}
+        </Button>
+      )}
+      {renewal.isError && <ErrorText>{renewal.error.message}</ErrorText>}
     </div>
   );
 }
@@ -109,7 +177,7 @@ function Usage({
       <span className="flex items-baseline justify-between gap-2 text-small">
         <span className="font-semibold">{label}</span>
         <span className="tabular-nums text-text-2">
-          {used} of {limit(max)}
+          {used} of {typeof max === "number" ? max.toLocaleString() : "unlimited"}
         </span>
       </span>
       {bounded && (
@@ -175,40 +243,62 @@ function UpgradeHint({
 
 function PlanCard({
   plan,
-  current,
-  providers,
+  period,
+  billing,
 }: {
   plan: Plan;
-  current: boolean;
-  providers: PaymentProviderName[];
+  period: BillingPeriod;
+  billing: BillingSummary;
 }) {
   const { can } = useChurch();
   const checkout = useStartCheckout();
-  const currencies = Object.keys(plan.prices).filter((code) => plan.prices[code]?.monthly);
+  const { providers } = billing;
+  const current = plan.id === billing.planId && !billing.lapsed;
+  // Stripe charges again by itself, so there is nothing to pay for early.
+  const renewsItself = current && billing.renews !== null;
+  const currencies = currenciesOf([plan]);
   const [currency, setCurrency] = useState(currencies[0] ?? "");
   const [provider, setProvider] = useState<PaymentProviderName | "">(providers[0] ?? "");
-  const price = plan.prices[currency]?.monthly;
+  const price = planPrice(plan, currency, period);
 
   return (
     <Card className="flex flex-col gap-3">
       <CardEyebrow>{plan.name}</CardEyebrow>
       {plan.description && <p className="text-small text-text-2">{plan.description}</p>}
       <p className="text-small">
-        Up to {limit(plan.limits.members)} members, {limit(plan.limits.leaders)} leaders,{" "}
-        {limit(plan.limits.campuses)} campuses
+        {plan.limits.members ? "Up to " : "With "}
+        {limit(plan.limits.members, "member", "members")},{" "}
+        {limit(plan.limits.leaders, "leader", "leaders")} and{" "}
+        {limit(plan.limits.campuses, "campus", "campuses")}
         {plan.limits.recording ? ", recording included" : ""}.
       </p>
-      {current ? (
-        <p className="text-small font-semibold">Your current plan</p>
-      ) : currencies.length === 0 ? (
-        <p className="text-small text-text-2">Prices for this plan have not been set yet.</p>
+      {current && <p className="text-small font-semibold">Your current plan</p>}
+      {renewsItself ? null : currencies.length === 0 ? (
+        <p className="text-small text-text-2">
+          This plan is priced for each church. <Link href="/contact?topic=plans">Talk to us</Link>.
+        </p>
       ) : providers.length === 0 ? (
         <p className="text-small text-text-2">Online payment is not set up yet.</p>
       ) : !can("owner") ? (
         <p className="text-small text-text-2">Only the church owner can change the plan.</p>
       ) : (
         <div className="flex flex-col gap-3">
-          {price && <p className="font-display text-title">{money(price, currency)} / month</p>}
+          {price ? (
+            <div>
+              <p className="font-display text-h2">
+                {price.amount}{" "}
+                <span className="font-sans text-small text-text-2">{price.every}</span>
+              </p>
+              {price.perMonth && (
+                <p className="text-small text-text-2">
+                  About {price.perMonth} a month.
+                  {price.saving && ` You save ${price.saving}.`}
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="text-small text-text-2">There is no {period} price for this plan.</p>
+          )}
           <div className="flex flex-wrap gap-3">
             {currencies.length > 1 && (
               <Select
@@ -237,11 +327,22 @@ function PlanCard({
           </div>
           <Button
             className="self-start"
-            disabled={!provider || checkout.isPending}
-            onClick={() => provider && checkout.mutate({ planId: plan.id, provider, currency })}
+            disabled={!provider || !price || checkout.isPending}
+            onClick={() =>
+              provider && checkout.mutate({ planId: plan.id, provider, currency, period })
+            }
           >
-            {checkout.isPending ? "Opening payment page…" : `Upgrade to ${plan.name}`}
+            {checkout.isPending
+              ? "Opening payment page…"
+              : `${current ? "Renew" : "Choose"} ${plan.name}`}
           </Button>
+          {billing.planId !== "free" && !billing.lapsed && (
+            <p className="text-small text-text-2">
+              {current
+                ? "With Paystack, the new time is added to what you have left."
+                : `Starts today and replaces ${billing.planName}. Time left on it is lost.`}
+            </p>
+          )}
           {checkout.isError && <ErrorText>{checkout.error.message}</ErrorText>}
         </div>
       )}

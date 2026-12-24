@@ -10,10 +10,11 @@ from uuid import UUID
 
 from supabase import AsyncClient
 
+from app.clients.payments import PaymentProvider
 from app.core.errors import AppError, not_found
 from app.schemas.common import AuthUser
 from app.schemas.lifecycle import ChurchClose, DeletionStatus, OwnershipTransfer
-from app.services import audit, entitlements
+from app.services import audit, billing, entitlements
 
 
 def _confirm(org: dict[str, Any], typed: str) -> None:
@@ -67,11 +68,17 @@ async def transfer_ownership(
 
 
 async def close_church(
-    db: AsyncClient, org: dict[str, Any], owner: AuthUser, data: ChurchClose
+    db: AsyncClient,
+    payments: dict[str, PaymentProvider],
+    org: dict[str, Any],
+    owner: AuthUser,
+    data: ChurchClose,
 ) -> None:
     """Deactivates the church: members are shut out and reminders stop. Data is kept,
-    so Emmaus staff can reopen it if the owner changes their mind."""
+    so Emmaus staff can reopen it if the owner changes their mind. Automatic payments
+    are stopped first; if that fails the church stays open and the owner is told."""
     _confirm(org, data.confirm_name)
+    await billing.stop_charging(db, payments, org["id"], owner.id)
     await (
         db.table("organizations").update({"status": "deactivated"}).eq("id", str(org["id"]))
     ).execute()

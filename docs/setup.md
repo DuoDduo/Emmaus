@@ -237,11 +237,14 @@ Each provider is switched on by its secret key. Nothing is charged until you set
 prices, and a plan changes only after the API has checked the payment with the
 provider itself.
 
-1. **Prices.** In the Supabase SQL editor, set the monthly price per currency in
-   minor units (kobo, cents). For example ₦15,000 and $20 a month for Growth:
+1. **Prices.** The migration `20261224000400_yearly_billing.sql` sets the naira prices:
+   Growth ₦30,000 a month or ₦300,000 a year, Church ₦80,000 or ₦800,000. To change one, or to
+   add dollars, set the prices per currency in minor units (kobo, cents), for example:
 
    ```sql
-   update plans set prices = '{"NGN": {"monthly": 1500000}, "USD": {"monthly": 2000}}'
+   update plans
+   set prices = '{"NGN": {"monthly": 3000000, "yearly": 30000000},
+                  "USD": {"monthly": 2500, "yearly": 25000}}'
    where id = 'growth';
    ```
 
@@ -249,24 +252,24 @@ provider itself.
    Set `PAYSTACK_SECRET_KEY`, and set the webhook URL to
    `https://<your address>/api/webhooks/paystack`.
 3. **Stripe** (<https://dashboard.stripe.com>):
-   - Create one recurring monthly **Price** per plan, at the same amount as in the
-     `plans` table, and set `STRIPE_PRICES`, for example
-     `{"growth":"price_123","church":"price_456"}`.
-   - Set `STRIPE_SECRET_KEY`.
+   - Set `STRIPE_SECRET_KEY`. Nothing needs to be created in Stripe's product list: the
+     amount comes from the `plans` table.
    - **Developers > Webhooks > Add endpoint**:
      `https://<your address>/api/webhooks/stripe`, with the events
-     `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed` and
+     `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`,
+     `invoice.payment_failed`, `customer.subscription.updated` and
      `customer.subscription.deleted`. Set `STRIPE_WEBHOOK_SECRET` to its signing secret.
 4. Use test keys first and pay with the providers' test cards, then switch to live keys.
 
-A church owner pays from **Manage > Billing**. If a paid plan lapses (cancelled,
-payment failed, or more than 3 days past its paid-until date), the free plan's limits
-apply until it is renewed. Paystack payments here are one month at a time; there is
-no automatic Paystack renewal yet.
+A church owner pays from **Manage > Billing**, by the month or by the year. Stripe renews by
+itself, and the owner can stop that. A Paystack payment covers one month or one year and is not
+taken again; the owner gets an email before it ends. If a paid plan lapses (cancelled, payment
+failed, or more than 3 days past its paid-until date), the free plan's limits apply until it is
+renewed. Recordings are kept for 30 days after a plan ends before the free plan's 7 days apply.
 
 ### Giving a church a bigger plan by hand
 
-Every church starts on Free: 50 members and 3 leaders. Until payments are switched on, or for a
+Every church starts on Free: 200 members and 3 leaders. Until payments are switched on, or for a
 church that pays another way, change its plan in the Supabase SQL editor. The staff console shows
 a church's plan but cannot change it. Use the church's address name and one of `growth`, `church`
 or `enterprise`:

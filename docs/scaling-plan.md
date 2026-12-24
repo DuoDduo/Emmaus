@@ -18,8 +18,8 @@ times that.
 - **Scale (250,000 to 1 million users):** split the database by church, put video
   servers in Lagos, ship phone apps, and sell to denominations.
 
-The plan prices stay as they are: Free, Growth ₦35,000, Church ₦95,000 and Enterprise
-from ₦250,000 a month. Live video is the main cost at every stage, so it decides when
+The plan prices hold at every stage: Free, Growth ₦30,000, Church ₦80,000 and Enterprise
+from about ₦250,000 a month. Live video is the main cost at every stage, so it decides when
 each change happens. Figures use ₦1,500 to the dollar for planning, a little above the
 official rate of about ₦1,400 in mid December 2026, to leave room for the naira to fall.
 
@@ -94,17 +94,17 @@ phone apps at stage 4.
 
 ## Costs and revenue
 
-At every stage the plan prices bring in three to five times what the services cost to
+At every stage the plan prices bring in two and a half to five times what the services cost to
 run, before salaries and payment fees. Live video is about 70% of the running cost
 throughout.
 
 | Stage | Live video | Database | Website and API | Recordings | Email, monitoring and backups | Total a month | Per user | Plan revenue a month |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1. 5,000 users | ₦0.42M | ₦0.05M | ₦0.03M | ₦0.01M | ₦0.08M | **₦0.59M** | ₦119 | ₦1.7M |
-| 2. 25,000 users | ₦1.23M | ₦0.20M | ₦0.09M | ₦0.04M | ₦0.25M | **₦1.81M** | ₦72 | ₦8.5M |
-| 3. 100,000 users | ₦4.53M | ₦0.65M | ₦0.38M | ₦0.14M | ₦0.98M | **₦6.68M** | ₦67 | ₦34M |
-| 4. 250,000 users | ₦11.25M | ₦1.48M | ₦0.90M | ₦0.36M | ₦1.95M | **₦15.94M** | ₦64 | ₦85M |
-| 5. 1 million users | ₦44.85M | ₦6.75M | ₦3.00M | ₦1.45M | ₦6.00M | **₦62.05M** | ₦62 | ₦342M |
+| 1. 5,000 users | ₦0.42M | ₦0.05M | ₦0.03M | ₦0.01M | ₦0.08M | **₦0.59M** | ₦119 | ₦1.5M |
+| 2. 25,000 users | ₦1.23M | ₦0.20M | ₦0.09M | ₦0.04M | ₦0.25M | **₦1.81M** | ₦72 | ₦7.5M |
+| 3. 100,000 users | ₦4.53M | ₦0.65M | ₦0.38M | ₦0.14M | ₦0.98M | **₦6.68M** | ₦67 | ₦30M |
+| 4. 250,000 users | ₦11.25M | ₦1.48M | ₦0.90M | ₦0.36M | ₦1.95M | **₦15.94M** | ₦64 | ₦75M |
+| 5. 1 million users | ₦44.85M | ₦6.75M | ₦3.00M | ₦1.45M | ₦6.00M | **₦62.05M** | ₦62 | ₦301M |
 
 How these are worked out:
 
@@ -115,12 +115,13 @@ How these are worked out:
 - **Recordings:** audio by default and video for one recording in five, kept for 12
   months.
 - **Revenue:** half of churches on Free, 30% on Growth, 17% on Church and 3% on
-  Enterprise, which comes to about ₦34,000 a church on average.
+  Enterprise, which comes to about ₦30,000 a church on average.
 - **Not included:** salaries, office costs, payment fees (Paystack charges 1.5%, capped
   at ₦2,000 a payment), tax, and marketing.
 
-The free plan needs limits, such as 50 members and 10 live hours a month. Otherwise
-free churches use video that paying churches pay for.
+The free plan holds 200 members, 3 leaders and 2 GB of recordings kept for 7 days. Live
+hours are not limited yet. If free churches use much of the video that paying churches
+pay for, add a monthly limit, such as 10 live hours.
 
 ## Pricing
 
@@ -128,15 +129,14 @@ The current plan prices hold from 5,000 to 1 million users, because the cost per
 falls as Emmaus grows. They are already below foreign church platforms and in line with
 what Nigerian churches pay for admin tools.
 
-| Plan | Price a month | Who it suits | Suggested limits |
+| Plan | Price a month | Who it suits | Limits |
 | --- | --- | --- | --- |
-| Free | ₦0 | Small fellowships trying Emmaus | 50 members, 10 live hours a month, audio recordings only |
-| Growth | ₦35,000 | Churches up to about 300 members | 100 live hours a month |
-| Church | ₦95,000 | Churches up to about 1,500 members | 400 live hours a month, video recordings |
-| Enterprise | from ₦250,000 | Large churches, ministries and denominations | Several branches, agreed service levels, a named contact |
+| Free | ₦0 | Small fellowships trying Emmaus | 200 members, 3 leaders, 2 GB of recordings kept 7 days |
+| Growth | ₦30,000 | Churches of up to 500 members | 15 leaders, 25 GB of recordings |
+| Church | ₦80,000 | Churches of up to 2,000 members | 100 leaders, 5 campuses, 100 GB |
+| Enterprise | from ₦250,000 | Large churches, ministries and denominations | Any number of members and campuses, 500 GB |
 
-Extra live hours cost ₦10,000 for 100, so a church that meets more pays for what it
-uses. Churches pay in naira through Paystack, with Stripe for churches abroad. Yearly
+Extra live hours could be sold later, such as ₦10,000 for 100. That is not built. Churches pay in naira through Paystack, with Stripe for churches abroad. Yearly
 payment with two months free brings cash in early, which helps pay for servers ahead of
 growth.
 

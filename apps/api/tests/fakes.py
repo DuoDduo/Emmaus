@@ -96,6 +96,9 @@ class FakePayments:
         self.checkouts: list[CheckoutRequest] = []
         self.paid: dict[str, PaymentCheck] = {}
         self.events: dict[str, WebhookEvent] = {}
+        self.renewals: list[tuple[str, bool]] = []
+        self.ended: list[str] = []
+        self.broken = False
 
     async def start_checkout(self, request: CheckoutRequest) -> CheckoutStart:
         self.checkouts.append(request)
@@ -105,6 +108,16 @@ class FakePayments:
 
     async def verify(self, provider_ref: str) -> PaymentCheck:
         return self.paid.get(provider_ref, PaymentCheck(paid=False, amount_minor=0, currency=""))
+
+    async def set_renewal(self, subscription_id: str, renew: bool) -> None:
+        if self.broken:
+            raise PaymentError("The payment provider could not be reached. Try again.")
+        self.renewals.append((subscription_id, renew))
+
+    async def end_subscription(self, subscription_id: str) -> None:
+        if self.broken:
+            raise PaymentError("The payment provider could not be reached. Try again.")
+        self.ended.append(subscription_id)
 
     def parse_webhook(self, body: bytes, headers: dict[str, str]) -> WebhookEvent:
         signature = headers.get("x-test-signature", "")

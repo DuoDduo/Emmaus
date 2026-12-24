@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     email_from_address: str = "no-reply@example.com"
     email_from_name: str = "Emmaus"
 
+    # Where the public contact form's messages go.
+    contact_email: str = "emmaushq@outlook.com"
+
     # Phone notifications go through Expo. Only needed if the Expo project turns on
     # "enhanced security for push notifications".
     expo_access_token: str = ""
@@ -57,8 +60,6 @@ class Settings(BaseSettings):
     paystack_secret_key: str = ""
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
-    # Stripe price ids per plan, e.g. {"growth": "price_123", "church": "price_456"}.
-    stripe_prices: dict[str, str] = {}
 
     @property
     def email_enabled(self) -> bool:

@@ -9,7 +9,6 @@
 # Variables) make sign-in work from the Pages site:
 #   NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY  (public values)
 #   NEXT_PUBLIC_API_URL                                       (your hosted API)
-#   NEXT_PUBLIC_CONTACT_EMAIL                     (contact page address)
 
 name: Deploy site to GitHub Pages
 
@@ -63,7 +62,6 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || 'https://not-configured.invalid' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'not-configured' }}
           NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'https://not-configured.invalid' }}
-          NEXT_PUBLIC_CONTACT_EMAIL: ${{ vars.NEXT_PUBLIC_CONTACT_EMAIL }}
           NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://duodduo.github.io/Emmaus' }}
         run: pnpm exec next build
 

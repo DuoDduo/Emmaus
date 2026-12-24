@@ -48,10 +48,11 @@ export function AppHeader({
         </Link>
 
         <div className="flex min-w-0 items-center gap-1">
-          <HeaderNav links={links} mobileMenu={mobileMenu} />
-          {account}
-          {cta}
-          <ThemeToggle />
+          <HeaderNav links={links} mobileMenu={mobileMenu}>
+            {account}
+            {cta}
+            <ThemeToggle />
+          </HeaderNav>
         </div>
       </div>
     </header>

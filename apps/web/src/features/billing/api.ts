@@ -9,7 +9,7 @@ import type {
 } from "@emmaus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useChurch } from "@/features/church/church-context";
-import { api, post } from "@/lib/api-client";
+import { api, post, put } from "@/lib/api-client";
 
 export function usePlans() {
   return useQuery({ queryKey: ["plans"], queryFn: () => api<Plan[]>("/plans") });
@@ -30,6 +30,16 @@ export function useStartCheckout() {
     mutationFn: (input: CheckoutInput) =>
       post<CheckoutStarted>(church.api("/billing/checkout"), input),
     onSuccess: (started) => window.location.assign(started.url),
+  });
+}
+
+/** Owners: stop Stripe charging again, or start it again. The paid time stays. */
+export function useSetRenewal() {
+  const church = useChurch();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (renew: boolean) => put<BillingSummary>(church.api("/billing/renewal"), { renew }),
+    onSuccess: (summary) => queryClient.setQueryData(["billing", church.slug], summary),
   });
 }
 

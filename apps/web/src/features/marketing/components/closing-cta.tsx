@@ -32,7 +32,7 @@ export function ClosingCta() {
               Join your church as a member
             </Link>
           </div>
-          <p className={cn("text-small", MUTED)}>Free for churches of up to 50 members.</p>
+          <p className={cn("text-small", MUTED)}>Free for churches of up to 200 members.</p>
         </Reveal>
       </div>
     </section>

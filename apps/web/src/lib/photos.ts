@@ -1,13 +1,13 @@
 /**
  * Photographs used on the site, all from Unsplash under the Unsplash License
- * (free to use; credit given in the site footer). Loaded from Unsplash's own
+ * (free to use; no credit line needed; names kept here). Loaded from Unsplash's own
  * image CDN at the size each screen needs.
  */
 export interface SitePhoto {
   /** https://images.unsplash.com/photo-... without query parameters. */
   src: string;
   alt: string;
-  /** Photographer's Unsplash username, for the credit line. */
+  /** Photographer's Unsplash username, for our own records. */
   credit: string;
   /** CSS object-position, to keep faces in frame when cropped. */
   position?: string;
@@ -96,6 +96,3 @@ export const PHOTOS = {
 } satisfies Record<string, SitePhoto>;
 
 export type PhotoName = keyof typeof PHOTOS;
-
-/** Every photographer credited on the site, once each. */
-export const PHOTO_CREDITS = [...new Set(Object.values(PHOTOS).map((photo) => photo.credit))];

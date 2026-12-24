@@ -147,8 +147,9 @@ in that church. Ids from another church answer 404.
 | GET | `/reports/attendance/people?since&until` | Pastor | Each active member: came, of how many held for them, rate, missed in a row, last came; and every guest who came |
 | GET | `/reports/attendance/people/:profileId?since&until` | Pastor | One member's sessions over the period and whether they came |
 | GET | `/billing` | Admin | Plan, status, limits in force, usage, providers |
-| POST | `/billing/checkout` | Owner | `{ planId, provider, currency }` gives `{ reference, url }` |
+| POST | `/billing/checkout` | Owner | `{ planId, provider, currency, period }` (`monthly` or `yearly`) gives `{ reference, url }` |
 | POST | `/billing/checkout/:reference/confirm` | Admin | Asks the provider; only then changes the plan |
+| PUT | `/billing/renewal` | Owner | `{ renew }`. Stops or restarts automatic renewal |
 
 ### Other endpoints added
 
@@ -234,6 +235,7 @@ cancelled ones, so a session marked complete leaves the schedule.
 
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
+| POST | `/public/contact` | Anyone | The contact form. Opens a request in the staff inbox and emails a notice |
 | GET | `/public/orgs?q=` | Anyone | Churches with a public page whose name matches (two letters at least, 20 at most) |
 | POST | `/sessions/:id/complete` | Leader | Before it starts or while live; drops unsent reminders quietly (audited) |
 | DELETE | `/sessions/:id` | Leader | For good; 409 while live or if it has recordings; tells people with a reminder (audited) |

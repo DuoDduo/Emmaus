@@ -16,7 +16,9 @@ export function RequireSignIn({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!loading && !session) {
-      router.replace(`/sign-in?next=${encodeURIComponent(pathname)}`);
+      // The address in full, so a plan chosen on the pricing page is still chosen afterwards.
+      const here = pathname + window.location.search;
+      router.replace(`/sign-in?next=${encodeURIComponent(here)}`);
     }
   }, [loading, session, router, pathname]);
 

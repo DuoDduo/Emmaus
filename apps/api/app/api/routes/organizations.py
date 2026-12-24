@@ -13,6 +13,7 @@ from app.api.deps import (
     OrgMember,
     OrgOwner,
     OrgPastor,
+    Payments,
     get_current_user,
 )
 from app.schemas.audit import AuditEntry
@@ -108,6 +109,6 @@ async def transfer_ownership(body: OwnershipTransfer, ctx: OrgOwner, db: Db) -> 
 
 
 @router.post("/{org_slug}/close", status_code=204)
-async def close_church(body: ChurchClose, ctx: OrgOwner, db: Db) -> None:
+async def close_church(body: ChurchClose, ctx: OrgOwner, db: Db, payments: Payments) -> None:
     """Close the church (owner): members lose access and reminders stop. Data is kept."""
-    await lifecycle.close_church(db, ctx.org, ctx.user, body)
+    await lifecycle.close_church(db, payments, ctx.org, ctx.user, body)
