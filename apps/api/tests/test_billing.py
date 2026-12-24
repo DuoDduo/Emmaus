@@ -171,6 +171,42 @@ def test_a_cancelled_stripe_subscription_falls_back_to_free_limits(as_user, plan
     assert summary["limits"]["campuses"] == 1
 
 
+@pytest.mark.parametrize(
+    "invoice",
+    [
+        {"subscription": "sub_1"},
+        {"parent": {"subscription_details": {"subscription": "sub_1"}}},  # from 2025-03-31
+    ],
+)
+def test_stripe_renewals_and_failed_payments_reach_the_church(
+    as_user, plans, fakes, invoice
+) -> None:
+    sub = next(s for s in plans.tables["subscriptions"] if s["org_id"] == GRACE)
+    sub.update({"plan_id": "growth", "provider": "stripe", "provider_subscription_id": "sub_1"})
+    events = fakes["payments"]["stripe"].events
+    events["late"] = WebhookEvent(event_id="1", type="invoice.payment_failed", data=invoice)
+    events["paid"] = WebhookEvent(event_id="2", type="invoice.paid", data=invoice)
+    post_webhook(as_user, "stripe", "late")
+    assert sub["status"] == "past_due"
+    post_webhook(as_user, "stripe", "paid")
+    assert sub["status"] == "active"
+
+
+def test_card_details_in_a_webhook_are_not_kept(as_user, plans, fakes) -> None:
+    fakes["payments"]["paystack"].events["sig"] = WebhookEvent(
+        event_id="evt_1",
+        type="charge.success",
+        data={
+            "reference": "r1",
+            "amount": 5,
+            "authorization": {"authorization_code": "AUTH_x", "last4": "4081"},
+            "customer": {"email": "olu@example.com"},
+        },
+    )
+    post_webhook(as_user, "paystack", "sig")
+    assert plans.tables["billing_events"][0]["payload"] == {"reference": "r1", "amount": 5}
+
+
 def test_a_paid_plan_lapses_after_its_period_and_grace(as_user, plans) -> None:
     sub = next(s for s in plans.tables["subscriptions"] if s["org_id"] == GRACE)
     ended = (datetime.now(UTC) - timedelta(days=10)).isoformat()

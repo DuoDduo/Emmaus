@@ -36,8 +36,8 @@ flowchart LR
    in that church (member, leader, pastor, admin, owner) before anything sensitive.
    Emmaus staff have their own roles (viewer, agent, admin, owner) and must also have
    entered a two-step code.
-3. Postgres row-level security is a second lock: even with the public key,
-   a member can only read what the rules allow.
+3. Browsers cannot read or write any table directly: the public key is for signing in
+   only. Postgres row-level security stays on as a second lock.
 4. Quiz timing and scoring happen on the server, never in the browser.
 5. Recordings are private. Members get a playback link that expires in one hour.
 

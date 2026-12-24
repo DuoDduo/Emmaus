@@ -4,7 +4,7 @@ import type { RealtimeMessage } from "@emmaus/shared";
 import { useState } from "react";
 import { Card, CardEyebrow } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { useRoomMessages } from "../../room/use-room-messages";
+import { canLead, useRoomMessages } from "../../room/use-room-messages";
 import { useSubmitAnswer } from "../api";
 import { CountdownRing, OPTION_STYLES, useSecondsLeft } from "./game";
 import { MyQuizReview } from "./quiz-report";
@@ -28,7 +28,8 @@ export function QuizPanel() {
   const [chosen, setChosen] = useState<number>();
   const answer = useSubmitAnswer();
 
-  useRoomMessages((message) => {
+  useRoomMessages((message, _from, sender) => {
+    if (!canLead(sender)) return;
     if (message.type === "quiz.question") {
       setStage({ kind: "question", question: message, startedAt: Date.now() });
       setChosen(undefined);

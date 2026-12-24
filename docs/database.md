@@ -177,8 +177,9 @@ Every church table carries `org_id`; the API filters on it in every query.
 
 ## Security (row-level security)
 
-The API uses the service role and checks permissions in code. These rules
-protect the data if someone uses the public key directly.
+The API uses the service role and checks permissions in code. Since
+`20261224000200_api_only_reads.sql`, people using the public key have no access to any
+table. The rules below stay on as a second lock, in case a table is ever opened again.
 
 | Table | Members can read | Members can write |
 | --- | --- | --- |

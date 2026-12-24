@@ -105,6 +105,17 @@ def test_uploads_stop_at_the_plans_storage(as_user, db, media) -> None:
     assert "1 GB" in response.json()["error"]["message"]
 
 
+def test_a_file_bigger_than_it_claimed_does_not_pass_the_storage_limit(as_user, db, media) -> None:
+    ticket = as_user(PASTOR).post(f"{BASE}/recordings/uploads", json=upload_body(sizeBytes=1))
+    item_id = ticket.json()["recording"]["id"]
+    key = next(r for r in db.tables["recordings"] if r["id"] == item_id)["storage_key"]
+    media.files[key] = 2 * GB
+    done = as_user(PASTOR).post(f"{BASE}/recordings/{item_id}/complete")
+    assert done.status_code == 403
+    assert key not in media.files
+    assert item_id not in [r["id"] for r in db.tables["recordings"]]
+
+
 def test_a_plan_without_media_cannot_upload(as_user, db, media) -> None:
     # Recording is on every plan by default; staff can still switch it off for one.
     db.tables["subscriptions"][0]["plan_id"] = "basic"

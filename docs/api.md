@@ -272,7 +272,7 @@ account. The guest's private key comes back once and is sent as the `X-Guest-Key
 
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
-| POST | `/public/session-links/:token/guests` | Anyone | `{ name, email }`. Returns `{ guestId, key, status, displayName }`. The same email asking again gets a new key |
+| POST | `/public/session-links/:token/guests` | Anyone | `{ name, email }`. Returns `{ guestId, key, status, displayName }`. The same email asking again gets a new key and, behind a waiting room, waits again unless it sends the old one in `X-Guest-Key` |
 | POST | `/public/session-links/:token/guests/:guestId/join` | Guest | LiveKit token once a leader lets them in, else `waiting` |
 | GET, POST | `/public/session-links/:token/guests/:guestId/messages` | Guest | Room chat |
 | GET | `/public/session-links/:token/guests/:guestId/hands` | Guest | Raised hands |

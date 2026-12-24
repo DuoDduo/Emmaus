@@ -78,10 +78,15 @@ export function useGuestPreview(token: string) {
   });
 }
 
+/** Asks to join. Someone coming back sends the `key` they have, so they need not wait. */
 export function useAskToJoin(token: string) {
   return useMutation({
-    mutationFn: (body: { name: string; email: string }) =>
-      api<GuestPass>(`${base(token)}/guests`, { method: "POST", body: JSON.stringify(body) }),
+    mutationFn: ({ key, ...body }: { name: string; email: string; key?: string }) =>
+      api<GuestPass>(`${base(token)}/guests`, {
+        method: "POST",
+        headers: key ? { "X-Guest-Key": key } : undefined,
+        body: JSON.stringify(body),
+      }),
   });
 }
 

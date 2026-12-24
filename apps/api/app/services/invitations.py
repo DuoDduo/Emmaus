@@ -234,6 +234,8 @@ async def accept(db: AsyncClient, token: str, user: AuthUser) -> AcceptedInvitat
 
     org_id = row["org_id"]
     existing = await members.get_membership(db, org_id, user.id)
+    if existing and existing["status"] == "suspended":
+        raise AppError(403, "You cannot join this church. Please speak to one of its leaders.")
     if existing and existing["status"] == "active":
         # Already a member: keep whichever role is higher.
         if ORG_ROLE_RANK[row["role"]] > ORG_ROLE_RANK[existing["role"]]:

@@ -244,7 +244,7 @@ def test_leaders_approve_join_requests_but_cannot_change_roles(as_user, db) -> N
     assert as_user(leader).patch(path, json={"role": "leader"}).status_code == 403
 
 
-def test_pastors_manage_members_and_leaders_but_not_pastors(as_user, db) -> None:
+def test_pastors_manage_members_and_leaders_but_not_pastors(as_user, db, fakes) -> None:
     path = f"/orgs/grace/members/{MEMBER.id}"
     assert as_user(PASTOR).patch(path, json={"role": "pastor"}).status_code == 403
     assert as_user(PASTOR).patch(path, json={"role": "leader"}).status_code == 200

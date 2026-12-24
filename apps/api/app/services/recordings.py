@@ -361,6 +361,19 @@ async def complete_upload(
     size = await stored_size(r2, settings.r2_bucket, row["storage_key"])
     if size is None:
         raise AppError(409, "The file has not finished uploading yet")
+    try:
+        # The size asked about at the start was only what the browser said it would send.
+        await _require_storage(db, org_id, size)
+    except AppError:
+        await delete_file(r2, settings.r2_bucket, row["storage_key"])
+        await (
+            db.table("recordings")
+            .delete()
+            .eq("org_id", str(org_id))
+            .eq("id", str(recording_id))
+            .execute()
+        )
+        raise
     update = {"status": "ready", "size_bytes": size, "ended_at": datetime.now(UTC).isoformat()}
     await (
         db.table("recordings")

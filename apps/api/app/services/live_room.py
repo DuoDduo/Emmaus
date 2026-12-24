@@ -6,8 +6,12 @@ ask again: they go back to the waiting room (even when the session has none) and
 leader decides. Guests (people without an account, see services/guests.py) appear in
 the same waiting room, hands and chat, with the room identity "guest_<id>". Leaders'
 controls (mute, remove, end) act through LiveKit's server API.
+
+A LiveKit token works for two hours, also after a leader takes its holder out or ends the
+session. So each arrival LiveKit reports is checked again (`turn_away_if_not_allowed`).
 """
 
+import logging
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -20,6 +24,8 @@ from app.core.errors import AppError, not_found
 from app.core.identity import guest_identity, parse_identity
 from app.schemas.room import ChatMessage, RaisedHand, WaitingPerson
 from app.services import attendance
+
+logger = logging.getLogger("emmaus.room")
 
 # Chat rate limit: at most CHAT_BURST messages per person in CHAT_WINDOW.
 CHAT_BURST = 5
@@ -361,6 +367,13 @@ async def mute(livekit: Any, room_name: str, identity: str) -> int:
     return muted
 
 
+async def _take_out(livekit: Any, room_name: str, identity: str) -> None:
+    with suppress(api.TwirpError):  # already gone is fine
+        await livekit.room.remove_participant(
+            api.RoomParticipantIdentity(room=room_name, identity=identity)
+        )
+
+
 async def remove(
     db: AsyncClient,
     livekit: Any,
@@ -399,11 +412,81 @@ async def remove(
             .execute()
         )
         await set_hand(db, org_id, session["id"], person, False)
-    # Already gone is fine: the record still sends them to the waiting room next time.
-    with suppress(api.TwirpError):
-        await livekit.room.remove_participant(
-            api.RoomParticipantIdentity(room=session["room_name"], identity=identity)
+    # The record above also sends them to the waiting room next time.
+    await _take_out(livekit, session["room_name"], identity)
+
+
+async def _may_be_in(db: AsyncClient, session: dict[str, Any], identity: str) -> bool:
+    kind, person = parse_identity(identity)
+    if session["status"] in ("ended", "cancelled"):
+        return False
+    session_id = str(session["id"])
+    if kind == "guest":
+        guest = await (
+            db.table("session_guests")
+            .select("status")
+            .eq("session_id", session_id)
+            .eq("id", str(person))
+            .limit(1)
+            .execute()
         )
+        return bool(guest.data) and guest.data[0]["status"] == "admitted"
+    member = await (
+        db.table("organization_members")
+        .select("status")
+        .eq("org_id", str(session["org_id"]))
+        .eq("profile_id", str(person))
+        .limit(1)
+        .execute()
+    )
+    if not member.data or member.data[0]["status"] != "active":
+        return False
+    admission = await _admission(db, session_id, str(person))
+    return admission is None or admission["status"] == "admitted"
+
+
+async def turn_away_if_not_allowed(
+    db: AsyncClient, livekit: Any, room_name: str, identity: str
+) -> bool:
+    """LiveKit says someone came in. Takes them out again if they should not be there:
+    removed or turned away, no longer in the church, or the session is over. Returns
+    whether they were turned away. Anyone who is not a person of ours (LiveKit's own
+    recorder) is left alone."""
+    found = await (
+        db.table("sessions")
+        .select("id, org_id, status")
+        .eq("room_name", room_name)
+        .limit(1)
+        .execute()
+    )
+    if not found.data:
+        return False
+    try:
+        if await _may_be_in(db, found.data[0], identity):
+            return False
+    except AppError:
+        return False  # not a member's or a guest's identity
+    await _take_out(livekit, room_name, identity)
+    logger.info("Turned someone away from session %s", found.data[0]["id"])
+    return True
+
+
+async def leave_live_rooms(
+    db: AsyncClient, livekit: Any, org_id: UUID, profile_id: UUID | str
+) -> None:
+    """Someone is no longer in the church: they leave any of its rooms they are in now."""
+    live = await (
+        db.table("sessions")
+        .select("room_name")
+        .eq("org_id", str(org_id))
+        .eq("status", "live")
+        .execute()
+    )
+    for session in live.data:
+        try:
+            await _take_out(livekit, session["room_name"], str(profile_id))
+        except Exception:  # they are out of the church either way
+            logger.exception("Could not take someone out of a live room")
 
 
 async def end_room(db: AsyncClient, livekit: Any, org_id: UUID, session: dict[str, Any]) -> None:

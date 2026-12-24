@@ -9,10 +9,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Header, Request
 
-from app.api.deps import AppSettings, Db, Push
+from app.api.deps import AppSettings, Db, LiveKit, Push
 from app.clients.livekit import create_webhook_receiver
 from app.core.errors import AppError
-from app.services import attendance, live_notices
+from app.services import attendance, live_notices, live_room
 from app.services.recordings import handle_egress_ended
 from app.services.sessions import room_closed, set_status_by_room
 
@@ -26,6 +26,7 @@ async def livekit_webhook(
     settings: AppSettings,
     background: BackgroundTasks,
     push: Push,
+    livekit: LiveKit,
     authorization: Annotated[str | None, Header()] = None,
 ) -> dict[str, bool]:
     body = (await request.body()).decode()
@@ -50,15 +51,13 @@ async def livekit_webhook(
     elif event.event == "egress_ended" and event.HasField("egress_info"):
         await handle_egress_ended(db, event.egress_info)
     elif event.event in ("participant_joined", "participant_left") and room_name:
-        # Attendance: identities are profile ids. created_at is unix seconds.
-        at = datetime.fromtimestamp(event.created_at, UTC) if event.created_at else None
-        at = at or datetime.now(UTC)
-        record = (
-            attendance.record_join
-            if event.event == "participant_joined"
-            else (attendance.record_leave)
-        )
-        await record(db, room_name, event.participant.identity, at)
+        # Identities are profile ids or guests' ids. created_at is unix seconds.
+        who = event.participant.identity
+        at = datetime.fromtimestamp(event.created_at or datetime.now(UTC).timestamp(), UTC)
+        if event.event == "participant_left":
+            await attendance.record_leave(db, room_name, who, at)
+        elif not await live_room.turn_away_if_not_allowed(db, livekit, room_name, who):
+            await attendance.record_join(db, room_name, who, at)
     # Other events (track published...) are not needed.
 
     return {"received": True}

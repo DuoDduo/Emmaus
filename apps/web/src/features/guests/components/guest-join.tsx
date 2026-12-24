@@ -26,7 +26,7 @@ export function GuestJoin({ token }: { token: string }) {
   const here = `/invite/session/${encodeURIComponent(token)}`;
 
   const askAgain = useCallback(
-    (details: { name: string; email: string }) =>
+    (details: { name: string; email: string; key?: string }) =>
       ask.mutate(details, {
         onSuccess: (next) => {
           setLeft(null);
@@ -130,7 +130,9 @@ export function GuestJoin({ token }: { token: string }) {
             </p>
             <Button
               disabled={ask.isPending}
-              onClick={() => askAgain({ name: pass.displayName, email: pass.email })}
+              onClick={() =>
+                askAgain({ name: pass.displayName, email: pass.email, key: pass.key })
+              }
             >
               {left === "removed" ? "Ask to join again" : "Go back in"}
             </Button>
@@ -141,7 +143,9 @@ export function GuestJoin({ token }: { token: string }) {
             <ErrorText>{join.error.message}</ErrorText>
             <Button
               disabled={ask.isPending}
-              onClick={() => askAgain({ name: pass.displayName, email: pass.email })}
+              onClick={() =>
+                askAgain({ name: pass.displayName, email: pass.email, key: pass.key })
+              }
             >
               Ask to join again
             </Button>

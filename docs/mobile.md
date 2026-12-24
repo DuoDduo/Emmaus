@@ -37,8 +37,8 @@ Only on the website: paying for a plan, and Emmaus staff pages.
 The app asks for a 6-digit code, so the sign-in email must contain one:
 
 1. Open Supabase, then **Authentication > Email Templates > Magic Link**.
-2. Add a line such as `Your code is {{ .Token }}` and keep the link that is already there: the
-   website still uses it.
+2. Paste in `supabase/templates/magic_link.html`, or add a line such as
+   `Your code is {{ .Token }}`. Keep the link that is already there: the website still uses it.
 3. Under **Authentication > Providers > Email**, check the code length is 6.
 
 The **Confirm signup** email can stay as it is: the app asks new people to tap its link, then

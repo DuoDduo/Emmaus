@@ -1,7 +1,7 @@
 # Emmaus mobile: progress and completion report
 
-Branch: `mobile-app` (not on `main`, not pushed). Expo SDK 58, React Native 0.88, Expo Router,
-TypeScript. Last updated: 2026-12-24.
+Branch: `mobile-app`, merged to `main` and live. Security fixes: `security-audit` (not on `main`).
+Expo SDK 58, React Native 0.88, Expo Router, TypeScript. Last updated: 2026-12-24.
 
 The API is the single source of truth. Every church address is `/orgs/{slug}/...`, and the
 server checks membership and role on each call. The app only decides which buttons to show.
@@ -30,7 +30,7 @@ server checks membership and role on each call. The app only decides which butto
 | Volume control, sound player, louder playback | Implemented but not fully verified | All open at 200%; loudness not judged by ear                            |
 | Church and session invitations by link        | Implemented but not fully verified | Broken links explained; a real invitation not tried                     |
 | Guests without an account                     | Implemented but not fully verified | Website guest let in from the phone; the app's own guest page not tried |
-| Push notifications                            | Blocked by external configuration  | Needs the migration, API release and Firebase                           |
+| Push notifications                            | Blocked by external configuration  | Needs Firebase and a new build                                          |
 | Sharing the phone's own screen                | Not implemented                    | Phones can watch a shared screen                                        |
 | Billing                                       | Not implemented                    | On purpose: plans stay on the website                                   |
 
@@ -114,6 +114,12 @@ in the room, running a quiz, the app's own guest page and real invitations.
 Both test sessions, "App test" and "App test 2", were then deleted from the app, and Attendance no
 longer lists them.
 
+### Security audit
+
+See `docs/SECURITY_AUDIT.md`. In the app: a guest who comes back shows the key they have, so they
+need not wait again, and Android backups are off. Types pass; both need the next build, and neither
+has been seen on a phone.
+
 ## 5. Known issues
 
 - A guest on the website is still offered "Go back in" after a session has ended. It only
@@ -125,7 +131,8 @@ longer lists them.
 
 ## 6. Left to do before release
 
-1. Run the migration, then put the API and website changes live.
+1. Run `20261224000200_api_only_reads.sql`, then put `security-audit` live. The earlier migration
+   and release are done.
 2. Add `{{ .Token }}` to the Magic Link email in Supabase.
 3. Set up Firebase and make a new build for push notifications.
 4. Try everything marked "not fully verified" on a phone, and a live room with several people.

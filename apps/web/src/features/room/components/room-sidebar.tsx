@@ -132,7 +132,9 @@ export function RoomSidebar({ session }: { session: Session }) {
       refresh(message.what);
       flag(message.what === "chat" ? "chat" : "people");
     }
-    if (message.type === "bible.goto" && canLead(sender)) flag("bible");
+    // Only a leader shows a passage or runs a quiz.
+    if (!canLead(sender)) return;
+    if (message.type === "bible.goto") flag("bible");
     // A question has a time limit: take members straight to it.
     if (message.type === "quiz.question" && !isLeader) open("quiz");
     // The answer and the board, and the end of the quiz: take members there too.

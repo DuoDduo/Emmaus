@@ -35,6 +35,8 @@ const config: ExpoConfig = {
   android: {
     package: "com.emmaus.app", // placeholder: confirm with the owner
     googleServicesFile: firebaseFile,
+    // Nothing goes into the phone's cloud backup: people just sign in again.
+    allowBackup: false,
     // Android checks these against the website's /.well-known/assetlinks.json.
     intentFilters: [
       {

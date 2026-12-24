@@ -169,7 +169,7 @@ def test_reports_are_for_pastors(as_user) -> None:
     assert as_user(MEMBER).get(f"{BASE}/reports/attendance").status_code == 403
 
 
-def test_the_livekit_webhook_feeds_attendance(as_user, db, monkeypatch) -> None:
+def test_the_livekit_webhook_feeds_attendance(as_user, db, fakes, monkeypatch) -> None:
     from livekit import api
 
     from app.api.routes import webhooks
