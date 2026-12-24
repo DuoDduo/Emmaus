@@ -13,6 +13,7 @@ from app.schemas.billing import (
     CheckoutResult,
     CheckoutStarted,
     Plan,
+    RenewalUpdate,
 )
 from app.services import billing as service
 
@@ -44,6 +45,12 @@ async def start_checkout(
 async def confirm_checkout(reference: str, ctx: OrgAdmin, db: Db, payments: Payments):
     """Asks the provider whether the payment went through (server to server)."""
     return await service.confirm(db, payments, reference, ctx.org_id, ctx.user.id)
+
+
+@router.put("/orgs/{org_slug}/billing/renewal", response_model=BillingSummary)
+async def set_renewal(body: RenewalUpdate, ctx: OrgOwner, db: Db, payments: Payments):
+    """Owner: stop or restart automatic renewal. The time already paid for stays."""
+    return await service.set_renewal(db, payments, ctx.org_id, ctx.user.id, body.renew)
 
 
 async def _webhook(name: str, request: Request, db: Db, payments: Payments) -> dict[str, bool]:

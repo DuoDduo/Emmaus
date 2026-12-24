@@ -98,6 +98,14 @@ def test_only_playable_file_types_are_accepted(as_user, media) -> None:
     assert as_user(PASTOR).post(f"{BASE}/recordings/uploads", json=body).status_code == 422
 
 
+def test_a_full_library_stops_new_live_recordings(as_user, db, media, fakes) -> None:
+    next(s for s in db.tables["sessions"] if s["id"] == SESSION_GRACE)["status"] = "live"
+    db.tables["recordings"][0]["size_bytes"] = GB
+    refused = as_user(PASTOR).post(f"{BASE}/recordings", json={"sessionId": SESSION_GRACE})
+    assert refused.status_code == 403
+    assert "1 GB" in refused.json()["error"]["message"]
+
+
 def test_uploads_stop_at_the_plans_storage(as_user, db, media) -> None:
     db.tables["recordings"][0]["size_bytes"] = GB - 100
     response = as_user(PASTOR).post(f"{BASE}/recordings/uploads", json=upload_body())

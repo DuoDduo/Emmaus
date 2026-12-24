@@ -337,7 +337,7 @@ def providers(settings: Settings) -> list[ProviderStatus]:
         ProviderStatus(
             name="Stripe",
             configured=bool(settings.stripe_secret_key and settings.stripe_webhook_secret),
-            note=f"{len(settings.stripe_prices)} plan price(s) set",
+            note="Card payments abroad",
         ),
         ProviderStatus(
             name="Cron secret",

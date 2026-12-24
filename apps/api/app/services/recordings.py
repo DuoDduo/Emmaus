@@ -62,7 +62,7 @@ def _expires_at(row: dict[str, Any], keep: int | None) -> str | None:
 
 
 async def _keep(db: AsyncClient, org_id: UUID | str) -> int | None:
-    return entitlements.keep_days(await entitlements.plan_limits(db, org_id))
+    return await entitlements.media_keep_days(db, org_id)
 
 
 def _to_recording(row: dict[str, Any], keep: int | None = None) -> Recording:
@@ -168,7 +168,7 @@ async def get_recording(
 # --- Live recording ------------------------------------------------------------------------
 
 
-# Recordings are kept small so a church's storage lasts (the Free plan has 5 GB):
+# Recordings are kept small so a church's storage lasts (the Free plan has 2 GB):
 # - voice sessions record sound only, AAC at 64 kbps (about 30 MB an hour);
 # - Bible studies and livestreams stay 720p, so shared screens and scripture stay
 #   readable, at 15 frames a second and 1.1 Mbps (about 0.55 GB an hour, against about
@@ -228,6 +228,7 @@ async def start_recording(
     session = await get_session_row(db, org_id, session_id)
     if session["status"] != "live":
         raise AppError(409, "You can record only while the session is live")
+    await _require_storage(db, org_id, 1)  # its size is not known yet: only refuse when full
 
     # Keys are grouped by church, so a church's files can be listed or removed together.
     storage_key = f"recordings/{org_id}/{session_id}/{int(time.time() * 1000)}.mp4"
@@ -310,7 +311,9 @@ async def _require_storage(db: AsyncClient, org_id: UUID, extra_bytes: int) -> N
     used = sum(row.get("size_bytes") or 0 for row in files)
     if used + extra_bytes > limit_gb * GB:
         raise AppError(
-            403, f"Your church's plan includes {limit_gb} GB of media storage. Upgrade for more."
+            403,
+            f"Your church's plan includes {limit_gb} GB of media storage. "
+            "Delete recordings you no longer need, or upgrade for more.",
         )
 
 

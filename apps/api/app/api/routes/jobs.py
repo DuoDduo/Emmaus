@@ -11,7 +11,7 @@ from collections.abc import Awaitable, Callable
 from fastapi import APIRouter, Depends
 
 from app.api.deps import R2, AppSettings, Db, Email, LiveKit, Push, require_cron
-from app.services import email_outbox, push, recordings, reminders, sessions
+from app.services import email_outbox, plan_notices, push, recordings, reminders, sessions
 from app.services.platform import track_run
 
 # How long one run may keep sending. The host stops a request that runs for too long, and
@@ -80,6 +80,7 @@ async def tick(
                 reminders.BATCH_SIZE,
                 deadline,
             ),
+            "plans": await plan_notices.send_due(db, settings.web_origin),
             "emails": await _until_empty(
                 lambda: email_outbox.send_due(db, email), email_outbox.BATCH_SIZE, deadline
             ),

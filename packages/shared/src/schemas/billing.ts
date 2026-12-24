@@ -1,4 +1,5 @@
 export type PaymentProviderName = "paystack" | "stripe";
+export type BillingPeriod = "monthly" | "yearly";
 
 export interface Plan {
   id: string;
@@ -6,7 +7,7 @@ export interface Plan {
   description: string | null;
   limits: Record<string, number | boolean | null>;
   /** Minor units per currency, e.g. { NGN: { monthly: 1500000 } }. Empty until set. */
-  prices: Record<string, { monthly?: number }>;
+  prices: Record<string, Partial<Record<BillingPeriod, number>>>;
 }
 
 export interface BillingSummary {
@@ -15,6 +16,9 @@ export interface BillingSummary {
   status: string;
   provider: string | null;
   currentPeriodEnd: string | null;
+  billingPeriod: BillingPeriod;
+  /** Whether the provider charges again by itself; null when it cannot (Paystack). */
+  renews: boolean | null;
   lapsed: boolean;
   limits: Record<string, number | boolean | null>;
   usage: { members: number; leaders: number; campuses: number };
@@ -27,6 +31,7 @@ export interface CheckoutInput {
   planId: string;
   provider: PaymentProviderName;
   currency: string;
+  period: BillingPeriod;
 }
 
 export interface CheckoutStarted {

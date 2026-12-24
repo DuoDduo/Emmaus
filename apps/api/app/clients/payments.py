@@ -11,14 +11,18 @@ Tests use tests/fakes.py:FakePayments.
 import hashlib
 import hmac
 import json
+import logging
 import time
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 import httpx
 
 from app.core.config import Settings
 
+logger = logging.getLogger("emmaus.payments")
+
+BillingPeriod = Literal["monthly", "yearly"]
 PAYSTACK_URL = "https://api.paystack.co"
 STRIPE_URL = "https://api.stripe.com/v1"
 STRIPE_TOLERANCE_SECONDS = 300
@@ -29,6 +33,8 @@ class CheckoutRequest:
     reference: str
     org_id: str
     plan_id: str
+    plan_name: str
+    period: BillingPeriod
     email: str
     amount_minor: int
     currency: str
@@ -59,8 +65,9 @@ class WebhookEvent:
 
 
 class PaymentError(Exception):
-    def __init__(self, message: str, status: int = 502) -> None:
+    def __init__(self, message: str, status: int = 502, answered: int = 0) -> None:
         super().__init__(message)
+        self.answered = answered  # the provider's own HTTP status, if it answered
         self.message = message
         self.status = status
 
@@ -72,9 +79,27 @@ class PaymentProvider(Protocol):
 
     async def verify(self, provider_ref: str) -> PaymentCheck: ...
 
+    async def set_renewal(self, subscription_id: str, renew: bool) -> None:
+        """Turns automatic renewal on or off; the time already paid for stays."""
+        ...
+
+    async def end_subscription(self, subscription_id: str) -> None:
+        """Ends it now, so a plan that was replaced is never charged again."""
+        ...
+
     def parse_webhook(self, body: bytes, headers: dict[str, str]) -> WebhookEvent:
         """Checks the signature and returns the event; raises PaymentError(401) if forged."""
         ...
+
+
+def _reason(response: httpx.Response) -> str:
+    """Why a provider said no, for our log: its short code only, never the request."""
+    try:
+        body = response.json()
+    except ValueError:
+        return "no reason given"
+    error = body.get("error") if isinstance(body.get("error"), dict) else body
+    return str(error.get("code") or error.get("type") or "no reason given")[:100]
 
 
 async def _call(method: str, url: str, **kwargs: Any) -> dict[str, Any]:
@@ -84,7 +109,16 @@ async def _call(method: str, url: str, **kwargs: Any) -> dict[str, Any]:
     except httpx.HTTPError as exc:
         raise PaymentError("The payment provider could not be reached. Try again.") from exc
     if response.status_code >= 400:
-        raise PaymentError(f"The payment provider refused the request ({response.status_code})")
+        logger.warning(
+            "Payments: %s answered %s: %s",
+            httpx.URL(url).host,
+            response.status_code,
+            _reason(response),
+        )
+        raise PaymentError(
+            f"The payment provider refused the request ({response.status_code})",
+            answered=response.status_code,
+        )
     return response.json()
 
 
@@ -102,7 +136,12 @@ class Paystack:
             "currency": request.currency,
             "reference": request.reference,
             "callback_url": request.success_url,
-            "metadata": {"org_id": request.org_id, "plan_id": request.plan_id},
+            "metadata": {
+                "org_id": request.org_id,
+                "plan_id": request.plan_id,
+                "period": request.period,
+                "cancel_action": request.cancel_url,
+            },
         }
         data = await _call(
             "POST", f"{PAYSTACK_URL}/transaction/initialize", json=body, headers=self.headers
@@ -124,6 +163,13 @@ class Paystack:
             customer_id=(tx.get("customer") or {}).get("customer_code"),
         )
 
+    # A Paystack payment buys a fixed time and is never charged again by itself.
+    async def set_renewal(self, subscription_id: str, renew: bool) -> None:
+        raise PaymentError("Paystack plans do not renew by themselves", 409)
+
+    async def end_subscription(self, subscription_id: str) -> None:
+        return None
+
     def parse_webhook(self, body: bytes, headers: dict[str, str]) -> WebhookEvent:
         given = headers.get("x-paystack-signature", "")
         expected = hmac.new(self.secret.encode(), body, hashlib.sha512).hexdigest()
@@ -140,18 +186,19 @@ class Paystack:
 class Stripe:
     name = "stripe"
 
-    def __init__(self, secret_key: str, webhook_secret: str, prices: dict[str, str]) -> None:
+    def __init__(self, secret_key: str, webhook_secret: str) -> None:
         self.auth = (secret_key, "")
         self.webhook_secret = webhook_secret
-        self.prices = prices
 
     async def start_checkout(self, request: CheckoutRequest) -> CheckoutStart:
-        price = self.prices.get(request.plan_id)
-        if not price:
-            raise PaymentError(f"No Stripe price is set for the {request.plan_id} plan", 422)
+        # The price comes from our own plans table, so nothing is set up twice in Stripe.
+        price = "line_items[0][price_data]"
         form = {
             "mode": "subscription",
-            "line_items[0][price]": price,
+            f"{price}[currency]": request.currency.lower(),
+            f"{price}[unit_amount]": str(request.amount_minor),
+            f"{price}[recurring][interval]": "year" if request.period == "yearly" else "month",
+            f"{price}[product_data][name]": f"Emmaus {request.plan_name}",
             "line_items[0][quantity]": "1",
             "success_url": request.success_url,
             "cancel_url": request.cancel_url,
@@ -177,6 +224,19 @@ class Stripe:
             customer_id=data.get("customer"),
             subscription_id=data.get("subscription"),
         )
+
+    async def set_renewal(self, subscription_id: str, renew: bool) -> None:
+        form = {"cancel_at_period_end": "false" if renew else "true"}
+        url = f"{STRIPE_URL}/subscriptions/{subscription_id}"
+        await _call("POST", url, data=form, auth=self.auth)
+
+    async def end_subscription(self, subscription_id: str) -> None:
+        try:
+            url = f"{STRIPE_URL}/subscriptions/{subscription_id}"
+            await _call("DELETE", url, auth=self.auth)
+        except PaymentError as exc:
+            if exc.answered != 404:  # 404: it had already ended
+                raise
 
     def parse_webhook(self, body: bytes, headers: dict[str, str]) -> WebhookEvent:
         verify_stripe_signature(body, headers.get("stripe-signature", ""), self.webhook_secret)
@@ -213,7 +273,5 @@ def create_payment_providers(settings: Settings) -> dict[str, PaymentProvider]:
     if settings.paystack_secret_key:
         providers["paystack"] = Paystack(settings.paystack_secret_key)
     if settings.stripe_secret_key:
-        providers["stripe"] = Stripe(
-            settings.stripe_secret_key, settings.stripe_webhook_secret, settings.stripe_prices
-        )
+        providers["stripe"] = Stripe(settings.stripe_secret_key, settings.stripe_webhook_secret)
     return providers

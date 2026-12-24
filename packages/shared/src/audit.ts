@@ -13,6 +13,8 @@ const PHRASES: Record<string, string> = {
   "billing.amount_mismatch": "received a payment that did not match the price",
   "billing.checkout_started": "started paying for a plan",
   "billing.plan_changed": "changed the church's plan",
+  "billing.renewal_off": "stopped the plan from renewing",
+  "billing.renewal_on": "turned plan renewal back on",
   "campus.created": "added a campus",
   "campus.deleted": "deleted a campus",
   "campus.updated": "changed a campus",

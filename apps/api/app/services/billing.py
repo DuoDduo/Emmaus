@@ -17,7 +17,7 @@ from uuid import UUID, uuid4
 
 from supabase import AsyncClient
 
-from app.clients.payments import CheckoutRequest, PaymentError, PaymentProvider
+from app.clients.payments import CheckoutRequest, PaymentCheck, PaymentError, PaymentProvider
 from app.core.errors import AppError, not_found
 from app.schemas.billing import (
     BillingSummary,
@@ -30,7 +30,12 @@ from app.schemas.billing import (
 from app.schemas.common import AuthUser
 from app.services import audit, entitlements
 
-PERIOD = timedelta(days=31)
+PERIODS = {"monthly": timedelta(days=31), "yearly": timedelta(days=366)}
+PAID_EVENTS = (
+    "charge.success",
+    "checkout.session.completed",
+    "checkout.session.async_payment_succeeded",
+)
 EVENT_FIELDS = (
     "id",
     "reference",
@@ -74,7 +79,10 @@ async def summary(
 ) -> BillingSummary:
     result = await (
         db.table("subscriptions")
-        .select("plan_id, status, provider, current_period_end, plans(name)")
+        .select(
+            "plan_id, status, provider, current_period_end, billing_period, "
+            "cancel_at_period_end, provider_subscription_id, plans(name)"
+        )
         .eq("org_id", str(org_id))
         .limit(1)
         .execute()
@@ -92,6 +100,8 @@ async def summary(
         db.table("organizations").select("requested_plan").eq("id", str(org_id)).execute()
     )
     requested = church.data[0].get("requested_plan") if church.data else None
+    charged_again = sub.get("provider") == "stripe" and sub.get("provider_subscription_id")
+    lapsed = entitlements.is_lapsed(sub, datetime.now(UTC))
     return BillingSummary(
         requested_plan_id=requested,
         plan_id=sub["plan_id"],
@@ -99,7 +109,9 @@ async def summary(
         status=sub.get("status") or "active",
         provider=sub.get("provider"),
         current_period_end=sub.get("current_period_end"),
-        lapsed=entitlements.is_lapsed(sub, datetime.now(UTC)),
+        billing_period=sub.get("billing_period") or "monthly",
+        renews=not sub.get("cancel_at_period_end") if charged_again and not lapsed else None,
+        lapsed=lapsed,
         limits=await entitlements.plan_limits(db, org_id),
         usage=Usage(
             members=await _count(db, "organization_members", org_id, status="active"),
@@ -123,9 +135,12 @@ async def start_checkout(
     plan = found.data[0] if found.data else None
     if not plan or not plan.get("is_public", True) or plan["id"] == "free":
         raise not_found("Plan")
-    amount = ((plan.get("prices") or {}).get(data.currency) or {}).get("monthly")
+    amount = ((plan.get("prices") or {}).get(data.currency) or {}).get(data.period)
     if not amount:
-        raise AppError(422, f"No {data.currency} price is set for the {plan['name']} plan yet")
+        raise AppError(
+            422,
+            f"No {data.period} {data.currency} price is set for the {plan['name']} plan yet",
+        )
     if not user.email:
         raise AppError(422, "Your account needs an email address to pay")
 
@@ -140,6 +155,7 @@ async def start_checkout(
                 "reference": reference,
                 "amount_minor": int(amount),
                 "currency": data.currency,
+                "billing_period": data.period,
                 "status": "pending",
                 "created_by": str(user.id),
             }
@@ -151,6 +167,8 @@ async def start_checkout(
         reference=reference,
         org_id=str(org["id"]),
         plan_id=plan["id"],
+        plan_name=plan["name"],
+        period=data.period,
         email=user.email,
         amount_minor=int(amount),
         currency=data.currency,
@@ -170,7 +188,12 @@ async def start_checkout(
         action="billing.checkout_started",
         target_type="plan",
         target_id=plan["id"],
-        metadata={"provider": data.provider, "amount_minor": amount, "currency": data.currency},
+        metadata={
+            "provider": data.provider,
+            "amount_minor": amount,
+            "currency": data.currency,
+            "period": data.period,
+        },
     )
     return CheckoutStarted(reference=reference, url=started.url)
 
@@ -187,6 +210,125 @@ async def _checkout(db: AsyncClient, reference: str, org_id: UUID | None) -> dic
     if not result.data:
         raise not_found("Payment")
     return result.data[0]
+
+
+async def _subscription(db: AsyncClient, org_id: UUID | str) -> dict[str, Any]:
+    result = await (
+        db.table("subscriptions")
+        .select(
+            "plan_id, status, provider, provider_subscription_id, current_period_end, "
+            "cancel_at_period_end"
+        )
+        .eq("org_id", str(org_id))
+        .limit(1)
+        .execute()
+    )
+    return result.data[0] if result.data else {}
+
+
+async def _end_replaced(
+    providers: dict[str, PaymentProvider], before: dict[str, Any], new_id: str | None
+) -> None:
+    """Ends the Stripe subscription a new payment replaces; otherwise both would be
+    charged. If that fails nothing is changed, and the provider's webhook tries again."""
+    old_id = before.get("provider_subscription_id")
+    if before.get("provider") != "stripe" or not old_id or old_id == new_id:
+        return
+    if before.get("status") == "cancelled":
+        return
+    try:
+        await _provider(providers, "stripe").end_subscription(old_id)
+    except PaymentError as exc:
+        raise AppError(exc.status, exc.message) from exc
+
+
+def _paid_until(
+    before: dict[str, Any], row: dict[str, Any], period: str, now: datetime
+) -> datetime:
+    """Renewing the same plan with Paystack adds to the time left, so paying early loses
+    nothing. Any other payment starts today (Stripe sends its own dates as it renews)."""
+    start = now
+    end = before.get("current_period_end")
+    same = before.get("plan_id") == row["plan_id"] and row["provider"] == "paystack"
+    if same and end and before.get("status") == "active":
+        start = max(now, datetime.fromisoformat(str(end).replace("Z", "+00:00")))
+    return start + PERIODS[period]
+
+
+async def _claim_payment(db: AsyncClient, reference: str, now: datetime) -> bool:
+    result = await (
+        db.table("payment_checkouts")
+        .update({"status": "paid", "paid_at": now.isoformat()})
+        .eq("reference", reference)
+        .eq("status", "pending")
+        .execute()
+    )
+    return bool(result.data)
+
+
+async def _start_plan(
+    db: AsyncClient, row: dict[str, Any], check: PaymentCheck, until: datetime, now: datetime
+) -> None:
+    await (
+        db.table("subscriptions")
+        .upsert(
+            {
+                "org_id": row["org_id"],
+                "plan_id": row["plan_id"],
+                "status": "active",
+                "provider": row["provider"],
+                "provider_customer_id": check.customer_id,
+                "provider_subscription_id": check.subscription_id,
+                "billing_period": row.get("billing_period") or "monthly",
+                "current_period_end": until.isoformat(),
+                "cancel_at_period_end": False,
+                "updated_at": now.isoformat(),
+            },
+            on_conflict="org_id",
+        )
+        .execute()
+    )
+
+
+async def set_renewal(
+    db: AsyncClient,
+    providers: dict[str, PaymentProvider],
+    org_id: UUID,
+    actor_id: UUID,
+    renew: bool,
+) -> BillingSummary:
+    """Turns Stripe's automatic renewal on or off. The plan runs to its paid-until date."""
+    sub = await _subscription(db, org_id)
+    subscription_id = sub.get("provider_subscription_id")
+    if sub.get("provider") != "stripe" or not subscription_id:
+        raise AppError(409, "This plan does not renew by itself")
+    if sub.get("status") == "cancelled":
+        raise AppError(409, "This plan has already ended. Choose a plan to start again.")
+    try:
+        await _provider(providers, "stripe").set_renewal(subscription_id, renew)
+    except PaymentError as exc:
+        raise AppError(exc.status, exc.message) from exc
+    changes = {"cancel_at_period_end": not renew}
+    await _set_subscription_by_provider_id(db, subscription_id, changes)
+    await audit.record(
+        db,
+        org_id=org_id,
+        actor_id=actor_id,
+        action="billing.renewal_on" if renew else "billing.renewal_off",
+        target_type="plan",
+        target_id=sub["plan_id"],
+    )
+    return await summary(db, org_id, providers)
+
+
+async def stop_charging(
+    db: AsyncClient, providers: dict[str, PaymentProvider], org_id: UUID, actor_id: UUID
+) -> None:
+    """For a church that is closing: makes sure it is not charged again."""
+    sub = await _subscription(db, org_id)
+    charged = sub.get("provider") == "stripe" and sub.get("provider_subscription_id")
+    if charged and sub["status"] != "cancelled" and not sub.get("cancel_at_period_end"):
+        await set_renewal(db, providers, org_id, actor_id, renew=False)
 
 
 async def confirm(
@@ -224,25 +366,17 @@ async def confirm(
         raise AppError(409, "The payment did not match the plan's price. Contact Emmaus support.")
 
     now = datetime.now(UTC)
-    await (
-        db.table("subscriptions")
-        .upsert(
-            {
-                "org_id": row["org_id"],
-                "plan_id": row["plan_id"],
-                "status": "active",
-                "provider": row["provider"],
-                "provider_customer_id": check.customer_id,
-                "provider_subscription_id": check.subscription_id,
-                "current_period_end": (now + PERIOD).isoformat(),
-                "cancel_at_period_end": False,
-                "updated_at": now.isoformat(),
-            },
-            on_conflict="org_id",
-        )
-        .execute()
-    )
-    await _set_checkout(db, reference, {"status": "paid", "paid_at": now.isoformat()})
+    period = row.get("billing_period") or "monthly"
+    before = await _subscription(db, row["org_id"])
+    await _end_replaced(providers, before, check.subscription_id)
+    # The browser and the webhook can arrive together: only one of them goes on.
+    if not await _claim_payment(db, reference, now):
+        return CheckoutResult(reference=reference, status="paid", plan_id=row["plan_id"])
+    try:
+        await _start_plan(db, row, check, _paid_until(before, row, period, now), now)
+    except Exception:
+        await _set_checkout(db, reference, {"status": "pending", "paid_at": None})
+        raise
     await audit.record(
         db,
         org_id=row["org_id"],
@@ -254,6 +388,7 @@ async def confirm(
             "provider": row["provider"],
             "amount_minor": check.amount_minor,
             "currency": check.currency.upper(),
+            "period": period,
             "reference": reference,
         },
     )
@@ -348,7 +483,7 @@ async def _process(
     data: dict[str, Any],
 ) -> str | None:
     """Acts on the events we use. Event names are the providers' documented ones."""
-    if kind in ("charge.success", "checkout.session.completed"):
+    if kind in PAID_EVENTS:
         reference = _reference(data)
         if not reference:
             return None
@@ -364,12 +499,17 @@ async def _process(
         return str(row["org_id"])
     if name == "stripe" and kind == "customer.subscription.deleted":
         await _set_subscription_by_provider_id(db, data.get("id"), {"status": "cancelled"})
+    elif name == "stripe" and kind == "customer.subscription.updated":
+        # Renewal switched on or off from Stripe's own dashboard.
+        if isinstance(data.get("cancel_at_period_end"), bool):
+            changes = {"cancel_at_period_end": data["cancel_at_period_end"]}
+            await _set_subscription_by_provider_id(db, data.get("id"), changes)
     elif name == "stripe" and kind == "invoice.payment_failed":
         await _set_subscription_by_provider_id(
             db, _invoice_subscription(data), {"status": "past_due"}
         )
     elif name == "stripe" and kind == "invoice.paid":
-        end = datetime.now(UTC) + PERIOD
+        end = datetime.now(UTC) + PERIODS["monthly"]
         lines = (data.get("lines") or {}).get("data") or []
         period_end = ((lines[0] if lines else {}).get("period") or {}).get("end")
         if isinstance(period_end, int):
