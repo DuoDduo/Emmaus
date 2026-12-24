@@ -5,11 +5,18 @@ other scheduler may use POST with the same header. The database is the queue,
 so running a job twice at once, or late, is safe.
 """
 
+import time
+from collections.abc import Awaitable, Callable
+
 from fastapi import APIRouter, Depends
 
 from app.api.deps import R2, AppSettings, Db, Email, LiveKit, Push, require_cron
 from app.services import email_outbox, push, recordings, reminders, sessions
 from app.services.platform import track_run
+
+# How long one run may keep sending. The host stops a request that runs for too long, and
+# the timer starts the next run minutes later.
+SENDING_SECONDS = 40
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"], dependencies=[Depends(require_cron)])
 
@@ -46,15 +53,36 @@ async def end_stale_sessions(db: Db, livekit: LiveKit) -> dict[str, int]:
     return run.result
 
 
+async def _until_empty(
+    job: Callable[[], Awaitable[dict[str, int]]], batch_size: int, deadline: float
+) -> dict[str, int]:
+    """Repeats a job that works in batches until its queue is empty or time is up, so
+    the people at the end of a long queue do not wait for the next run."""
+    totals = await job()
+    done = sum(totals.values())
+    while done >= batch_size and time.monotonic() < deadline:
+        counts = await job()
+        done = sum(counts.values())
+        totals = {name: totals[name] + counts[name] for name in totals}
+    return totals
+
+
 @router.api_route("/tick", methods=["GET", "POST"])
 async def tick(
     db: Db, email: Email, r2: R2, settings: AppSettings, livekit: LiveKit, phones: Push
 ) -> dict[str, dict[str, int]]:
     """Every job in order (reminders first, so their emails go out in the same run)."""
+    deadline = time.monotonic() + SENDING_SECONDS
     async with track_run(db, "tick") as run:
         run.result = {
-            "reminders": await reminders.deliver_due(db, settings.web_origin, push=phones),
-            "emails": await email_outbox.send_due(db, email),
+            "reminders": await _until_empty(
+                lambda: reminders.deliver_due(db, settings.web_origin, push=phones),
+                reminders.BATCH_SIZE,
+                deadline,
+            ),
+            "emails": await _until_empty(
+                lambda: email_outbox.send_due(db, email), email_outbox.BATCH_SIZE, deadline
+            ),
             "media": await recordings.expire_due(db, r2, settings),
             "sessions": await sessions.end_stale(db, livekit),
             "phones": await push.check_receipts(db, phones),

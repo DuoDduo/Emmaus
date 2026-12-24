@@ -12,9 +12,9 @@ from uuid import UUID
 from supabase import AsyncClient
 
 from app.clients.push import PushProvider
-from app.services import church_messages
+from app.core.rows import all_rows
 from app.services import push as phones
-from app.services.notifications import active_members, notify
+from app.services.notifications import active_members, notify_many
 
 
 async def _org(db: AsyncClient, org_id: UUID | str) -> dict[str, Any] | None:
@@ -25,10 +25,11 @@ async def _org(db: AsyncClient, org_id: UUID | str) -> dict[str, Any] | None:
 
 
 async def _group_member_ids(db: AsyncClient, group_id: str) -> set[str]:
-    result = await (
-        db.table("group_members").select("profile_id").eq("group_id", str(group_id)).execute()
+    rows = await all_rows(
+        lambda: db.table("group_members").select("profile_id").eq("group_id", str(group_id)),
+        "profile_id",
     )
-    return {str(row["profile_id"]) for row in result.data}
+    return {str(row["profile_id"]) for row in rows}
 
 
 async def notify_live(
@@ -50,26 +51,21 @@ async def notify_live(
     if not members:
         return 0
 
-    org = await church_messages.with_style(db, org)  # read once, not per member
     starter = session.get("started_by_name")
     body = f"{starter} started it. Join now." if starter else "It has started. Join now."
     title = f"{session['title']} is live now"
     link = f"/c/{org['slug']}/sessions/{session['id']}"
-    told = []
-    for member in members:
-        shown = await notify(
-            db,
-            org=org,
-            recipient=member,
-            kind="session.live",
-            title=title,
-            body=body,
-            link=link,
-            email_choice="email_reminders",
-            key=f"session-live:{session['id']}:{member['id']}",
-            web_origin=web_origin,
-        )
-        if shown:
-            told.append(member["id"])
+    told = await notify_many(
+        db,
+        org=org,
+        recipients=members,
+        kind="session.live",
+        title=title,
+        body=body,
+        link=link,
+        email_choice="email_reminders",
+        key=f"session-live:{session['id']}",
+        web_origin=web_origin,
+    )
     await phones.send(db, push, told, title=title, body=body, link=link)
     return len(members)

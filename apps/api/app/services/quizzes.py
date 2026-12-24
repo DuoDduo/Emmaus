@@ -12,6 +12,7 @@ from app.core.constants import QUIZ_ANSWER_GRACE_MS, UNIQUE_VIOLATION
 from app.core.errors import AppError, not_found
 from app.core.quiz_templates import BY_ID as TEMPLATES_BY_ID
 from app.core.quiz_templates import TEMPLATES
+from app.core.rows import all_rows
 from app.schemas.quiz import (
     AnswerReceipt,
     LeaderboardEntry,
@@ -198,18 +199,20 @@ async def get_leaderboard(
     if quiz.data[0]["status"] != "closed" and not viewer_is_leader:
         raise AppError(409, "Results appear when the quiz ends")
 
-    answers = await (
-        db.table("quiz_answers")
-        .select(
-            "profile_id, points, is_correct, profiles!profile_id(display_name), "
-            "quiz_questions!inner(quiz_id)"
-        )
-        .eq("quiz_questions.quiz_id", str(quiz_id))
-        .execute()
+    answers = await all_rows(
+        lambda: (
+            db.table("quiz_answers")
+            .select(
+                "profile_id, points, is_correct, profiles!profile_id(display_name), "
+                "quiz_questions!inner(quiz_id)"
+            )
+            .eq("quiz_questions.quiz_id", str(quiz_id))
+        ),
+        "id",
     )
 
     totals: dict[str, LeaderboardEntry] = {}
-    for row in answers.data:
+    for row in answers:
         entry = totals.setdefault(
             row["profile_id"],
             LeaderboardEntry(
@@ -299,16 +302,18 @@ async def _quiz_questions(db: AsyncClient, quiz_id: str) -> list[dict[str, Any]]
 async def _answers(db: AsyncClient, question_ids: list[str]) -> list[dict[str, Any]]:
     if not question_ids:
         return []
-    result = await (
-        db.table("quiz_answers")
-        .select(
-            "question_id, profile_id, choice_index, is_correct, points, "
-            "profiles!profile_id(display_name)"
-        )
-        .in_("question_id", question_ids)
-        .execute()
+    return await all_rows(
+        lambda: (
+            db.table("quiz_answers")
+            .select(
+                "question_id, profile_id, choice_index, is_correct, points, "
+                "profiles!profile_id(display_name)"
+            )
+            .in_("question_id", question_ids)
+        ),
+        "question_id",
+        "profile_id",
     )
-    return result.data
 
 
 async def question_results(
@@ -535,12 +540,14 @@ async def report(
 
     did_not_play: list[NonPlayer] = []
     if viewer_is_leader and row.get("session_id"):
-        present = await (
-            db.table("attendance")
-            .select("profile_id, profiles!profile_id(display_name)")
-            .eq("org_id", str(org_id))
-            .eq("session_id", str(row["session_id"]))
-            .execute()
+        present = await all_rows(
+            lambda: (
+                db.table("attendance")
+                .select("profile_id, profiles!profile_id(display_name)")
+                .eq("org_id", str(org_id))
+                .eq("session_id", str(row["session_id"]))
+            ),
+            "profile_id",
         )
         played = set(answered_by)
         did_not_play = sorted(
@@ -549,7 +556,7 @@ async def report(
                     profile_id=p["profile_id"],
                     display_name=(p.get("profiles") or {}).get("display_name") or "Member",
                 )
-                for p in present.data
+                for p in present
                 if p["profile_id"] not in played
             ),
             key=lambda person: person.display_name.lower(),

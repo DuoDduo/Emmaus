@@ -7,6 +7,8 @@ the outcome. Failures are retried with growing gaps, up to max_attempts.
 """
 
 import logging
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -32,45 +34,61 @@ def retry_delay(attempts: int) -> timedelta:
     return timedelta(minutes=RETRY_MINUTES[min(attempts, len(RETRY_MINUTES)) - 1])
 
 
-async def enqueue(
-    db: AsyncClient,
-    *,
-    to_email: str,
-    subject: str,
-    html: str,
-    text: str,
-    kind: str,
-    idempotency_key: str,
-    org_id: UUID | str | None = None,
-    profile_id: UUID | str | None = None,
-    to_name: str | None = None,
-    send_after: datetime | None = None,
-    from_name: str | None = None,
-    reply_to: str | None = None,
-) -> None:
-    """Queues one email. The same idempotency_key twice queues it only once."""
-    row = {
-        "org_id": str(org_id) if org_id else None,
-        "profile_id": str(profile_id) if profile_id else None,
-        "to_email": to_email,
-        "to_name": to_name,
-        "from_name": from_name[:70] if from_name else None,
-        "reply_to": reply_to,
-        "subject": subject[:200],
-        "html_body": html,
-        "text_body": text,
-        "kind": kind,
-        "idempotency_key": idempotency_key,
+@dataclass(frozen=True, kw_only=True)
+class Email:
+    """One email to queue. The same idempotency_key twice queues it only once."""
+
+    to_email: str
+    subject: str
+    html: str
+    text: str
+    kind: str
+    idempotency_key: str
+    org_id: UUID | str | None = None
+    profile_id: UUID | str | None = None
+    to_name: str | None = None
+    send_after: datetime | None = None
+    from_name: str | None = None
+    reply_to: str | None = None
+
+
+def _row(email: Email) -> dict[str, Any]:
+    return {
+        "org_id": str(email.org_id) if email.org_id else None,
+        "profile_id": str(email.profile_id) if email.profile_id else None,
+        "to_email": email.to_email,
+        "to_name": email.to_name,
+        "from_name": email.from_name[:70] if email.from_name else None,
+        "reply_to": email.reply_to,
+        "subject": email.subject[:200],
+        "html_body": email.html,
+        "text_body": email.text,
+        "kind": email.kind,
+        "idempotency_key": email.idempotency_key,
         "status": "queued",
         "attempts": 0,
         "max_attempts": 5,
-        "next_attempt_at": (send_after or datetime.now(UTC)).isoformat(),
+        "next_attempt_at": (email.send_after or datetime.now(UTC)).isoformat(),
     }
+
+
+async def enqueue_many(db: AsyncClient, emails: Sequence[Email]) -> None:
+    if not emails:
+        return
     await (
         db.table("email_outbox")
-        .upsert(row, on_conflict="idempotency_key", ignore_duplicates=True)
+        .upsert(
+            [_row(email) for email in emails],
+            on_conflict="idempotency_key",
+            ignore_duplicates=True,
+        )
         .execute()
     )
+
+
+async def enqueue(db: AsyncClient, **email: Any) -> None:
+    """Queues one email; see `Email` for its fields."""
+    await enqueue_many(db, [Email(**email)])
 
 
 async def _release_stale(db: AsyncClient, now: datetime) -> None:

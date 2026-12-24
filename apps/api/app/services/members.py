@@ -8,6 +8,7 @@ from supabase import AsyncClient
 from app.core.constants import MembershipStatus, OrgRole
 from app.core.errors import AppError, not_found
 from app.core.permissions import has_role, refusal_to_assign_role, refusal_to_remove
+from app.core.rows import all_rows, chunks
 from app.schemas.common import AuthUser
 from app.schemas.profile import Member
 from app.services import audit, entitlements
@@ -31,15 +32,17 @@ async def list_members(
     db: AsyncClient, org_id: UUID, viewer_role: OrgRole, status: MembershipStatus = "active"
 ) -> list[Member]:
     """The directory. Email addresses are shown to pastors and above only."""
-    result = await (
-        db.table("organization_members")
-        .select(COLUMNS)
-        .eq("org_id", str(org_id))
-        .eq("status", status)
-        .execute()
+    rows = await all_rows(
+        lambda: (
+            db.table("organization_members")
+            .select(COLUMNS)
+            .eq("org_id", str(org_id))
+            .eq("status", status)
+        ),
+        "profile_id",
     )
     show_email = has_role(viewer_role, "pastor")
-    members = [_to_member(row, show_email) for row in result.data]
+    members = [_to_member(row, show_email) for row in rows]
     return sorted(members, key=lambda member: member.display_name.lower())
 
 
@@ -113,6 +116,16 @@ async def remove(
     await scoped(db.table("organization_members").delete()).execute()
     # Their reminders for this church's sessions would otherwise still be sent.
     await scoped(db.table("reminders").delete()).execute()
+    # Their places in this church's groups go too, so nothing comes back if they rejoin.
+    groups = await db.table("groups").select("id").eq("org_id", str(org_id)).execute()
+    for ids in chunks([group["id"] for group in groups.data]):
+        await (
+            db.table("group_members")
+            .delete()
+            .eq("profile_id", str(target_id))
+            .in_("group_id", ids)
+            .execute()
+        )
     await audit.record(
         db,
         org_id=org_id,

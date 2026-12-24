@@ -22,6 +22,7 @@ from supabase import AsyncClient
 
 from app.core.errors import AppError, not_found
 from app.core.identity import guest_identity, parse_identity
+from app.core.rows import all_rows, chunks
 from app.schemas.church_structure import (
     AbsentMember,
     AttendanceRecord,
@@ -222,16 +223,19 @@ async def close_open(db: AsyncClient, session_id: UUID | str, at: datetime | Non
     many were closed."""
     at = at or datetime.now(UTC)
     closed = 0
-    members = await db.table("attendance").select("*").eq("session_id", str(session_id)).execute()
-    for row in members.data:
+    members = await all_rows(
+        lambda: db.table("attendance").select("*").eq("session_id", str(session_id)),
+        "profile_id",
+    )
+    for row in members:
         update = departure(row, at)
         if update:
             await _update_member(db, str(session_id), row["profile_id"], update)
             closed += 1
-    guests = await (
-        db.table("session_guests").select("*").eq("session_id", str(session_id)).execute()
+    guests = await all_rows(
+        lambda: db.table("session_guests").select("*").eq("session_id", str(session_id)), "id"
     )
-    for row in guests.data:
+    for row in guests:
         update = departure(row, at) if row.get("last_joined_at") else None
         if update:
             await _update_guest(db, row["id"], update)
@@ -243,14 +247,15 @@ async def close_open(db: AsyncClient, session_id: UUID | str, at: datetime | Non
 
 
 async def _active_members(db: AsyncClient, org_id: UUID) -> list[dict[str, Any]]:
-    result = await (
-        db.table("organization_members")
-        .select("profile_id, role, joined_at, profiles!profile_id(display_name)")
-        .eq("org_id", str(org_id))
-        .eq("status", "active")
-        .execute()
+    return await all_rows(
+        lambda: (
+            db.table("organization_members")
+            .select("profile_id, role, joined_at, profiles!profile_id(display_name)")
+            .eq("org_id", str(org_id))
+            .eq("status", "active")
+        ),
+        "profile_id",
     )
-    return result.data
 
 
 def _name(row: dict[str, Any], fallback: str = "Member") -> str:
@@ -259,17 +264,17 @@ def _name(row: dict[str, Any], fallback: str = "Member") -> str:
 
 async def _group_members(db: AsyncClient, group_ids: list[str]) -> dict[str, set[str]]:
     """Group id -> member profile ids."""
-    if not group_ids:
-        return {}
-    result = await (
-        db.table("group_members")
-        .select("group_id, profile_id")
-        .in_("group_id", group_ids)
-        .execute()
-    )
     members: dict[str, set[str]] = {}
-    for row in result.data:
-        members.setdefault(row["group_id"], set()).add(row["profile_id"])
+    for ids in chunks(group_ids):
+        rows = await all_rows(
+            lambda ids=ids: (
+                db.table("group_members").select("group_id, profile_id").in_("group_id", ids)
+            ),
+            "group_id",
+            "profile_id",
+        )
+        for row in rows:
+            members.setdefault(row["group_id"], set()).add(row["profile_id"])
     return members
 
 
@@ -278,12 +283,14 @@ async def session_detail(
 ) -> SessionAttendanceDetail:
     now = now or datetime.now(UTC)
     session_id = str(session["id"])
-    rows = await (
-        db.table("attendance")
-        .select("*, profiles!profile_id(display_name)")
-        .eq("org_id", str(org_id))
-        .eq("session_id", session_id)
-        .execute()
+    rows = await all_rows(
+        lambda: (
+            db.table("attendance")
+            .select("*, profiles!profile_id(display_name)")
+            .eq("org_id", str(org_id))
+            .eq("session_id", session_id)
+        ),
+        "profile_id",
     )
     present = [
         AttendanceRecord(
@@ -297,9 +304,11 @@ async def session_detail(
             here_now=bool(row.get("last_joined_at")),
             note=row.get("note"),
         )
-        for row in rows.data
+        for row in rows
     ]
-    guests = await db.table("session_guests").select("*").eq("session_id", session_id).execute()
+    guests = await all_rows(
+        lambda: db.table("session_guests").select("*").eq("session_id", session_id), "id"
+    )
     present += [
         AttendanceRecord(
             profile_id=guest_identity(row["id"]),
@@ -313,7 +322,7 @@ async def session_detail(
             visits=row.get("visits") or 1,
             here_now=bool(row.get("last_joined_at")),
         )
-        for row in guests.data
+        for row in guests
         if row.get("joined_at")
     ]
     present.sort(key=lambda record: (record.is_guest, record.display_name.lower()))
@@ -390,41 +399,48 @@ def _check_range(since: datetime, until: datetime) -> None:
 async def _sessions_in(
     db: AsyncClient, org_id: UUID, since: datetime, until: datetime
 ) -> list[dict[str, Any]]:
-    result = await (
-        db.table("sessions")
-        .select("id, title, starts_at, status, group_id")
-        .eq("org_id", str(org_id))
-        .gte("starts_at", _iso(since))
-        .lt("starts_at", _iso(until))
-        .neq("status", "cancelled")
-        .order("starts_at")
-        .execute()
+    return await all_rows(
+        lambda: (
+            db.table("sessions")
+            .select("id, title, starts_at, status, group_id")
+            .eq("org_id", str(org_id))
+            .gte("starts_at", _iso(since))
+            .lt("starts_at", _iso(until))
+            .neq("status", "cancelled")
+        ),
+        "starts_at",
+        "id",
     )
-    return result.data
 
 
 async def _attendance_for(
     db: AsyncClient, org_id: UUID, session_ids: list[str]
 ) -> list[dict[str, Any]]:
-    if not session_ids:
-        return []
-    result = await (
-        db.table("attendance")
-        .select(
-            "session_id, profile_id, source, joined_at, left_at, duration_seconds, last_joined_at"
-        )
-        .eq("org_id", str(org_id))
-        .in_("session_id", session_ids)
-        .execute()
+    columns = (
+        "session_id, profile_id, source, joined_at, left_at, duration_seconds, last_joined_at"
     )
-    return result.data
+    rows: list[dict[str, Any]] = []
+    for ids in chunks(session_ids):
+        rows += await all_rows(
+            lambda ids=ids: (
+                db.table("attendance")
+                .select(columns)
+                .eq("org_id", str(org_id))
+                .in_("session_id", ids)
+            ),
+            "session_id",
+            "profile_id",
+        )
+    return rows
 
 
 async def _guests_for(db: AsyncClient, session_ids: list[str]) -> list[dict[str, Any]]:
-    if not session_ids:
-        return []
-    result = await db.table("session_guests").select("*").in_("session_id", session_ids).execute()
-    return [row for row in result.data if row.get("joined_at")]
+    rows: list[dict[str, Any]] = []
+    for ids in chunks(session_ids):
+        rows += await all_rows(
+            lambda ids=ids: db.table("session_guests").select("*").in_("session_id", ids), "id"
+        )
+    return [row for row in rows if row.get("joined_at")]
 
 
 def _held(
