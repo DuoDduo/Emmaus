@@ -108,7 +108,8 @@ flowchart LR
 
 Every church route lives under `/orgs/{slug}/` in the API and `/c/{slug}` on the
 website. One dependency (`OrgContext`) checks membership and role on every church
-request, and Postgres row-level security is a second lock. More diagrams (joining a
+request. Browsers have no direct access to the database tables, and Postgres row-level
+security is a second lock. More diagrams (joining a
 room, recording, quizzes, the database) are in [`docs/`](docs).
 
 ---
@@ -265,6 +266,7 @@ The seed data creates a church, Grace Chapel (`/c/grace`), owned by
 | `pnpm typecheck` | Checks TypeScript types (web and shared) |
 | `pnpm lint` | Lints the Python API (Ruff) |
 | `pnpm test` | Runs the API tests (pytest) |
+| `pnpm test:web` | Runs the website's tests |
 | `pnpm build` | Builds the web app for production |
 | `pnpm format` | Formats every file (Prettier and Ruff) |
 | `pnpm db:reset` | Rebuilds the local database from migrations and seed data |
@@ -291,7 +293,7 @@ required setting is missing, and says which one.
 - **Database changes** are SQL files in `supabase/migrations/`, run in order in the
   Supabase SQL Editor before the code that needs them is merged.
 - **Checks** (`.github/workflows/ci.yml`) run on every pull request: Ruff, the API
-  tests, Prettier, TypeScript and a production build.
+  tests, Prettier, the website's tests, TypeScript and a production build.
 - **Background jobs** (reminders, emails, media clean-up) run through `/api/jobs/tick`:
   daily from Vercel Cron and every 10 minutes from `.github/workflows/jobs.yml`.
 - **GitHub Pages** (`.github/workflows/pages.yml`) publishes a static copy of the
@@ -314,6 +316,9 @@ required setting is missing, and says which one.
 | [docs/roadmap.md](docs/roadmap.md) | The build phases and their status |
 | [docs/brand.md](docs/brand.md) | Colours, type, logo use and the contrast checks |
 | [docs/conventions.md](docs/conventions.md) | Naming, file layout and how to add a feature |
+| [docs/mobile.md](docs/mobile.md) | The phone app: running it, making an Android file, notifications, stores |
+| [docs/SECURITY.md](docs/SECURITY.md) | How data is protected, and the rules to keep |
+| [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) | The December 2026 security audit: findings, fixes and what remains |
 | [docs/audit.md](docs/audit.md) | The original audit, from before Emmaus became a multi-church platform |
 
 ---
