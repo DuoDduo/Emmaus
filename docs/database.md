@@ -126,54 +126,54 @@ erDiagram
 
 ## Tables
 
-| Table | Purpose | Notable rules |
-| --- | --- | --- |
-| `profiles` | One row per member, created automatically on first sign-in | Members can change their name and photo, never their role |
-| `groups` | Bible study groups | |
-| `group_members` | Who is in which group | One row per member per group |
-| `sessions` | Studies, voice rooms and livestreams | End must be after start; `room_name` is unique and private |
-| `attendance` | Who joined a session | One row per member per session |
-| `recordings` | Saved meetings | Only one active recording per session (partial unique index) |
-| `recording_chapters` | Chapter markers in a recording | One chapter per start time |
-| `quizzes` | A quiz run in a session | |
-| `quiz_questions` | Questions and the correct answer | `correct_index` must point at a real option |
-| `quiz_answers` | Members' answers, scored by the API | One answer per member per question |
-| `reminders` | "Remind me" requests | One per member, session and channel |
+| Table                | Purpose                                                    | Notable rules                                                |
+| -------------------- | ---------------------------------------------------------- | ------------------------------------------------------------ |
+| `profiles`           | One row per member, created automatically on first sign-in | Members can change their name and photo, never their role    |
+| `groups`             | Bible study groups                                         |                                                              |
+| `group_members`      | Who is in which group                                      | One row per member per group                                 |
+| `sessions`           | Studies, voice rooms and livestreams                       | End must be after start; `room_name` is unique and private   |
+| `attendance`         | Who joined a session                                       | One row per member per session                               |
+| `recordings`         | Saved meetings                                             | Only one active recording per session (partial unique index) |
+| `recording_chapters` | Chapter markers in a recording                             | One chapter per start time                                   |
+| `quizzes`            | A quiz run in a session                                    |                                                              |
+| `quiz_questions`     | Questions and the correct answer                           | `correct_index` must point at a real option                  |
+| `quiz_answers`       | Members' answers, scored by the API                        | One answer per member per question                           |
+| `reminders`          | "Remind me" requests                                       | One per member, session and channel                          |
 
 ### Added for the enterprise platform (migrations `20261221000000` to `20261221000600`)
 
 Every church table carries `org_id`; the API filters on it in every query.
 
-| Table or change | Purpose | Notable rules |
-| --- | --- | --- |
-| `notifications` | In-app notices per person per church | Members read their own (RLS) |
-| `notification_preferences` | Email reminders and announcements on or off | One row per person per church |
-| `email_outbox` | Emails waiting to send; the queue for the email job | Unique `idempotency_key`; retries with backoff, 5 attempts |
-| `reminders.minutes_before`, `cancelled_at` | Reminders move and cancel with their session | Due index skips sent and cancelled ones |
-| `bible_passages` | Cached API.Bible passages (24 hours) | API only |
-| `room_admissions` | Waiting room: waiting, admitted, denied, removed | One row per person per session |
-| `room_messages` | Saved room chat | 1 to 500 characters; leaders can remove |
-| `hand_raises` | The raised-hand queue | One row per person per session |
-| `attendance.source`, `duration_seconds`, `marked_by`, `note` | Online (LiveKit) or marked by a leader | Manual marks are audited |
+| Table or change                                                                                                              | Purpose                                                | Notable rules                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `notifications`                                                                                                              | In-app notices per person per church                   | Members read their own (RLS)                                                                      |
+| `notification_preferences`                                                                                                   | Email reminders and announcements on or off            | One row per person per church                                                                     |
+| `email_outbox`                                                                                                               | Emails waiting to send; the queue for the email job    | Unique `idempotency_key`; retries with backoff, 5 attempts                                        |
+| `reminders.minutes_before`, `cancelled_at`                                                                                   | Reminders move and cancel with their session           | Due index skips sent and cancelled ones                                                           |
+| `bible_passages`                                                                                                             | Cached API.Bible passages (24 hours)                   | API only                                                                                          |
+| `room_admissions`                                                                                                            | Waiting room: waiting, admitted, denied, removed       | One row per person per session                                                                    |
+| `room_messages`                                                                                                              | Saved room chat                                        | 1 to 500 characters; leaders can remove                                                           |
+| `hand_raises`                                                                                                                | The raised-hand queue                                  | One row per person per session                                                                    |
+| `attendance.source`, `duration_seconds`, `marked_by`, `note`                                                                 | Online (LiveKit) or marked by a leader                 | Manual marks are audited                                                                          |
 | `attendance.last_joined_at`, `visits`; `session_guests.joined_at`, `left_at`, `last_joined_at`, `duration_seconds`, `visits` | Time in the room across visits, for members and guests | `last_joined_at` is set only while someone is in the room; the session ending closes everyone out |
-| `group_members.role` | Member or leader of a group | |
-| `profiles.suspended_at`, `suspended_reason` | Platform staff suspend an account | The API refuses suspended accounts |
-| `job_runs` | Each background job run and its result | For the platform health page |
-| `payment_checkouts` | One row per payment attempt | Unique `reference`; `paid` only after the provider confirms |
+| `group_members.role`                                                                                                         | Member or leader of a group                            |                                                                                                   |
+| `profiles.suspended_at`, `suspended_reason`                                                                                  | Platform staff suspend an account                      | The API refuses suspended accounts                                                                |
+| `job_runs`                                                                                                                   | Each background job run and its result                 | For the platform health page                                                                      |
+| `payment_checkouts`                                                                                                          | One row per payment attempt                            | Unique `reference`; `paid` only after the provider confirms                                       |
 
 `billing_events` (from the multi-church migration) stores each payment webhook once:
 `unique (provider, provider_event_id)`.
 
 ## Indexes
 
-| Index | Why |
-| --- | --- |
-| `sessions (starts_at)` | The schedule is always sorted by start time |
-| `sessions (group_id)` | Showing a group's sessions |
-| `recordings (session_id)` | Recordings of a session |
+| Index                                                | Why                                          |
+| ---------------------------------------------------- | -------------------------------------------- |
+| `sessions (starts_at)`                               | The schedule is always sorted by start time  |
+| `sessions (group_id)`                                | Showing a group's sessions                   |
+| `recordings (session_id)`                            | Recordings of a session                      |
 | `recordings (session_id) where status = 'recording'` | Unique: stops two recordings running at once |
-| `quizzes (session_id)` | Quizzes of a session |
-| `reminders (remind_at) where sent_at is null` | The reminder job's only query |
+| `quizzes (session_id)`                               | Quizzes of a session                         |
+| `reminders (remind_at) where sent_at is null`        | The reminder job's only query                |
 
 ## Security (row-level security)
 
@@ -181,38 +181,38 @@ The API uses the service role and checks permissions in code. Since
 `20261224000200_api_only_reads.sql`, people using the public key have no access to any
 table. The rules below stay on as a second lock, in case a table is ever opened again.
 
-| Table | Members can read | Members can write |
-| --- | --- | --- |
-| `profiles` | Everyone's name and photo | Their own name and photo |
-| `groups`, `group_members`, `sessions` | All | Nothing (API only) |
-| `recordings` | Only `ready` ones (leaders: all) | Nothing |
-| `recording_chapters` | All | Nothing |
-| `attendance` | Their own (leaders: all) | Nothing |
-| `quizzes` | Not drafts (leaders: all) | Nothing |
-| `quiz_questions` | All columns **except** `correct_index` | Nothing |
-| `quiz_answers` | Their own (leaders: all) | Nothing (API scores and saves) |
-| `reminders` | Their own | Their own |
+| Table                                 | Members can read                       | Members can write              |
+| ------------------------------------- | -------------------------------------- | ------------------------------ |
+| `profiles`                            | Everyone's name and photo              | Their own name and photo       |
+| `groups`, `group_members`, `sessions` | All                                    | Nothing (API only)             |
+| `recordings`                          | Only `ready` ones (leaders: all)       | Nothing                        |
+| `recording_chapters`                  | All                                    | Nothing                        |
+| `attendance`                          | Their own (leaders: all)               | Nothing                        |
+| `quizzes`                             | Not drafts (leaders: all)              | Nothing                        |
+| `quiz_questions`                      | All columns **except** `correct_index` | Nothing                        |
+| `quiz_answers`                        | Their own (leaders: all)               | Nothing (API scores and saves) |
+| `reminders`                           | Their own                              | Their own                      |
 
 ## Local data
 
 `pnpm db:reset` rebuilds the database and loads [`supabase/seed.sql`](../supabase/seed.sql):
 one leader (`leader@emmaus.test`), one group and three upcoming sessions.
 
-
 ### Added after the enterprise phases (`20261221000700` to `20261221001000`)
 
-| Table or change | Purpose | Notable rules |
-| --- | --- | --- |
-| `media_series` | Named series in the library | Unique title per church (any case) |
-| `recordings` + title, speaker, series, published | Recorded or uploaded | Published, ready only |
-| `bible_notes` | Personal notes and bookmarks | Readable only by their writer |
-| `sessions.capacity`, `recurrence_id` | Places, and weekly series | |
-| `sessions.share_token` | The secret part of a session's share link | Unique; one per session, shown to leaders only by the API |
-| `sessions.mic_policy` | Who may use their microphone: `open`, `muted_on_join` or `hosts_only` | Hosts are never held back |
-| `sessions.started_by`, `started_by_name`, `started_at` | Who opened a live session first, and when | Set once, when it goes live; shown on schedule cards |
-| `sessions.allow_guests`, `session_guests` | Guests: people who join one session from its share link with a name and email, no account | Never members; the API keeps only a hash of each guest's key; same waiting room, chat (`room_messages.guest_id`, `guest_name`) and raised hands (`hand_raised_at`) |
-| `session_registrations` | Who said they are coming | One per person per session |
-| `profiles.deletion_requested_at` | Account deletion requests | Staff delete from `/platform` |
+| Table or change                                        | Purpose                                                                                                  | Notable rules                                                                                                                                                      |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `media_series`                                         | Named series in the library                                                                              | Unique title per church (any case)                                                                                                                                 |
+| `recordings` + title, speaker, series, published       | Recorded or uploaded                                                                                     | Published, ready only                                                                                                                                              |
+| `bible_notes`                                          | Personal notes and bookmarks                                                                             | Readable only by their writer                                                                                                                                      |
+| `sessions.capacity`, `recurrence_id`                   | Places, and weekly series                                                                                |                                                                                                                                                                    |
+| `sessions.share_token`                                 | The secret part of a session's share link                                                                | Unique; one per session, shown to leaders only by the API                                                                                                          |
+| `sessions.mic_policy`                                  | Who may use their microphone: `open`, `muted_on_join` or `hosts_only`                                    | Hosts are never held back                                                                                                                                          |
+| `sessions.started_by`, `started_by_name`, `started_at` | Who opened a live session first, and when                                                                | Set once, when it goes live; shown on schedule cards                                                                                                               |
+| `sessions.members_wait`                                | A leader lets each member in too. Off by default: active members go straight in once the session is live | Guests are not affected                                                                                                                                            |
+| `sessions.allow_guests`, `session_guests`              | Guests: people who join one session from its share link with a name and email, no account                | Never members; the API keeps only a hash of each guest's key; same waiting room, chat (`room_messages.guest_id`, `guest_name`) and raised hands (`hand_raised_at`) |
+| `session_registrations`                                | Who said they are coming                                                                                 | One per person per session                                                                                                                                         |
+| `profiles.deletion_requested_at`                       | Account deletion requests                                                                                | Staff delete from `/platform`                                                                                                                                      |
 
 ### Church applications (`20261221001100`)
 
@@ -233,22 +233,22 @@ recorded video takes about 0.55 GB, and an hour of sound about 0.03 GB.
 
 ### Question box (`20261222000100`)
 
-| Table | What it holds | Notes |
-| --- | --- | --- |
-| `session_questions` | Questions sent in for a study | `profile_id` or `guest_id`; `author_name` is empty when asked without a name; `status` is `open`, `answered` or `hidden`; `votes` is a count |
-| `session_question_votes` | One vote per person per question | `voter` is a profile id or `guest_<id>` |
+| Table                    | What it holds                    | Notes                                                                                                                                        |
+| ------------------------ | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session_questions`      | Questions sent in for a study    | `profile_id` or `guest_id`; `author_name` is empty when asked without a name; `status` is `open`, `answered` or `hidden`; `votes` is a count |
+| `session_question_votes` | One vote per person per question | `voter` is a profile id or `guest_<id>`                                                                                                      |
 
 Row-level security is on with no policies, so only the API reads and writes them.
 
 ### Staff console (`20261222000200`)
 
-| Table | What it holds | Notes |
-| --- | --- | --- |
-| `platform_admins.role`, `title`, `added_by` | Each staff member's role | `owner`, `admin`, `agent` or `viewer`; existing staff became owners |
-| `staff_teams`, `staff_team_members` | Teams and who is on them | Starts with Support, Church success, Billing and Engineering |
-| `staff_invites` | Email invitations to join the staff | Only a hash of each link is kept; links work for 7 days |
-| `support_tickets` | Requests from members, leaders and applicants | Numbered from 1001; status, priority, category, assignee, team |
-| `support_messages` | The conversation | `internal` notes are never shown to the requester |
-| `app_errors` | Unexpected errors, grouped by a fingerprint | Count, first and last seen, status, assignee, team |
+| Table                                       | What it holds                                 | Notes                                                               |
+| ------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------- |
+| `platform_admins.role`, `title`, `added_by` | Each staff member's role                      | `owner`, `admin`, `agent` or `viewer`; existing staff became owners |
+| `staff_teams`, `staff_team_members`         | Teams and who is on them                      | Starts with Support, Church success, Billing and Engineering        |
+| `staff_invites`                             | Email invitations to join the staff           | Only a hash of each link is kept; links work for 7 days             |
+| `support_tickets`                           | Requests from members, leaders and applicants | Numbered from 1001; status, priority, category, assignee, team      |
+| `support_messages`                          | The conversation                              | `internal` notes are never shown to the requester                   |
+| `app_errors`                                | Unexpected errors, grouped by a fingerprint   | Count, first and last seen, status, assignee, team                  |
 
 Row-level security is on with no policies, so only the API reads and writes them.

@@ -1,9 +1,18 @@
 "use client";
 
-import { useRemoteParticipants } from "@livekit/components-react";
-import { RoomEvent } from "livekit-client";
-import { useRoomContext } from "@livekit/components-react";
-import type { GuestPass } from "@emmaus/shared";
+import {
+  useConnectionState,
+  useRemoteParticipants,
+  useRoomContext,
+} from "@livekit/components-react";
+import { ConnectionState, RoomEvent } from "livekit-client";
+import {
+  createLeaderPosition,
+  createPositionSender,
+  type GuestPass,
+  type LeaderPosition,
+  type ScripturePosition,
+} from "@emmaus/shared";
 import { useOptionalChurch } from "@/features/church/church-context";
 import { api } from "@/lib/api-client";
 import {
@@ -20,6 +29,12 @@ import { useChosenTranslation } from "./bible-api";
 import { useIsLeader } from "./use-is-leader";
 import { canLead, useRoomMessages } from "./use-room-messages";
 
+/** A passage on one screen. */
+interface Viewing {
+  reference: string;
+  translation: string | undefined;
+}
+
 interface SharedScripture {
   /** The passage a leader is showing to everyone right now, or null. */
   showing: string | null;
@@ -35,10 +50,27 @@ interface SharedScripture {
   show: (reference: string, translation?: string) => Promise<void>;
   /** Leaders: take the passage off every screen. */
   stop: () => Promise<void>;
+  /** Whether this person is the one showing it, so their scrolling moves every screen. */
+  presenting: boolean;
+  /** What this screen has: the shared passage, or the one they stayed on after they stopped
+   * following. Null when nothing is shown. */
+  viewing: Viewing | null;
+  /** This screen moves with the presenter. */
+  following: boolean;
+  /** Read on your own. The presenter and everyone else are not affected. */
+  stopFollowing: () => void;
+  /** Go back to where the presenter is now, and keep up with them. */
+  follow: () => void;
+  /** Where the presenter is in the passage. */
+  leader: LeaderPosition;
+  /** Presenter only: this screen moved. */
+  moved: (read: () => ScripturePosition | null) => void;
   /** Leaders: how many others have it on screen, out of everyone else in the room. */
   seen: number;
   total: number;
 }
+
+const ANSWER_AFTER_MS = 400;
 
 const Context = createContext<SharedScripture | null>(null);
 
@@ -49,7 +81,12 @@ const Context = createContext<SharedScripture | null>(null);
  * Any leader (pastor, admin, owner, leader) can show or stop a passage, so an admin can
  * run the scriptures while the pastor speaks; screens ignore these messages from anyone
  * else. Whoever showed it sends it again when someone joins late, or when they change
- * translation. Must be inside <LiveKitRoom>.
+ * translation.
+ *
+ * `bible.scroll` carries how far the presenter has read, and screens that follow move there.
+ * Anyone can stop following and read on their own, through passage changes too. Someone who
+ * came late or reconnected asks with `bible.where`; one answer serves everyone who asked.
+ * Must be inside <LiveKitRoom>.
  */
 export function SharedScriptureProvider({
   children,
@@ -85,6 +122,16 @@ export function SharedScriptureProvider({
   const [shownBy, setShownBy] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
   const [seenBy, setSeenBy] = useState<Set<string>>(new Set());
+  const [leader] = useState(createLeaderPosition);
+  // Set while someone reads on their own: the passage they stayed on.
+  const [held, setHeld] = useState<Viewing | null>(null);
+  const onOwn = useRef(false);
+  const hold = useCallback((next: Viewing | null) => {
+    onOwn.current = next !== null;
+    setHeld(next);
+  }, []);
+  // The passage came from the server, so ask the presenter how far they have read.
+  const [asking, setAsking] = useState(false);
   // Track this person's presentation for translation changes and receipts.
   const mine = useRef<string | null>(null);
 
@@ -104,13 +151,16 @@ export function SharedScriptureProvider({
     if (saved === lastSaved.current) return;
     lastSaved.current = saved;
     if (lastReference.current !== state.reference) {
-      setHidden(false);
+      if (!onOwn.current) setHidden(false);
+      if (!state.reference) hold(null);
+      leader.clear();
       setShownBy(state.reference ? "A leader" : null);
     }
+    setAsking(true);
     lastReference.current = state.reference;
     setShowing(state.reference);
     setTranslation(state.translation ?? undefined);
-  }, [request]);
+  }, [request, hold, leader]);
   useEffect(() => {
     const load = () => void refresh().catch(() => undefined);
     load();
@@ -132,21 +182,32 @@ export function SharedScriptureProvider({
   const receive = (reference: string | null, bible: string | undefined, by: string) => {
     revision.current++;
     mine.current = null;
-    if (lastReference.current !== reference) setHidden(false);
+    sender.reset();
+    if (lastReference.current !== reference) {
+      if (!onOwn.current) setHidden(false);
+      leader.clear();
+    }
+    if (!reference) hold(null);
     lastReference.current = reference;
     setShowing(reference);
     if (reference) setTranslation(bible);
     setShownBy(reference ? by : null);
   };
 
-  const { broadcast } = useRoomMessages((message, from, sender) => {
+  const { broadcast } = useRoomMessages((message, from, person) => {
     if (message.type === "bible.goto") {
-      if (!canLead(sender)) return;
-      receive(message.reference, message.bible, sender?.name || "A leader");
+      if (!canLead(person)) return;
+      receive(message.reference, message.bible, person?.name || "A leader");
+      // Someone reading on their own has another passage on screen.
+      if (onOwn.current) return;
       broadcast({ type: "bible.seen", reference: message.reference }).catch(() => undefined);
     }
+    if (message.type === "bible.scroll" && canLead(person)) {
+      leader.set(message.reference, { line: message.line, within: message.within });
+    }
+    if (message.type === "bible.where" && message.reference === mine.current) answer();
     if (message.type === "bible.clear") {
-      if (!canLead(sender)) return;
+      if (!canLead(person)) return;
       receive(null, undefined, "");
     }
     if (message.type === "bible.seen" && isLeader && from) {
@@ -154,6 +215,53 @@ export function SharedScriptureProvider({
       setSeenBy((all) => (all.has(from) ? all : new Set(all).add(from)));
     }
   });
+
+  const sendPosition = useCallback(
+    async (position: ScripturePosition) => {
+      if (!mine.current) return;
+      leader.set(mine.current, position);
+      await broadcast({ type: "bible.scroll", reference: mine.current, ...position });
+    },
+    [broadcast, leader],
+  );
+  const latestSend = useRef(sendPosition);
+  latestSend.current = sendPosition;
+  const [sender] = useState(() => createPositionSender((at) => latestSend.current(at)));
+  useEffect(() => () => sender.reset(), [sender]);
+
+  // A whole church can reconnect together, so many questions get one answer.
+  const answering = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const answer = useCallback(() => {
+    answering.current ??= setTimeout(() => {
+      answering.current = null;
+      const position = mine.current && leader.get(mine.current);
+      if (position) latestSend.current(position).catch(() => undefined);
+    }, ANSWER_AFTER_MS);
+  }, [leader]);
+  useEffect(
+    () => () => {
+      if (answering.current) clearTimeout(answering.current);
+    },
+    [],
+  );
+
+  const connected = useConnectionState() === ConnectionState.Connected;
+  useEffect(() => {
+    if (!asking || !connected || !showing) return;
+    setAsking(false);
+    if (mine.current) return;
+    broadcast({ type: "bible.where", reference: showing }).catch(() => undefined);
+  }, [asking, connected, showing, broadcast]);
+
+  const stopFollowing = useCallback(() => {
+    if (showing) hold({ reference: showing, translation });
+  }, [showing, translation, hold]);
+  const follow = useCallback(() => {
+    hold(null);
+    setHidden(false);
+    if (!showing) return;
+    broadcast({ type: "bible.seen", reference: showing }).catch(() => undefined);
+  }, [showing, hold, broadcast]);
 
   // Someone joined after the passage went out. Newer apps read it from the server; this
   // reaches the older ones.
@@ -167,7 +275,9 @@ export function SharedScriptureProvider({
     broadcast({ type: "bible.goto", reference: mine.current, bible: sent.current }).catch(
       () => undefined,
     );
-  }, [count, broadcast]);
+    // They start where everyone else is, not at the top.
+    answer();
+  }, [count, broadcast, answer]);
 
   const show = useCallback(
     async (reference: string, selected = chosen) => {
@@ -180,6 +290,9 @@ export function SharedScriptureProvider({
         writing.current = false;
         revision.current++;
       }
+      if (lastReference.current !== reference) leader.clear();
+      sender.reset(leader.get(reference) ?? undefined);
+      hold(null);
       mine.current = reference;
       sent.current = selected;
       lastSaved.current = JSON.stringify([reference, selected]);
@@ -191,7 +304,7 @@ export function SharedScriptureProvider({
       setSeenBy(new Set());
       await broadcast({ type: "bible.goto", reference, bible: selected }).catch(() => undefined);
     },
-    [broadcast, chosen, request],
+    [broadcast, chosen, request, sender, leader, hold],
   );
 
   const stop = useCallback(async () => {
@@ -205,20 +318,62 @@ export function SharedScriptureProvider({
       revision.current++;
     }
     mine.current = null;
+    sender.reset();
+    hold(null);
     lastSaved.current = JSON.stringify([null, null]);
     lastReference.current = null;
     setShowing(null);
     setSeenBy(new Set());
     await broadcast({ type: "bible.clear" }).catch(() => undefined);
-  }, [broadcast, request]);
+  }, [broadcast, request, sender, hold]);
 
   const present = new Set(others.map((participant) => participant.identity));
   const seen = [...seenBy].filter((identity) => present.has(identity)).length;
 
   const total = present.size;
+  const presenting = showing !== null && shownBy === null;
+  const viewing = useMemo(
+    () => held ?? (showing ? { reference: showing, translation } : null),
+    [held, showing, translation],
+  );
+  const following = !presenting && held === null;
+  const moved = sender.moved;
   const value = useMemo(
-    () => ({ showing, translation, shownBy, hidden, setHidden, show, stop, seen, total }),
-    [showing, translation, shownBy, hidden, show, stop, seen, total],
+    () => ({
+      showing,
+      translation,
+      shownBy,
+      hidden,
+      setHidden,
+      show,
+      stop,
+      presenting,
+      viewing,
+      following,
+      stopFollowing,
+      follow,
+      leader,
+      moved,
+      seen,
+      total,
+    }),
+    [
+      showing,
+      translation,
+      shownBy,
+      hidden,
+      show,
+      stop,
+      presenting,
+      viewing,
+      following,
+      stopFollowing,
+      follow,
+      leader,
+      moved,
+      seen,
+      total,
+    ],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

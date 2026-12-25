@@ -11,7 +11,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Keyboard, StyleSheet, Text, View } from "react-native";
 import { Select } from "@/components/form";
-import { Button, Message, TextField } from "@/components/ui";
+import { Button, Message } from "@/components/ui";
+import { JumpField } from "@/features/bible/reader-bar";
 import { useChurchSlug } from "@/features/church/church-slug";
 import { useBibleCall } from "./guest";
 import { fonts, useTheme } from "@/lib/theme";
@@ -115,8 +116,19 @@ export function ScriptureNavigation({
   }
   const numbers = verses.data?.verses ?? [];
   const start = position.start ?? numbers[0];
+  function jump() {
+    const p = passagePosition(search);
+    if (!p) {
+      setError("Enter a reference such as John 3:16-18.");
+      return;
+    }
+    select(p, p.end ? "range" : p.start ? "verse" : "chapter");
+    setSearch("");
+    Keyboard.dismiss();
+  }
   return (
     <View style={styles.panel}>
+      <JumpField value={search} onChange={setSearch} onGo={jump} placeholder="John 3:16-18" />
       <Select
         label="Book"
         value={String(position.book)}
@@ -210,32 +222,6 @@ export function ScriptureNavigation({
             />
           ))}
       </View>
-      <TextField
-        label="Jump to reference"
-        input={{
-          value: search,
-          onChangeText: setSearch,
-          placeholder: "John 3:16-18",
-          autoCorrect: false,
-          maxLength: 60,
-        }}
-      />
-      <Button
-        size="sm"
-        variant="secondary"
-        label="Go to reference"
-        disabled={!search.trim()}
-        onPress={() => {
-          const p = passagePosition(search);
-          if (!p) {
-            setError("Enter a reference such as John 3:16-18.");
-            return;
-          }
-          select(p, p.end ? "range" : p.start ? "verse" : "chapter");
-          setSearch("");
-          Keyboard.dismiss();
-        }}
-      />
       <Button
         label="Present to everyone"
         busy={sending}

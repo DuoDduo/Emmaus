@@ -1,4 +1,10 @@
-import type { AttendanceRecord, CsvCell, Session } from "@emmaus/shared";
+import {
+  MEMBER_ENTRY,
+  memberEntryOf,
+  type AttendanceRecord,
+  type CsvCell,
+  type Session,
+} from "@emmaus/shared";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Share, StyleSheet, View } from "react-native";
@@ -27,7 +33,13 @@ import {
 } from "@/features/manage/parts";
 import { QuestionBox } from "@/features/questions/question-box";
 import { SessionQuizzes } from "@/features/quiz/quiz-setup";
-import { formatTime, formatWhen, KIND_LABELS, useSession } from "@/features/sessions/api";
+import {
+  formatTime,
+  formatWhen,
+  KIND_LABELS,
+  MEMBER_ENTRY_OPTIONS,
+  useSession,
+} from "@/features/sessions/api";
 
 const STATUS = { scheduled: "Scheduled", live: "Live", ended: "Ended", cancelled: "Cancelled" };
 
@@ -109,6 +121,14 @@ function Actions({ session, slug }: { session: Session; slug: string }) {
                 },
               })
             }
+          />
+          <Select
+            label="Who can come straight in?"
+            hint={MEMBER_ENTRY[memberEntryOf(session.membersWait)].help}
+            value={memberEntryOf(session.membersWait)}
+            disabled={update.isPending}
+            onChange={(value) => update.mutate({ membersWait: value === "wait" })}
+            options={MEMBER_ENTRY_OPTIONS}
           />
           <CheckRow
             label="Let guests join without an account"

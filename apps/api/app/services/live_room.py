@@ -1,6 +1,8 @@
 """Inside a live session: the waiting room, chat, raised hands and leader controls.
 
-Admission is enforced on the server: a member of a session with a waiting room
+Admission is enforced on the server. Active members of the church go straight in once a
+leader has started the session; before that they are told it has not started, and nobody has
+to approve them. When a session is set so that members wait too (`members_wait`), a member
 gets no LiveKit token until a leader admits them. Someone removed or turned away can
 ask again: they go back to the waiting room (even when the session has none) and a
 leader decides. Guests (people without an account, see services/guests.py) appear in
@@ -98,7 +100,12 @@ async def _admission(db: AsyncClient, session_id: str, profile_id: str) -> dict 
 async def admit_or_wait(
     db: AsyncClient, org_id: UUID, session: dict[str, Any], profile_id: UUID, is_leader: bool
 ) -> str:
-    """'admitted' or 'waiting'.
+    """'admitted', 'waiting' (a leader must decide) or 'not_started'. Only for a member the
+    route has already checked is active in this church.
+
+    'not_started' matters: the first person in the room makes the session live and tells the
+    whole church, so a member who is early must not be the one to do it. It is not saved, so
+    they never show in the leader's queue, and asking again once it is live lets them in.
 
     Someone a leader removed or turned away is not shut out for good: joining again
     puts them back in the waiting room, and a leader lets them in or not. That holds
@@ -115,10 +122,14 @@ async def admit_or_wait(
         return "waiting"  # asked again after a leader's decision: a leader decides
     elif not session.get("waiting_room"):
         status = "admitted"
-    elif existing:
-        return existing["status"]
-    else:
+    elif current == "admitted":
+        return "admitted"
+    elif session.get("members_wait"):
         status = "waiting"
+    elif session["status"] == "live":
+        status = "admitted"
+    else:
+        return "not_started"
     if not existing or existing["status"] != status:
         await (
             db.table("room_admissions")

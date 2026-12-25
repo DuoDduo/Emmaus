@@ -15,16 +15,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { THEME_STORAGE_KEY } from "@/components/layout/theme-script";
+import { initialsOf } from "@/components/ui/initials";
 import { cn } from "@/lib/cn";
 import { useMe } from "../api";
 import { useAuth } from "../use-auth";
-
-function initialsOf(name: string | undefined): string {
-  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "";
-  const letters = words.length > 1 ? [words[0]![0], words[words.length - 1]![0]] : [words[0]![0]];
-  return letters.join("").toUpperCase();
-}
 
 const ITEM = cn(
   "flex min-h-11 w-full items-center gap-3 rounded-input px-3 text-left text-small",

@@ -1,20 +1,30 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Button, Card, Checkbox, Input, Textarea } from "@/components/ui";
+import { Button, Card, Checkbox, Input, Textarea, useConfirm } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
+import { useChurch } from "@/features/church/church-context";
 import { useAnnounce } from "../api";
 
 /** Pastors and above: one message to every active member, in the app and by email. */
 export function AnnouncementForm() {
+  const { church } = useChurch();
   const announce = useAnnounce();
+  const confirm = useConfirm();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [sendEmail, setSendEmail] = useState(true);
 
-  function handleSubmit(event: FormEvent) {
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (title.trim().length < 3 || !body.trim()) return;
+    const where = sendEmail ? "goes out in the app and by email" : "shows in the app";
+    const sure = await confirm({
+      title: `Send this to every member of ${church.name}?`,
+      body: `“${title.trim()}” ${where}. It cannot be taken back.`,
+      confirmLabel: "Send",
+    });
+    if (!sure) return;
     announce.mutate(
       { title: title.trim(), body: body.trim(), sendEmail },
       {

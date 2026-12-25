@@ -17,8 +17,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
         GUTTER,
       )}
     >
-      <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-24 lg:self-start">
-        <p className="truncate text-small font-semibold text-text lg:px-3">Manage {church.name}</p>
+      <div className="flex min-w-0 flex-col gap-3 lg:gap-5 lg:sticky lg:top-24 lg:self-start">
+        <p className="hidden truncate px-3 text-small font-semibold text-text lg:block">
+          Manage {church.name}
+        </p>
         <AdminNav />
       </div>
       <div className="min-w-0">

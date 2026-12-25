@@ -4,7 +4,7 @@ import { useConfirm } from "@/components/ui/dialog-provider";
 import type { Group, GroupKind } from "@emmaus/shared";
 import { useState, type FormEvent } from "react";
 import { Button, Card, CardEyebrow, Input, Select } from "@/components/ui";
-import { ErrorText } from "@/components/ui/spinner-text";
+import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
 import { useChurch } from "@/features/church/church-context";
 import { useMembers } from "@/features/members/api";
 import {
@@ -47,6 +47,7 @@ export function GroupManager() {
   return (
     <Card className="flex flex-col gap-4">
       <CardEyebrow>Groups</CardEyebrow>
+      {groups.isPending && <LoadingText>Loading groups…</LoadingText>}
       {groups.data?.length === 0 && <p className="text-small text-text-2">No groups yet.</p>}
       <ul className="flex flex-col gap-3">
         {groups.data?.map((group) => (
@@ -112,6 +113,11 @@ export function GroupManager() {
           </Button>
         </form>
       )}
+      {create.isSuccess && (
+        <p role="status" className="text-small font-semibold text-success">
+          {create.data.name} is ready. Open People to add its members.
+        </p>
+      )}
       {create.isError && <ErrorText>{create.error.message}</ErrorText>}
     </Card>
   );
@@ -129,6 +135,8 @@ function GroupPeople({ group, canEdit }: { group: Group; canEdit: boolean }) {
 
   return (
     <div className="flex flex-col gap-2 pl-2">
+      {people.isPending && <LoadingText>Loading people…</LoadingText>}
+      {people.isError && <ErrorText>{people.error.message}</ErrorText>}
       <ul className="flex flex-col gap-1">
         {people.data?.length === 0 && <li className="text-small text-text-2">Nobody yet.</li>}
         {people.data?.map((person) => (

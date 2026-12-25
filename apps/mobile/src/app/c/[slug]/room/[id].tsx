@@ -3,10 +3,10 @@ import { Button, EmptyState, ErrorState, LoadingState, Screen } from "@/componen
 import { useChurchSlug } from "@/features/church/church-slug";
 import { useJoin } from "@/features/room/api";
 import { canHoldRooms, NoRoomsHere } from "@/features/room/can-hold-rooms";
-import { useSession } from "@/features/sessions/api";
+import { formatWhen, useSession } from "@/features/sessions/api";
 import { errorMessage } from "@/lib/api-client";
 
-/** Gets a place in the room, waits to be let in if the church asks for that, then opens it. */
+/** Gets a place in the room, waits until it starts or a leader lets them in, then opens it. */
 export default function RoomScreen() {
   const slug = useChurchSlug();
   const { id = "" } = useLocalSearchParams<{ id: string }>();
@@ -36,13 +36,19 @@ export default function RoomScreen() {
   }
 
   if (join.data?.status === "waiting") {
+    const early = join.data.reason === "not_started";
+    const title = session.data?.title ?? "This session";
+    const planned = session.data ? ` It is planned for ${formatWhen(session.data.startsAt)}.` : "";
     return (
       <Screen edges={["top", "bottom"]}>
         <EmptyState
-          title="Waiting for a leader to let you in"
+          title={early ? "Starting soon" : "Waiting for a leader to let you in"}
           message={
-            `A leader of ${session.data?.title ?? "this session"} lets people in from the ` +
-            "waiting room. The room opens by itself as soon as you are admitted."
+            early
+              ? `${title} has not started yet.${planned} Keep this page open: it takes you in ` +
+                "by itself when a leader starts it."
+              : `A leader of ${title} needs to let you in. Keep this page ` +
+                "open: it takes you in by itself."
           }
         >
           {back}

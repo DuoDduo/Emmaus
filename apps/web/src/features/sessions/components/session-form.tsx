@@ -8,6 +8,7 @@ import { useChurch } from "@/features/church/church-context";
 import { useCreateSession } from "../api";
 import { KIND_LABELS } from "../kind-labels";
 import { MIC_LABELS } from "../mic-labels";
+import { MemberEntrySelect } from "./member-entry-select";
 
 /** "2026-12-20T19:00", the value a datetime-local field expects, for now. */
 function nowForInput(): string {
@@ -37,6 +38,7 @@ export function SessionForm() {
   const [repeatWeekly, setRepeatWeekly] = useState(0);
   const [capacity, setCapacity] = useState("");
   const [micPolicy, setMicPolicy] = useState<MicPolicy>("open");
+  const [membersWait, setMembersWait] = useState(false);
   const [allowGuests, setAllowGuests] = useState(false);
   const [problem, setProblem] = useState<string>();
 
@@ -54,6 +56,7 @@ export function SessionForm() {
         startsAt: new Date(startsAt).toISOString(),
         passage: passage.trim() || undefined,
         waitingRoom: true,
+        membersWait,
         micPolicy,
         allowGuests,
         repeatWeekly,
@@ -101,6 +104,7 @@ export function SessionForm() {
             ))}
           </Select>
         )}
+        <MemberEntrySelect membersWait={membersWait} onChange={setMembersWait} />
         <Checkbox
           label="Let guests join without an account"
           description="People who are not members can join from the share link with just their name and email. You still let them in from the waiting room. To become members, they create an account."

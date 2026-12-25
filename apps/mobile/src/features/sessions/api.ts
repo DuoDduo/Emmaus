@@ -1,10 +1,12 @@
-import type {
-  CreateReminderInput,
-  MicPolicy,
-  RegistrationStatus,
-  Reminder,
-  Session,
-  SessionKind,
+import {
+  MEMBER_ENTRY,
+  type CreateReminderInput,
+  type MemberEntry,
+  type MicPolicy,
+  type RegistrationStatus,
+  type Reminder,
+  type Session,
+  type SessionKind,
 } from "@emmaus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { churchApi } from "@/features/church/api";
@@ -91,6 +93,12 @@ export function useDeleteReminder(slug: string) {
   });
 }
 
+/** "Who can come straight in?", as choices for a list. */
+export const MEMBER_ENTRY_OPTIONS = (Object.keys(MEMBER_ENTRY) as MemberEntry[]).map((value) => ({
+  value,
+  label: MEMBER_ENTRY[value].label,
+}));
+
 /** How each kind of session is named on screen. Same words as the website. */
 export const KIND_LABELS: Record<SessionKind, string> = {
   study: "Video study",
@@ -125,6 +133,24 @@ export function formatWhen(iso: string): string {
     hour: "numeric",
     minute: "2-digit",
   });
+}
+
+/** "Today, 18:30" and "Tomorrow, 18:30", or the date when it is further away. */
+export function formatSoon(iso: string): string {
+  const day = new Date();
+  for (const name of ["Today", "Tomorrow"]) {
+    if (new Date(iso).toDateString() === day.toDateString()) return `${name}, ${formatTime(iso)}`;
+    day.setDate(day.getDate() + 1);
+  }
+  return formatWhen(iso);
+}
+
+/** What is still to come: live now first, then the soonest. */
+export function upcomingOf(sessions: Session[] = []): Session[] {
+  return [
+    ...sessions.filter((s) => s.status === "live"),
+    ...sessions.filter((s) => s.status === "scheduled"),
+  ];
 }
 
 /** "18:30" in the phone's own language and time zone. */

@@ -1,10 +1,15 @@
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 
-/** A bordered surface. The brand prefers borders to shadows. */
+/** A bordered surface. The brand prefers borders to shadows. Its own padding (`p-0` for a
+ * list whose rows have theirs) replaces the usual one: two would compete in the CSS. */
 export function Card({ className, ...props }: ComponentProps<"div">) {
+  const padded = /(^|\s)p-\d/.test(className ?? "");
   return (
-    <div className={cn("rounded-card border border-line bg-surface p-5", className)} {...props} />
+    <div
+      className={cn("rounded-card border border-line bg-surface", !padded && "p-5", className)}
+      {...props}
+    />
   );
 }
 

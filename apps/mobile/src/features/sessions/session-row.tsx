@@ -81,14 +81,18 @@ export function SessionRow({ slug, session }: { slug: string; session: Session }
   );
 }
 
-function Upcoming({
+/** What someone can do about a session that has not started. `featured` is for the one on
+ * the church's home, where saying you will come is the main thing to do. */
+export function Upcoming({
   slug,
   session,
   onJoin,
+  featured,
 }: {
   slug: string;
   session: Session;
   onJoin: () => void;
+  featured?: boolean;
 }) {
   const t = useTheme();
   const church = useChurchView(slug).data;
@@ -108,7 +112,9 @@ function Upcoming({
           <Button
             label={r.registered ? "You're coming" : r.full ? "Full" : "I'm coming"}
             size="sm"
-            variant={r.registered ? "secondary" : "ghost"}
+            variant={
+              r.registered ? "secondary" : featured && !canJoinNow(session) ? "primary" : "ghost"
+            }
             disabled={r.full && !r.registered}
             busy={setRegistration.isPending}
             accessibilityHint={r.registered ? "Takes your name off the list" : undefined}

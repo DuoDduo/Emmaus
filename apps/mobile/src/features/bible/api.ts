@@ -32,6 +32,21 @@ export function usePassage(slug: string, reference: string, bible?: string) {
   });
 }
 
+/** The verse numbers a chapter has in this translation ("" is the church's default). */
+export function useVerses(slug: string, book: string, chapter: number, translation: string) {
+  const read = useBibleCall(slug);
+  return useQuery({
+    queryKey: ["bible-verses", slug, translation, book, chapter],
+    queryFn: () => {
+      const query = new URLSearchParams({ book, chapter: String(chapter) });
+      if (translation) query.set("bible", translation);
+      return read<{ verses: number[] }>(`/bible/verses?${query}`);
+    },
+    staleTime: 60 * 60_000,
+    retry: false,
+  });
+}
+
 const notesKey = (slug: string) => ["bible", slug, "notes"] as const;
 
 /** The member's own notes and bookmarks in this church, newest first. */

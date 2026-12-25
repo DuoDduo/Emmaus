@@ -2,6 +2,7 @@ import { hasRole, type OrganizationView, type OrgRole } from "@emmaus/shared";
 import { useMemo, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Select } from "@/components/form";
+import { Initials } from "@/components/initials";
 import {
   EmptyState,
   ErrorState,
@@ -102,24 +103,30 @@ export function Problem({ errors }: { errors: (Error | null | undefined)[] }) {
   return <Message text={error ? errorMessage(error) : undefined} />;
 }
 
-/** Name, a second line, and what can be done about it underneath. */
+/** Name, a second line, and what can be done about it underneath. `person` puts their
+ * initials in front, in lists of people. */
 export function Line({
   title,
   detail,
+  person,
   children,
   last,
 }: {
   title: string;
   detail?: string;
+  person?: string;
   children?: ReactNode;
   last?: boolean;
 }) {
   const t = useTheme();
   return (
     <View style={[styles.line, !last && { borderBottomWidth: 1, borderBottomColor: t.line }]}>
-      <View style={styles.lineText}>
-        <Text style={[styles.strong, { color: t.text }]}>{title}</Text>
-        {detail ? <Text style={[styles.small, { color: t.text2 }]}>{detail}</Text> : null}
+      <View style={styles.lineHead}>
+        {person ? <Initials name={person} size={40} /> : null}
+        <View style={styles.lineText}>
+          <Text style={[styles.strong, { color: t.text }]}>{title}</Text>
+          {detail ? <Text style={[styles.small, { color: t.text2 }]}>{detail}</Text> : null}
+        </View>
       </View>
       {children ? <View style={styles.actions}>{children}</View> : null}
     </View>
@@ -224,7 +231,8 @@ export function DayAndTime({ value, onChange }: { value: Date; onChange: (value:
 const styles = StyleSheet.create({
   section: { gap: 12 },
   line: { paddingVertical: 14, gap: 10 },
-  lineText: { gap: 2 },
+  lineHead: { flexDirection: "row", alignItems: "center", gap: 12 },
+  lineText: { flex: 1, gap: 2 },
   strong: { fontFamily: fonts.uiSemibold, fontSize: 16, lineHeight: 23 },
   small: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20 },
   actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },

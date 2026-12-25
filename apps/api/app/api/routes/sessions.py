@@ -142,17 +142,20 @@ async def join_session(
     background: BackgroundTasks,
     push: Push,
 ):
-    """A LiveKit token for this member, or `waiting` until a leader admits them.
+    """A LiveKit token for this member, or `waiting` with the reason: the session has not
+    started, or a leader must let them in.
 
-    The waiting room is enforced here: no token is issued before admission. The leader
+    Admission is enforced here: no token is issued before it. The leader
     who turns it live sets off the "live now" notice to the church (after the reply).
     """
     is_leader = ctx.at_least("leader")
     session = await service.get_session_row(db, ctx.org_id, session_id)
     if session["status"] in ("ended", "cancelled"):
         raise AppError(409, "This session is no longer running")
-    if await live_room.admit_or_wait(db, ctx.org_id, session, ctx.user.id, is_leader) == "waiting":
-        return JoinResult(status="waiting")
+    answer = await live_room.admit_or_wait(db, ctx.org_id, session, ctx.user.id, is_leader)
+    if answer != "admitted":
+        reason = "not_started" if answer == "not_started" else "approval"
+        return JoinResult(status="waiting", reason=reason)
     session, started = await service.join_session(
         db, ctx.org_id, session_id, ctx.user.id, is_leader, ctx.user.display_name
     )

@@ -14,6 +14,7 @@ import { AttendancePanel } from "@/features/structure/components/attendance-pane
 import { formatSessionTime, startedLine } from "@/lib/format";
 import { useCancelSession, useEndSession, useSession, useUpdateSession } from "../api";
 import { KIND_LABELS } from "../kind-labels";
+import { MemberEntrySelect } from "./member-entry-select";
 import { Registrants } from "./registration-panel";
 import { SessionActions } from "./session-actions";
 import { SessionReschedule } from "./session-reschedule";
@@ -120,6 +121,15 @@ export function SessionManage({ sessionId }: { sessionId: string }) {
             </Button>
           )}
         </div>
+        {session.status !== "cancelled" && session.status !== "ended" && (
+          <div className="max-w-lg">
+            <MemberEntrySelect
+              membersWait={session.membersWait}
+              disabled={update.isPending}
+              onChange={(membersWait) => update.mutate({ membersWait })}
+            />
+          </div>
+        )}
         {session.status !== "cancelled" && session.status !== "ended" && (
           <Checkbox
             label="Let guests join without an account"
