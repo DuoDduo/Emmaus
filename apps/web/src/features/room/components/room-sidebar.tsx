@@ -15,8 +15,10 @@ import { sessionKeys } from "@/features/sessions/api";
 import { RecordingControl } from "@/features/recordings/components/recording-control";
 import { cn } from "@/lib/cn";
 import { useChat, useEndRoom, useHands, useRefreshRoom, useWaiting } from "../room-api";
+import { useSharedScripture } from "../shared-scripture";
 import { useIsLeader } from "../use-is-leader";
 import { canLead, useRoomMessages } from "../use-room-messages";
+import { readingLayout } from "../reading-layout";
 import { BiblePanel } from "./bible-panel";
 import { ChatPanel } from "./chat-panel";
 import { PeoplePanel } from "./people-panel";
@@ -77,6 +79,7 @@ const QUIZ_PLACEHOLDER =
  */
 export function RoomSidebar({ session }: { session: Session }) {
   const isLeader = useIsLeader();
+  const { onStage, choosing, setChoosing } = useSharedScripture();
   const router = useRouter();
   const { href, slug } = useChurch();
   const queryClient = useQueryClient();
@@ -172,11 +175,17 @@ export function RoomSidebar({ session }: { session: Session }) {
   return (
     <aside
       aria-label="Session tools"
+      data-reading={readingLayout(onStage, tab === "bible", choosing)}
       className="flex min-h-0 flex-col border-t border-line bg-bg text-text lg:border-l lg:border-t-0"
     >
       <div className="flex flex-col gap-3 p-3">
         {isLeader && (
-          <Button variant="secondary" size="sm" onClick={() => open("people")}>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="emmaus-room-tool"
+            onClick={() => open("people")}
+          >
             Manage people and microphones
           </Button>
         )}
@@ -200,7 +209,11 @@ export function RoomSidebar({ session }: { session: Session }) {
                 aria-selected={selected}
                 aria-controls={`room-panel-${item.id}`}
                 tabIndex={selected ? 0 : -1}
-                onClick={() => open(item.id)}
+                onClick={() => {
+                  // Phones: the Bible tab folds away under a shared passage. Tap to unfold it.
+                  if (item.id === "bible" && selected && onStage) setChoosing(!choosing);
+                  else open(item.id);
+                }}
                 onKeyDown={onTabKey}
                 className={cn(
                   "relative flex h-10 items-center justify-center gap-1.5 rounded-input",
@@ -225,7 +238,7 @@ export function RoomSidebar({ session }: { session: Session }) {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+      <div className="emmaus-room-tool min-h-0 flex-1 overflow-y-auto px-3 pb-3">
         <TabPanel id="bible" current={tab}>
           <BiblePanel initialReference={session.passage} />
         </TabPanel>
@@ -249,7 +262,7 @@ export function RoomSidebar({ session }: { session: Session }) {
       </div>
 
       {isLeader && (
-        <div className="flex flex-col gap-2 border-t border-line p-3">
+        <div className="emmaus-room-tool flex flex-col gap-2 border-t border-line p-3">
           <Button variant="danger" onClick={endForEveryone} disabled={end.isPending}>
             End session for everyone
           </Button>

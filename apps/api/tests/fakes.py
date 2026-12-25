@@ -186,6 +186,7 @@ class FakeR2:
 
     def __init__(self) -> None:
         self.files: dict[str, int] = {}
+        self.objects: dict[str, bytes] = {}
         self.deleted: list[str] = []
         self.fail_delete = False
 
@@ -209,8 +210,21 @@ class FakeR2:
             raise ClientError({"Error": {"Code": "404"}}, "HeadObject")
         return {"ContentLength": self.files[Key]}
 
+    def put_object(self, Bucket: str, Key: str, Body: bytes, ContentType: str) -> None:  # noqa: N803
+        self.objects[Key] = Body
+
+    def get_object(self, Bucket: str, Key: str) -> dict:  # noqa: N803
+        from io import BytesIO
+
+        from botocore.exceptions import ClientError
+
+        if Key not in self.objects:
+            raise ClientError({"Error": {"Code": "NoSuchKey"}}, "GetObject")
+        return {"Body": BytesIO(self.objects[Key])}
+
     def delete_object(self, Bucket: str, Key: str) -> None:  # noqa: N803
         if self.fail_delete:
             raise OSError("network down")
         self.deleted.append(Key)
         self.files.pop(Key, None)
+        self.objects.pop(Key, None)

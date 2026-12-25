@@ -46,6 +46,11 @@ interface SharedScripture {
   /** This person tucked the passage away to see the video; it comes back on the next one. */
   hidden: boolean;
   setHidden: (hidden: boolean) => void;
+  /** The passage is on this screen, over the video. */
+  onStage: boolean;
+  /** Phones: the Bible tab is open under the passage, to choose another. */
+  choosing: boolean;
+  setChoosing: (choosing: boolean) => void;
   /** Leaders: send a passage to every screen. Throws when it did not leave this device. */
   show: (reference: string, translation?: string) => Promise<void>;
   /** Leaders: take the passage off every screen. */
@@ -121,6 +126,7 @@ export function SharedScriptureProvider({
   const [translation, setTranslation] = useState<string | undefined>();
   const [shownBy, setShownBy] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [seenBy, setSeenBy] = useState<Set<string>>(new Set());
   const [leader] = useState(createLeaderPosition);
   // Set while someone reads on their own: the passage they stayed on.
@@ -301,6 +307,7 @@ export function SharedScriptureProvider({
       setTranslation(selected);
       setShownBy(null);
       setHidden(false);
+      setChoosing(false);
       setSeenBy(new Set());
       await broadcast({ type: "bible.goto", reference, bible: selected }).catch(() => undefined);
     },
@@ -337,6 +344,7 @@ export function SharedScriptureProvider({
     [held, showing, translation],
   );
   const following = !presenting && held === null;
+  const onStage = showing !== null && !hidden;
   const moved = sender.moved;
   const value = useMemo(
     () => ({
@@ -345,6 +353,9 @@ export function SharedScriptureProvider({
       shownBy,
       hidden,
       setHidden,
+      onStage,
+      choosing,
+      setChoosing,
       show,
       stop,
       presenting,
@@ -362,6 +373,8 @@ export function SharedScriptureProvider({
       translation,
       shownBy,
       hidden,
+      onStage,
+      choosing,
       show,
       stop,
       presenting,

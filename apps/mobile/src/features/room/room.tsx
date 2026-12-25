@@ -44,7 +44,12 @@ import { canLead, useIsLeader, useRoomMessages, type RoomSession } from "./messa
 import { ChatPanel, PeoplePanel } from "./panels";
 import { QuizHost, QuizPlay } from "./quiz";
 import { isStartingDevice } from "./device-start";
-import { BiblePanel, ScriptureStage, SharedScriptureProvider } from "./scripture";
+import {
+  BiblePanel,
+  ScriptureStage,
+  SharedScriptureProvider,
+  useSharedScripture,
+} from "./scripture";
 import { ConnectionNote, Controls, HandsQueue, Tiles, useReactions } from "./stage";
 import { useRoomAudio } from "./room-audio";
 
@@ -259,6 +264,9 @@ function Room({
   const [expanded, setExpanded] = useState(false);
   const [tab, setTab] = useState<Tab>("bible");
   const [unseen, setUnseen] = useState<Set<Tab>>(new Set());
+  const { onStage, choosing, setChoosing } = useSharedScripture();
+  // A shared passage gets the whole screen, down to the tabs, until another tab is wanted.
+  const reading = onStage && tab === "bible" && !choosing;
   const unread = useUnreadChat(id, tab === "chat" && !expanded);
   const waiting = useWaiting(id, isLeader).data?.length ?? 0;
   const hands = useHands(id).data?.length ?? 0;
@@ -388,7 +396,7 @@ function Room({
         ) : null}
 
         {/* Typing needs the space. The video stays loaded, only out of sight. */}
-        <View style={[styles.stage, expanded && styles.whole, typing && styles.gone]}>
+        <View style={[styles.stage, (expanded || reading) && styles.whole, typing && styles.gone]}>
           <Tiles />
           <HandsQueue sessionId={id} />
           {overlay}
@@ -427,7 +435,14 @@ function Room({
           />
         </View>
 
-        <View style={[styles.tools, { backgroundColor: t.bg }, expanded && styles.gone]}>
+        <View
+          style={[
+            styles.tools,
+            { backgroundColor: t.bg },
+            !reading && styles.half,
+            expanded && styles.gone,
+          ]}
+        >
           <View accessibilityRole="tablist" style={styles.tabs}>
             {(guest ? GUEST_TABS : TABS).map(({ id: which, label }) => {
               const selected = which === tab;
@@ -441,7 +456,11 @@ function Room({
                   accessibilityLabel={
                     count ? `${label}, ${count} new` : isNew ? `${label}, new` : label
                   }
-                  onPress={() => open(which)}
+                  onPress={() => {
+                    // The Bible tab folds away under a shared passage. Tap to unfold it.
+                    if (which === "bible" && selected && onStage) setChoosing(!choosing);
+                    else open(which);
+                  }}
                   style={[styles.tab, selected && { backgroundColor: t.chip }]}
                 >
                   <Text style={[styles.tabText, { color: selected ? t.text : t.text2 }]}>
@@ -459,7 +478,7 @@ function Room({
             })}
           </View>
           {/* Every tab stays loaded, so the Bible keeps following and no question is missed. */}
-          <Panel shown={tab === "bible"}>
+          <Panel shown={tab === "bible" && !reading}>
             <BiblePanel initial={session.passage} />
           </Panel>
           <View style={[styles.flex, tab !== "chat" && styles.gone]}>
@@ -610,11 +629,11 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   tools: {
-    flex: 1.15,
     borderTopLeftRadius: 18,
     borderTopRightRadius: 18,
     overflow: "hidden",
   },
+  half: { flex: 1.15 },
   tabs: { flexDirection: "row", gap: 2, paddingHorizontal: 8, paddingVertical: 8 },
   tab: {
     flex: 1,

@@ -90,6 +90,22 @@ const config: ExpoConfig = {
         microphonePermission: "Emmaus uses your microphone so others can hear you in a room.",
       },
     ],
+    // A church's logo comes from the phone's own picker, which shares only what is chosen.
+    // Never set this plugin's camera or microphone to false: that blocks them in live rooms.
+    [
+      "expo-image-picker",
+      {
+        photosPermission: "Emmaus uses the picture you choose as your church's logo.",
+        cameraPermission: "Emmaus uses your camera so others can see you in a live study.",
+        microphonePermission: "Emmaus uses your microphone so others can hear you in a room.",
+        colors: {
+          cropToolbarColor: "#10231a",
+          cropToolbarIconColor: "#ffffff",
+          cropToolbarActionTextColor: "#ffffff",
+          cropBackgroundColor: "#10231a",
+        },
+      },
+    ],
     ["expo-splash-screen", { backgroundColor: "#1f4030", dark: { backgroundColor: "#10231a" } }],
   ],
 };

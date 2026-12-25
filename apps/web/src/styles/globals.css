@@ -470,6 +470,29 @@
     flex: 1;
     min-height: 0;
   }
+
+  /* A leader is showing a passage (features/room/reading-layout.ts). With only the Bible
+     open it gets the screen, down to the tabs; beside chat or another tab, a larger share. */
+  .emmaus-room-body:has([data-reading="split"]) .emmaus-presentation {
+    height: 40dvh;
+  }
+
+  .emmaus-room-body:has([data-reading="full"]) > .emmaus-room-stage {
+    flex: 1 1 0;
+  }
+
+  .emmaus-room-body:has([data-reading="full"]) .emmaus-presentation {
+    flex: 1;
+    height: auto;
+  }
+
+  .emmaus-room-body:has([data-reading="full"]) > :last-child {
+    flex: none;
+  }
+
+  .emmaus-room-body [data-reading="full"] .emmaus-room-tool {
+    display: none;
+  }
 }
 
 /* Quiz celebration (features/quiz/components/game.tsx): confetti falls once, and the

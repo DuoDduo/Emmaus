@@ -1,5 +1,4 @@
 import {
-  adjacentChapter,
   BOOKS,
   passagePosition,
   passageReference,
@@ -7,20 +6,19 @@ import {
   type NavigationMode,
   type PassagePosition,
 } from "@emmaus/shared";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { Keyboard, StyleSheet, Text, View } from "react-native";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, type ReactNode } from "react";
+import { Keyboard, StyleSheet, View } from "react-native";
 import { Select } from "@/components/form";
-import { Button, Message } from "@/components/ui";
-import { JumpField } from "@/features/bible/reader-bar";
+import { Button, Message, TextField } from "@/components/ui";
+import { useVerses } from "@/features/bible/api";
 import { useChurchSlug } from "@/features/church/church-slug";
 import { useBibleCall } from "./guest";
-import { fonts, useTheme } from "@/lib/theme";
 
 export function useScriptureStepper(translation: string) {
-  const read = useBibleCall(useChurchSlug());
-  const client = useQueryClient();
   const slug = useChurchSlug();
+  const read = useBibleCall(slug);
+  const client = useQueryClient();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   function verses(book: number, chapter: number) {
@@ -48,201 +46,173 @@ export function useScriptureStepper(translation: string) {
       setBusy(false);
     }
   }
-  return { step, busy, error };
+  return { verses, step, busy, error };
 }
 
-/** Uses the same book structure and translation-specific verse lists as the web room. */
+/** Long enough to finish typing "John 3:16" before anything is looked up. */
+const TYPING_MS = 400;
+const ALL = { value: "0", label: "All" };
+const option = (n: number) => ({ value: String(n), label: String(n) });
+
+/**
+ * Leaders choose a passage by typing it or from the lists, and one button shows it to
+ * everyone, as on the website. Until then only they see it. `children` gets the chosen
+ * passage to preview.
+ */
 export function ScriptureNavigation({
-  reference,
+  initial,
+  showing,
+  presenting,
   translation,
+  shared,
   onPresent,
-  onStop,
+  translations,
+  children,
 }: {
-  reference: string | null;
+  initial: string | null;
+  showing: string | null;
+  presenting: boolean;
+  /** The one this leader reads in, and the one the room sees now. */
   translation: string;
+  shared: string;
   onPresent: (reference: string) => Promise<void>;
-  onStop: () => Promise<void>;
+  translations: ReactNode;
+  children: (reference: string) => ReactNode;
 }) {
-  const t = useTheme();
   const slug = useChurchSlug();
-  const read = useBibleCall(slug);
   const [position, setPosition] = useState<PassagePosition>(
-    () => passagePosition(reference ?? "") ?? { book: 0, chapter: 1 },
+    () => passagePosition(showing ?? initial ?? "") ?? { book: 0, chapter: 1 },
   );
-  const [mode, setMode] = useState<NavigationMode>("chapter");
-  const [search, setSearch] = useState("");
+  const [typed, setTyped] = useState("");
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
-  const stepper = useScriptureStepper(translation);
+  const { verses: findVerses } = useScriptureStepper(translation);
   const book = BOOKS[position.book]!;
-  const verses = useQuery({
-    queryKey: ["bible-verses", slug, translation, book.id, position.chapter],
-    queryFn: () => {
-      const params = new URLSearchParams({ book: book.id, chapter: String(position.chapter) });
-      if (translation) params.set("bible", translation);
-      return read<{ verses: number[] }>(`/bible/verses?${params}`);
-    },
-    enabled: mode !== "chapter",
-    staleTime: 3600000,
-    retry: false,
-  });
+  const verses = useVerses(slug, book.id, position.chapter, translation);
+  const numbers = verses.data?.verses ?? [];
+  const reference = passageReference(position);
+  const already = presenting && !typed.trim() && showing === reference && shared === translation;
+
+  // The arrows on the passage, or another leader, moved the room on.
   useEffect(() => {
-    const next = passagePosition(reference ?? "");
-    if (next) {
-      setPosition(next);
-      setMode(next.end ? "range" : next.start ? "verse" : "chapter");
-    }
-  }, [reference]);
-  function select(p: PassagePosition, m = mode) {
-    setMode(m);
-    setPosition(m === "chapter" ? { book: p.book, chapter: p.chapter } : p);
+    const next = passagePosition(showing ?? "");
+    if (next) setPosition(next);
+  }, [showing]);
+
+  useEffect(() => {
+    const next = passagePosition(typed);
+    if (!next) return;
+    const timer = setTimeout(() => setPosition(next), TYPING_MS);
+    return () => clearTimeout(timer);
+  }, [typed]);
+
+  function pick(next: PassagePosition) {
+    setTyped("");
     setError(undefined);
+    setPosition(next);
   }
-  async function move(d: 1 | -1) {
-    const next = await stepper.step(position, mode, d);
-    if (next) select(next);
-  }
-  async function publish(stop = false) {
+
+  async function present() {
+    if (sending || already) return;
     Keyboard.dismiss();
+    const next = typed.trim() ? passagePosition(typed) : position;
+    if (!next) return setError("Type a passage such as John 3:16-18.");
     setSending(true);
     setError(undefined);
     try {
-      await (stop ? onStop() : onPresent(passageReference(position)));
+      if (next.start) {
+        const known = await findVerses(next.book, next.chapter);
+        if (!known.includes(next.start) || (next.end && !known.includes(next.end))) {
+          const chapter = passageReference({ book: next.book, chapter: next.chapter });
+          setError(`${chapter} ends at verse ${known.at(-1)}.`);
+          return;
+        }
+      }
+      await onPresent(passageReference(next));
+      setPosition(next);
+      setTyped("");
     } catch {
-      setError("The room could not be updated. Check your connection and reference.");
+      setError("The room did not get that. Check your connection and try again.");
     } finally {
       setSending(false);
     }
   }
-  const numbers = verses.data?.verses ?? [];
-  const start = position.start ?? numbers[0];
-  function jump() {
-    const p = passagePosition(search);
-    if (!p) {
-      setError("Enter a reference such as John 3:16-18.");
-      return;
-    }
-    select(p, p.end ? "range" : p.start ? "verse" : "chapter");
-    setSearch("");
-    Keyboard.dismiss();
-  }
+
   return (
     <View style={styles.panel}>
-      <JumpField value={search} onChange={setSearch} onGo={jump} placeholder="John 3:16-18" />
+      <TextField
+        label="Find a passage"
+        input={{
+          value: typed,
+          onChangeText: (text) => {
+            setTyped(text);
+            setError(undefined);
+          },
+          onSubmitEditing: () => void present(),
+          placeholder: "John 3:16-18",
+          maxLength: 60,
+          autoCorrect: false,
+          returnKeyType: "go",
+        }}
+      />
       <Select
         label="Book"
         value={String(position.book)}
         options={BOOKS.map((b, i) => ({ value: String(i), label: b.name }))}
-        onChange={(v) =>
-          select({ book: Number(v), chapter: 1, ...(mode !== "chapter" ? { start: 1 } : {}) })
-        }
+        onChange={(v) => pick({ book: Number(v), chapter: 1 })}
       />
-      <Select
-        label="Chapter"
-        value={String(position.chapter)}
-        options={Array.from({ length: book.chapters }, (_, i) => ({
-          value: String(i + 1),
-          label: String(i + 1),
-        }))}
-        onChange={(v) =>
-          select({
-            book: position.book,
-            chapter: Number(v),
-            ...(mode !== "chapter" ? { start: 1 } : {}),
-          })
-        }
-      />
-      <Select
-        label="Navigation"
-        value={mode}
-        options={[
-          { value: "chapter", label: "Whole chapter" },
-          { value: "verse", label: "Single verse" },
-          { value: "range", label: "Verse range" },
-        ]}
-        onChange={(v) => {
-          const m = v as NavigationMode;
-          select(
-            {
-              book: position.book,
-              chapter: position.chapter,
-              ...(m !== "chapter" ? { start: start ?? 1 } : {}),
-            },
-            m,
-          );
-        }}
-      />
-      {mode !== "chapter" && (
-        <>
-          <Select
-            label="Verse"
-            value={numbers.includes(start ?? 0) ? String(start) : ""}
-            options={numbers.map((n) => ({ value: String(n), label: String(n) }))}
-            onChange={(v) =>
-              select({ book: position.book, chapter: position.chapter, start: Number(v) })
-            }
-          />
-          {mode === "range" && (
-            <Select
-              label="Through"
-              value={String(position.end ?? start ?? "")}
-              options={numbers
-                .filter((n) => n >= (start ?? 1))
-                .map((n) => ({ value: String(n), label: String(n) }))}
-              onChange={(v) => select({ ...position, start, end: Number(v) })}
-            />
-          )}
-          {verses.isPending && <Message text="Loading verses…" />}
-          {verses.isError && <Message text="Verse selection is unavailable for this chapter." />}
-        </>
-      )}
-      <Text accessibilityRole="header" style={[styles.title, { color: t.text }]}>
-        {passageReference(position)}
-      </Text>
       <View style={styles.row}>
-        {([-1, 1] as const).map((d) => (
-          <Button
-            key={d}
-            size="sm"
-            variant="secondary"
-            label={d === -1 ? "Previous chapter" : "Next chapter"}
-            disabled={!adjacentChapter(position, d)}
-            onPress={() => select(adjacentChapter(position, d)!, "chapter")}
+        <View style={styles.third}>
+          <Select
+            label="Chapter"
+            value={String(position.chapter)}
+            options={Array.from({ length: book.chapters }, (_, i) => option(i + 1))}
+            onChange={(v) => pick({ book: position.book, chapter: Number(v) })}
           />
-        ))}
-        {mode !== "chapter" &&
-          ([-1, 1] as const).map((d) => (
-            <Button
-              key={d}
-              size="sm"
-              variant="secondary"
-              label={d === -1 ? "Previous passage" : "Next passage"}
-              disabled={stepper.busy || !numbers.length}
-              onPress={() => void move(d)}
-            />
-          ))}
+        </View>
+        <View style={styles.third}>
+          <Select
+            label="From verse"
+            value={String(position.start ?? ALL.value)}
+            options={[ALL, ...numbers.map(option)]}
+            disabled={!numbers.length}
+            onChange={(v) => {
+              const start = Number(v) || undefined;
+              pick({ book: position.book, chapter: position.chapter, ...(start && { start }) });
+            }}
+          />
+        </View>
+        <View style={styles.third}>
+          <Select
+            label="To verse"
+            value={String(position.end ?? position.start ?? ALL.value)}
+            options={
+              position.start ? numbers.filter((n) => n >= position.start!).map(option) : [ALL]
+            }
+            disabled={!position.start || !numbers.length}
+            onChange={(v) => {
+              const { book: b, chapter, start } = position;
+              const end = Number(v);
+              pick({ book: b, chapter, start, ...(end !== start && { end }) });
+            }}
+          />
+        </View>
       </View>
       <Button
-        label="Present to everyone"
+        label={already ? "Everyone sees this" : "Show everyone"}
         busy={sending}
-        disabled={mode !== "chapter" && !numbers.includes(start ?? 0)}
-        onPress={() => void publish()}
+        disabled={already}
+        onPress={() => void present()}
       />
-      {reference && (
-        <Button
-          label="Stop presenting"
-          variant="secondary"
-          disabled={sending}
-          onPress={() => void publish(true)}
-        />
-      )}
-      <Message text={error || stepper.error} />
+      <Message text={error} />
+      {translations}
+      {children(reference)}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   panel: { gap: 12 },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  title: { fontFamily: fonts.display, fontSize: 20, lineHeight: 27 },
+  row: { flexDirection: "row", gap: 8 },
+  third: { flex: 1, minWidth: 0 },
 });

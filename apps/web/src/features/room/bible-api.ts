@@ -1,8 +1,14 @@
 "use client";
 
-import type { BiblePassage, BibleTranslations } from "@emmaus/shared";
-import { useQuery } from "@tanstack/react-query";
-import { createContext, useContext, useSyncExternalStore } from "react";
+import {
+  adjacentChapter,
+  passagePosition,
+  passageReference,
+  type BiblePassage,
+  type BibleTranslations,
+} from "@emmaus/shared";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from "react";
 import { useOptionalChurch } from "@/features/church/church-context";
 import { api } from "@/lib/api-client";
 
@@ -74,13 +80,40 @@ export function useBibleTranslations() {
  * (a room follows the presenter's; "" is the church's default). Cached for the visit;
  * errors are shown, not retried. */
 export function useBiblePassage(reference: string, translation?: string) {
-  const { key, get } = useBibleSource();
+  const source = useBibleSource();
   const [chosen] = useChosenTranslation();
+  return useQuery(passageQuery(source, reference, translation ?? chosen));
+}
+
+const AHEAD_MS = 2000;
+const AHEAD_SPREAD_MS = 8000;
+
+/** Gets the chapter after this one a little early, so moving on is instant. Each screen
+ * waits its own few seconds, so a full room does not ask all at once. */
+export function usePassageAhead(reference: string | undefined, translation?: string) {
+  const source = useBibleSource();
+  const [chosen] = useChosenTranslation();
+  const client = useQueryClient();
   const bible = translation ?? chosen;
+  const latest = useRef(source);
+  latest.current = source;
+  useEffect(() => {
+    const here = passagePosition(reference ?? "");
+    const next = here && !here.start ? adjacentChapter(here, 1) : null;
+    if (!next) return;
+    const timer = setTimeout(
+      () => void client.prefetchQuery(passageQuery(latest.current, passageReference(next), bible)),
+      AHEAD_MS + Math.random() * AHEAD_SPREAD_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [reference, bible, client]);
+}
+
+function passageQuery({ key, get }: BibleSource, reference: string, bible: string) {
   const query = `ref=${encodeURIComponent(reference.trim())}${
     bible ? `&bible=${encodeURIComponent(bible)}` : ""
   }`;
-  return useQuery({
+  return queryOptions({
     queryKey: ["bible", key, bible, reference.trim().toLowerCase()],
     queryFn: () => get<BiblePassage>(`/bible/passage?${query}`),
     enabled: reference.trim().length >= 2,

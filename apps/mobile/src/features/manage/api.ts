@@ -27,6 +27,7 @@ import type {
   UpdateSessionInput,
 } from "@emmaus/shared";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { File } from "expo-file-system";
 import { churchApi, meKey } from "@/features/church/api";
 import { useChurchSlug } from "@/features/church/church-slug";
 import { api, send } from "@/lib/api-client";
@@ -86,6 +87,30 @@ export function useUpdateChurch() {
     /** The church's name and logo also show in the list of churches. */
     save: (input: UpdateOrganizationInput) =>
       change.mutate(input, {
+        onSuccess: () => void queryClient.invalidateQueries({ queryKey: meKey }),
+      }),
+  };
+}
+
+/** The church's logo: a small PNG on this phone, or null for none. */
+export function useChurchLogo() {
+  const queryClient = useQueryClient();
+  const change = useChange<string | null, Organization>(
+    async (path, uri) =>
+      uri
+        ? api<Organization>(path("/logo"), {
+            method: "PUT",
+            headers: { "Content-Type": "image/png" },
+            body: await new File(uri).bytes(),
+          })
+        : api<Organization>(path("/logo"), { method: "DELETE" }),
+    ["church"],
+  );
+  return {
+    ...change,
+    /** The logo also shows in the list of churches. */
+    save: (uri: string | null) =>
+      change.mutate(uri, {
         onSuccess: () => void queryClient.invalidateQueries({ queryKey: meKey }),
       }),
   };

@@ -23,7 +23,8 @@ import { BiblePanel } from "@/features/room/components/bible-panel";
 import { RoomStage } from "@/features/room/components/room-stage";
 import { DeviceNote, isDeviceError } from "@/features/room/components/device-note";
 import { ScriptureStage } from "@/features/room/components/scripture-stage";
-import { SharedScriptureProvider } from "@/features/room/shared-scripture";
+import { readingLayout } from "@/features/room/reading-layout";
+import { SharedScriptureProvider, useSharedScripture } from "@/features/room/shared-scripture";
 import { RoomStartAudio, SpeakerVolumeButton } from "@/features/room/components/speaker-volume";
 import { QuestionBox } from "@/features/questions/components/question-box";
 import { HandsQueue } from "@/features/room/components/hands-queue";
@@ -116,8 +117,12 @@ function GuestTools({
   passage: string | null;
 }) {
   const [tab, setTab] = useState<"bible" | "chat" | "questions">("bible");
+  const { onStage, choosing, setChoosing } = useSharedScripture();
   return (
-    <div className="flex flex-col gap-3">
+    <div
+      className="flex flex-col gap-3"
+      data-reading={readingLayout(onStage, tab === "bible", choosing)}
+    >
       <div role="tablist" aria-label="Session tools" className="grid grid-cols-3 gap-1">
         {(
           [
@@ -131,7 +136,11 @@ function GuestTools({
             type="button"
             role="tab"
             aria-selected={tab === id}
-            onClick={() => setTab(id)}
+            onClick={() => {
+              // Phones: the Bible tab folds away under a shared passage. Tap to unfold it.
+              if (id === "bible" && tab === id && onStage) setChoosing(!choosing);
+              else setTab(id);
+            }}
             className={cn(
               "h-10 rounded-input text-small font-semibold",
               tab === id ? "bg-chip text-text" : "text-text-2 hover:bg-panel hover:text-text",
@@ -141,7 +150,7 @@ function GuestTools({
           </button>
         ))}
       </div>
-      <div hidden={tab !== "bible"}>
+      <div hidden={tab !== "bible"} className="emmaus-room-tool">
         <BiblePanel initialReference={passage} />
       </div>
       <div hidden={tab !== "chat"}>

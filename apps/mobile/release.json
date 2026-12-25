@@ -1,8 +1,10 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "notes": [
-    "Your microphone starts only when you press it, and stays on if your phone locks.",
-    "Bible passages shown by your leader stay for people who join late.",
-    "Emmaus now tells you when there is a new version."
+    "The Bible in a live session is simpler, and the words now fill the screen.",
+    "Church members go straight into a session once a leader has started it.",
+    "In a session, the Bible page moves with your leader. You can stop and read on your own.",
+    "Leaders: upload your church's logo from your phone, under Manage, Branding.",
+    "Clearer pages for your churches, church home, People and managing a church."
   ]
 }
