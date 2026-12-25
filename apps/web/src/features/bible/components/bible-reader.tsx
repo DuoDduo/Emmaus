@@ -188,7 +188,7 @@ export function BibleReader() {
   return (
     <div ref={top} className="flex scroll-mt-16 flex-col gap-4 lg:gap-8">
       <ReaderBar reference={reference} translation={translation} onOpen={open} />
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem] xl:gap-16">
+      <div className="grid gap-10 pt-3 lg:pt-0 lg:grid-cols-[minmax(0,1fr)_20rem] xl:gap-16">
         <div className="flex min-w-0 flex-col gap-8">
           <article className="flex max-w-[40rem] flex-col gap-5">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

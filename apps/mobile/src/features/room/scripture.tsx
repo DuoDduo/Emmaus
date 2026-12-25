@@ -237,13 +237,13 @@ export function SharedScriptureProvider({
 
   // A whole church can reconnect together, so many questions get one answer.
   const answering = useRef<ReturnType<typeof setTimeout> | null>(null);
-  function answer() {
+  const answer = useCallback(() => {
     answering.current ??= setTimeout(() => {
       answering.current = null;
       const position = mine.current && leader.get(mine.current);
       if (position) latestSend.current(position).catch(() => undefined);
     }, ANSWER_AFTER_MS);
-  }
+  }, [leader]);
   useEffect(
     () => () => {
       if (answering.current) clearTimeout(answering.current);
@@ -281,7 +281,9 @@ export function SharedScriptureProvider({
     broadcast({ type: "bible.goto", reference: mine.current, bible: sent.current }).catch(
       () => undefined,
     );
-  }, [count, broadcast]);
+    // They start where everyone else is, not at the top.
+    answer();
+  }, [count, broadcast, answer]);
 
   const show = useCallback(
     async (reference: string, selected = chosen) => {

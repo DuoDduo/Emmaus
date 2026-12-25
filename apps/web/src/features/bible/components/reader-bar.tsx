@@ -131,7 +131,7 @@ export function ReaderBar({
         <Select
           label="Verse"
           disabled={!verses.data?.verses.length}
-          value={position?.start ?? ""}
+          value={position?.end ? "range" : (position?.start ?? "")}
           onChange={(event) =>
             onOpen(
               passageReference({
@@ -143,6 +143,11 @@ export function ReaderBar({
           }
         >
           <option value="">All</option>
+          {position?.end && (
+            <option value="range" disabled>
+              {position.start}-{position.end}
+            </option>
+          )}
           {verses.data?.verses.map((verse) => (
             <option key={verse} value={verse}>
               {verse}
