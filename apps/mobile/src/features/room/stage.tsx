@@ -19,6 +19,7 @@ import {
   MicOff,
   PhoneOff,
   SwitchCamera,
+  UsersRound,
   Video,
   VideoOff,
   X,
@@ -30,6 +31,8 @@ import { errorMessage } from "@/lib/api-client";
 import { fonts, palette } from "@/lib/theme";
 import { useHands, useLowerHand, useSetHand } from "./api";
 import { mayUse, useIsLeader, useRoomMessages } from "./messages";
+import { whileStarting } from "./device-start";
+import { useMicrophone } from "./microphone";
 
 /** The room's stage is always dark, in the light theme too, like the website's. */
 const WHITE = "#ffffff";
@@ -328,6 +331,7 @@ function Control({
   on,
   danger,
   disabled,
+  caption,
 }: {
   icon: LucideIcon;
   label: string;
@@ -335,23 +339,27 @@ function Control({
   on?: boolean;
   danger?: boolean;
   disabled?: boolean;
+  caption?: string;
 }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: on, disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.control,
-        on && { backgroundColor: palette.lime },
-        danger && { backgroundColor: "#b42318" },
-        { opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },
-      ]}
-    >
-      <Icon color={on ? palette.night : WHITE} size={20} />
-    </Pressable>
+    <View style={{ alignItems: "center" }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ selected: on, disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.control,
+          on && { backgroundColor: palette.lime },
+          danger && { backgroundColor: "#b42318" },
+          { opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },
+        ]}
+      >
+        <Icon color={on ? palette.night : WHITE} size={20} />
+      </Pressable>
+      {caption ? <Text style={styles.micLabel}>{caption}</Text> : null}
+    </View>
   );
 }
 
@@ -359,20 +367,25 @@ function Control({
 export function Controls({
   sessionId,
   hasVideo,
+  livestream,
   expanded,
   onExpand,
   onLeave,
+  onManage,
   onProblem,
 }: {
   sessionId: string;
   hasVideo: boolean;
+  livestream: boolean;
   expanded: boolean;
   onExpand: () => void;
   onLeave: () => void;
+  onManage?: () => void;
   onProblem: (text: string | undefined) => void;
 }) {
-  const { localParticipant, isMicrophoneEnabled, isCameraEnabled, cameraTrack } =
-    useLocalParticipant();
+  const { localParticipant, isCameraEnabled, cameraTrack } = useLocalParticipant();
+  const microphone = useMicrophone(onProblem);
+  const { isMicrophoneEnabled } = microphone;
   const permissions = useLocalParticipantPermissions();
   const hands = useHands(sessionId);
   const setHand = useSetHand(sessionId);
@@ -380,14 +393,14 @@ export function Controls({
   const [busy, setBusy] = useState(false);
   const facing = useRef<"user" | "environment">("user");
   const handUp = Boolean(hands.data?.some((h) => h.profileId === localParticipant.identity));
-  const canTalk = mayUse("microphone", permissions);
+  const canTalk = microphone.allowed;
   const canShow = hasVideo && mayUse("camera", permissions);
 
   async function device(what: string, action: () => Promise<unknown>) {
     setBusy(true);
     onProblem(undefined);
     try {
-      await action();
+      await whileStarting(action);
     } catch {
       onProblem(
         `Your ${what} did not start. Check that Emmaus is allowed to use it in your phone's ` +
@@ -410,27 +423,45 @@ export function Controls({
 
   return (
     <View style={styles.controls}>
-      <Control
-        icon={isMicrophoneEnabled ? Mic : MicOff}
-        label={
-          !canTalk
-            ? "Microphone: only hosts can talk right now"
+      <View style={{ alignItems: "center" }}>
+        <Control
+          icon={isMicrophoneEnabled ? Mic : MicOff}
+          label={
+            !canTalk
+              ? livestream
+                ? "Audience microphones are unavailable"
+                : "Microphone: a host must allow you to speak"
+              : isMicrophoneEnabled
+                ? "Turn your microphone off"
+                : "Turn your microphone on"
+          }
+          on={isMicrophoneEnabled}
+          disabled={
+            busy ||
+            microphone.busy ||
+            ((!canTalk || !microphone.connected) && !isMicrophoneEnabled)
+          }
+          onPress={() => void microphone.toggle()}
+        />
+        <Text style={styles.micLabel}>
+          {microphone.busy
+            ? "Updating…"
             : isMicrophoneEnabled
-              ? "Turn your microphone off"
-              : "Turn your microphone on"
-        }
-        on={isMicrophoneEnabled}
-        disabled={busy || !canTalk}
-        onPress={() =>
-          void device("microphone", () =>
-            localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled),
-          )
-        }
-      />
+              ? "Mic on"
+              : !microphone.connected
+                ? "Connecting"
+                : canTalk
+                  ? "Mic off"
+                  : livestream
+                    ? "Audience mic off"
+                    : "Host needed"}
+        </Text>
+      </View>
       {canShow ? (
         <Control
           icon={isCameraEnabled ? Video : VideoOff}
           label={isCameraEnabled ? "Turn your camera off" : "Turn your camera on"}
+          caption={isCameraEnabled ? "Camera on" : "Camera off"}
           on={isCameraEnabled}
           disabled={busy}
           onPress={() =>
@@ -443,11 +474,18 @@ export function Controls({
         />
       ) : null}
       {canShow && isCameraEnabled ? (
-        <Control icon={SwitchCamera} label="Switch camera" disabled={busy} onPress={flip} />
+        <Control
+          icon={SwitchCamera}
+          label="Switch camera"
+          caption="Switch"
+          disabled={busy}
+          onPress={flip}
+        />
       ) : null}
       <Control
         icon={Hand}
         label={handUp ? "Lower your hand" : "Raise your hand"}
+        caption={handUp ? "Lower hand" : "Raise hand"}
         on={handUp}
         disabled={setHand.isPending || hands.isPending}
         onPress={() =>
@@ -460,12 +498,21 @@ export function Controls({
           })
         }
       />
+      {onManage ? (
+        <Control
+          icon={UsersRound}
+          label="Manage people and microphones"
+          caption="People"
+          onPress={onManage}
+        />
+      ) : null}
       <Control
         icon={expanded ? ChevronUp : ChevronDown}
         label={expanded ? "Show the Bible, chat and other tools" : "Make the video larger"}
+        caption={expanded ? "Tools" : "Expand"}
         onPress={onExpand}
       />
-      <Control icon={PhoneOff} label="Leave the room" danger onPress={onLeave} />
+      <Control icon={PhoneOff} label="Leave the room" caption="Leave" danger onPress={onLeave} />
     </View>
   );
 }
@@ -563,12 +610,14 @@ const styles = StyleSheet.create({
   emoji: { fontSize: 20 },
   controls: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "center",
     gap: 10,
     paddingHorizontal: 12,
     paddingTop: 4,
     paddingBottom: 10,
   },
+  micLabel: { color: WHITE, fontSize: 11, fontFamily: fonts.uiSemibold },
   control: {
     width: 46,
     height: 46,

@@ -102,7 +102,7 @@ export const KIND_LABELS: Record<SessionKind, string> = {
 export const MIC_LABELS: Record<MicPolicy, { label: string; help: string }> = {
   open: {
     label: "Everyone can talk",
-    help: "People join with their microphone on and can mute or unmute themselves.",
+    help: "Everyone joins muted and can turn on their own microphone.",
   },
   muted_on_join: {
     label: "Join muted, can unmute",

@@ -31,6 +31,8 @@ const config: ExpoConfig = {
   ios: {
     bundleIdentifier: "com.emmaus.app", // placeholder: confirm with the owner
     supportsTablet: true,
+    // LiveKit remote audio can continue while the screen is locked.
+    infoPlist: { UIBackgroundModes: ["audio"] },
   },
   android: {
     package: "com.emmaus.app", // placeholder: confirm with the owner
