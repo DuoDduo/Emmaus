@@ -1,17 +1,18 @@
 "use client";
 
-import type {
-  CreateReminderInput,
-  CreateSessionInput,
-  JoinResult,
-  Registrant,
-  RegistrationStatus,
-  Reminder,
-  Session,
-  SessionLinkAccepted,
-  SessionLinkPreview,
-  SessionShareLink,
-  UpdateSessionInput,
+import {
+  JOIN_AGAIN_MS,
+  type CreateReminderInput,
+  type CreateSessionInput,
+  type JoinResult,
+  type Registrant,
+  type RegistrationStatus,
+  type Reminder,
+  type Session,
+  type SessionLinkAccepted,
+  type SessionLinkPreview,
+  type SessionShareLink,
+  type UpdateSessionInput,
 } from "@emmaus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { meKey } from "@/features/auth/api";
@@ -54,8 +55,8 @@ export function useSession(id: string) {
 }
 
 /**
- * Asks the API for a room token. While a leader has not admitted the person yet the
- * answer is "waiting", and it is asked again every 3 seconds. Errors (e.g. "session
+ * Asks the API for a room token. Before a leader starts the session, or while one has not
+ * admitted the person yet, the answer is "waiting" and it is asked again. Errors (e.g. "session
  * ended", "not let in") are shown at once, never retried.
  */
 export function useJoinToken(id: string) {
@@ -66,7 +67,9 @@ export function useJoinToken(id: string) {
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
-    refetchInterval: (query) => (query.state.data?.status === "waiting" ? 3000 : false),
+    refetchInterval: (query) =>
+      query.state.data?.status === "waiting" &&
+      JOIN_AGAIN_MS[query.state.data.reason ?? "approval"],
   });
 }
 

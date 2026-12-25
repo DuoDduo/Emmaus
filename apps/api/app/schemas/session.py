@@ -27,6 +27,8 @@ class Session(ApiModel):
     ends_at: datetime | None
     passage: str | None
     waiting_room: bool
+    # A leader lets each member in too, not only guests.
+    members_wait: bool = False
     capacity: int | None = None
     recurrence_id: UUID | None = None
     mic_policy: MicPolicy = "open"
@@ -48,6 +50,7 @@ class SessionCreate(ApiModel):
     ends_at: AwareDatetime | None = None
     passage: Passage | None = None
     waiting_room: bool = True
+    members_wait: bool = False
     capacity: Capacity | None = None
     mic_policy: MicPolicy = "open"
     allow_guests: bool = False
@@ -70,6 +73,7 @@ class SessionUpdate(ApiModel):
     ends_at: AwareDatetime | None = None
     passage: Passage | None = None
     waiting_room: bool | None = None
+    members_wait: bool | None = None
     capacity: Capacity | None = None
     mic_policy: MicPolicy | None = None
     allow_guests: bool | None = None

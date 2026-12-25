@@ -1,10 +1,11 @@
-import type {
-  ChatMessage,
-  JoinResult,
-  MicPolicy,
-  RaisedHand,
-  Recording,
-  WaitingPerson,
+import {
+  JOIN_AGAIN_MS,
+  type ChatMessage,
+  type JoinResult,
+  type MicPolicy,
+  type RaisedHand,
+  type Recording,
+  type WaitingPerson,
 } from "@emmaus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { churchApi } from "@/features/church/api";
@@ -30,7 +31,7 @@ function useRoomPath(sessionId: string) {
   };
 }
 
-/** A place in the room. While waiting, asks again every three seconds until let in. The
+/** A place in the room. While waiting, asks again every few seconds until let in. The
  * token is kept only while this screen is open. */
 export function useJoin(sessionId: string, enabled: boolean) {
   const { slug, join } = useRoomPath(sessionId);
@@ -41,7 +42,9 @@ export function useJoin(sessionId: string, enabled: boolean) {
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
-    refetchInterval: (query) => (query.state.data?.status === "waiting" ? 3000 : false),
+    refetchInterval: (query) =>
+      query.state.data?.status === "waiting" &&
+      JOIN_AGAIN_MS[query.state.data.reason ?? "approval"],
   });
 }
 

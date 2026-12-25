@@ -29,7 +29,7 @@ const FEATURES: { icon: LucideIcon; title: string; points: string[] }[] = [
     title: "Live services and studies",
     points: [
       "Video, voice-only rooms and livestreams",
-      "A waiting room: leaders let people in",
+      "Members come straight in; leaders let guests in",
       "Leaders can mute, remove and end for everyone",
     ],
   },

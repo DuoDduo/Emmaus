@@ -185,3 +185,6 @@ not yet seen on a phone.
 - **People:** leaders first, with roles, search and filters.
 - **Manage:** plan a session and people waiting come first. Members has search and filters, and
   every action says what it did. Settings are in groups; owner-only actions are folded away.
+- **Joining:** members go straight in once a leader starts, and see "Starting soon" before that.
+  Leaders can choose to let each person in. Needs the database update
+  `20261225000100_members_wait.sql` before the server is released.

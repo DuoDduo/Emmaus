@@ -1,10 +1,12 @@
-import type {
-  CreateReminderInput,
-  MicPolicy,
-  RegistrationStatus,
-  Reminder,
-  Session,
-  SessionKind,
+import {
+  MEMBER_ENTRY,
+  type CreateReminderInput,
+  type MemberEntry,
+  type MicPolicy,
+  type RegistrationStatus,
+  type Reminder,
+  type Session,
+  type SessionKind,
 } from "@emmaus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { churchApi } from "@/features/church/api";
@@ -90,6 +92,12 @@ export function useDeleteReminder(slug: string) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: remindersKey(slug) }),
   });
 }
+
+/** "Who can come straight in?", as choices for a list. */
+export const MEMBER_ENTRY_OPTIONS = (Object.keys(MEMBER_ENTRY) as MemberEntry[]).map((value) => ({
+  value,
+  label: MEMBER_ENTRY[value].label,
+}));
 
 /** How each kind of session is named on screen. Same words as the website. */
 export const KIND_LABELS: Record<SessionKind, string> = {

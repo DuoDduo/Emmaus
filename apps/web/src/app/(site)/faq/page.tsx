@@ -36,8 +36,9 @@ const QUESTIONS: { question: string; answer: string }[] = [
   {
     question: "Why am I waiting to be let in to a session?",
     answer:
-      "Many sessions have a waiting room. A leader sees that you are waiting and lets you " +
-      "in. Keep the page open; it moves you in by itself.",
+      "Church members go straight in once a leader has started the session. Guests wait until " +
+      "a leader lets them in, and so does everyone in a private session, or after being " +
+      "taken out. Keep the page open; it moves you in by itself.",
   },
   {
     question: "Can I listen without video?",

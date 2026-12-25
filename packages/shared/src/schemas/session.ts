@@ -16,6 +16,8 @@ export const SessionSchema = z.object({
   endsAt: DateTimeSchema.nullable(),
   passage: z.string().nullable(),
   waitingRoom: z.boolean(),
+  /** A leader lets each member in too, not only guests. */
+  membersWait: z.boolean().default(false),
   /** Places available; null means no limit. */
   capacity: z.number().int().nullable().optional(),
   /** Shared by the weekly copies of one session. */
@@ -31,6 +33,23 @@ export const SessionSchema = z.object({
 
 export type Session = z.infer<typeof SessionSchema>;
 
+/** The leader's choice of who comes straight in, for both "plan a session" forms. */
+export const MEMBER_ENTRY = {
+  straight: {
+    label: "Church members",
+    help: "Members come in as soon as a leader starts the session. Guests still wait.",
+  },
+  wait: {
+    label: "Nobody, a leader lets each person in",
+    help: "Members and guests all wait until a leader lets them in. Good for private sessions.",
+  },
+} as const;
+
+export type MemberEntry = keyof typeof MEMBER_ENTRY;
+
+export const memberEntryOf = (membersWait: boolean): MemberEntry =>
+  membersWait ? "wait" : "straight";
+
 /** Body of POST /sessions (leaders only). */
 export const CreateSessionSchema = z
   .object({
@@ -42,6 +61,7 @@ export const CreateSessionSchema = z
     endsAt: DateTimeSchema.optional(),
     passage: z.string().trim().max(60).optional(),
     waitingRoom: z.boolean().default(true),
+    membersWait: z.boolean().default(false),
     capacity: z.number().int().min(1).max(100000).optional(),
     micPolicy: z.enum(MIC_POLICIES).default("open"),
     allowGuests: z.boolean().default(false),
@@ -63,6 +83,7 @@ export interface UpdateSessionInput {
   endsAt?: string;
   passage?: string;
   waitingRoom?: boolean;
+  membersWait?: boolean;
   micPolicy?: (typeof MIC_POLICIES)[number];
   allowGuests?: boolean;
 }

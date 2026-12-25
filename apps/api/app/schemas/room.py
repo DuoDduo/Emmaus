@@ -9,9 +9,12 @@ from app.schemas.common import ApiModel
 
 
 class JoinResult(ApiModel):
-    """POST /sessions/{id}/join. Waiting people get no token until a leader admits them."""
+    """POST /sessions/{id}/join. Waiting people get no token."""
 
     status: Literal["admitted", "waiting"]
+    # Why they wait: no leader has started the session, or a leader must let them in. Apps
+    # from before this only know `waiting`, and get in the same way by asking again.
+    reason: Literal["not_started", "approval"] | None = None
     token: str | None = None
     url: str | None = None
     # Joining never activates the microphone, regardless of speaking permission.

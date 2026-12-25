@@ -1,9 +1,10 @@
 # Admission review and UX audit
 
-Part 1 is a report only: nothing about admission has been changed. Part 2 is what the other
+Part 1 was a report first. The owner approved it on 25 December 2026 and it is now built; "today"
+in it means before that. Part 2 is what the other
 screens looked like before this work and what was decided for each.
 
-## 1. Why members must be let in every time (report only)
+## 1. Why members must be let in every time (approved and built)
 
 ### 1.1 The cause
 
@@ -151,8 +152,10 @@ session without also changing what happens to guests, and every session already 
 
 ## 3. What was built
 
-Everything in part 2 is built. Part 1, admission, is a report only and waits for a decision.
-No server code, database table or permission changed.
+Both parts are built. Only admission changes the server: the rule in `admit_or_wait`, the setting
+`sessions.members_wait`, and `reason` in the answer to joining. The migration
+`20261225000100_members_wait.sql` must be applied before the release, because the server reads the
+new column with every session.
 
 It was tried on a test page that runs the real website and app screens with pretend people and a
 pretend room. It has not been tried on a phone or in a real live room.

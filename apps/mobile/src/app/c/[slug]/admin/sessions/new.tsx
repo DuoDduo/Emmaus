@@ -1,4 +1,11 @@
-import { MIC_POLICIES, SESSION_KINDS, type MicPolicy, type SessionKind } from "@emmaus/shared";
+import {
+  MEMBER_ENTRY,
+  memberEntryOf,
+  MIC_POLICIES,
+  SESSION_KINDS,
+  type MicPolicy,
+  type SessionKind,
+} from "@emmaus/shared";
 import { router } from "expo-router";
 import { useState } from "react";
 import { CheckRow, Select } from "@/components/form";
@@ -6,7 +13,7 @@ import { Button, Card, Message, TextField } from "@/components/ui";
 import { useChurchSlug } from "@/features/church/church-slug";
 import { useCreateSession } from "@/features/manage/api";
 import { DayAndTime, ManagePage } from "@/features/manage/parts";
-import { KIND_LABELS, MIC_LABELS } from "@/features/sessions/api";
+import { KIND_LABELS, MEMBER_ENTRY_OPTIONS, MIC_LABELS } from "@/features/sessions/api";
 import { errorMessage } from "@/lib/api-client";
 
 const REPEATS = [
@@ -31,6 +38,7 @@ export default function NewSession() {
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<SessionKind>("study");
   const [micPolicy, setMicPolicy] = useState<MicPolicy>("open");
+  const [membersWait, setMembersWait] = useState(false);
   const [allowGuests, setAllowGuests] = useState(false);
   const [startsAt, setStartsAt] = useState(nextHour);
   const [passage, setPassage] = useState("");
@@ -58,6 +66,7 @@ export default function NewSession() {
         startsAt: startsAt.toISOString(),
         passage: passage.trim() || undefined,
         waitingRoom: true,
+        membersWait,
         micPolicy,
         allowGuests,
         repeatWeekly: Number(repeat),
@@ -136,6 +145,13 @@ export default function NewSession() {
               multiline: true,
               maxLength: 2000,
             }}
+          />
+          <Select
+            label="Who can come straight in?"
+            hint={MEMBER_ENTRY[memberEntryOf(membersWait)].help}
+            value={memberEntryOf(membersWait)}
+            onChange={(value) => setMembersWait(value === "wait")}
+            options={MEMBER_ENTRY_OPTIONS}
           />
           <CheckRow
             label="Let guests join without an account"
