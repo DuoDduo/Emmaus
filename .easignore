@@ -1,0 +1,67 @@
+# What the Android build service does not need. This file replaces every .gitignore for that
+# upload, so their rules are repeated here.
+
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Builds
+.next/
+dist/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment (keep the .env.example files)
+.env
+.env.*
+!.env.example
+
+# Supabase local state
+supabase/.temp/
+supabase/.branches/
+
+# Logs and OS files
+*.log
+*.stackdump
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.next-export/
+
+# From apps/mobile/.gitignore
+.expo/
+expo-env.d.ts
+web-build/
+/apps/mobile/ios
+/apps/mobile/android
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+credentials.json
+
+# Only for the website, the server and people. Their package.json stays: the lockfile names it.
+.git
+.emu/
+.claude/
+/apps/api/*
+!/apps/api/package.json
+/apps/web/*
+!/apps/web/package.json
+/docs/
+/supabase/
