@@ -38,11 +38,31 @@ retrieval. It exposes only available verse numbers. API.Bible documents this end
 https://docs.api.bible/guides/verses/ . Guest access uses the existing private guest key.
 No new database migration is introduced by the navigation feature.
 
+## Following the presenter
+
+Everyone moves with the presenter's page unless they choose not to. The presenter's screen
+sends which verse is at the top and how far through it, so screens of any size agree. It goes
+out at most about three times a second, and only when it changed. Nothing is written to the
+database.
+
+- **Stop following** is a button, and scrolling by hand does the same. The person then reads on
+  their own, even when the leader changes passage. **Follow** brings them to where the leader is.
+- A follower's scrolling is never sent. Leaders who are not presenting follow like anyone else.
+- On joining or reconnecting, a screen asks for the place once, and the presenter also says it.
+- Messages are `bible.scroll` and `bible.where`. A position counts only from someone whose room
+  token says they lead. Older apps ignore both messages and still get the passage.
+
+If the whole passage fits on the presenter's screen there is nothing to scroll, so a phone that
+cannot show it all stays at the top. Presenting a verse or a range avoids this.
+
 ## Implementation files
+
+- `packages/shared/src/scripture-follow.ts` works out positions and spaces out messages; its
+  tests are `packages/shared/tests/scripture-follow.test.cjs`. `use-follow-scroll.ts` in each
+  app ties it to the page.
 
 - `packages/shared/src/bible-books.ts`, `scripture-navigation.ts`, `index.ts` share book
   metadata, reference parsing, stepping and verse display helpers.
-- `apps/mobile/src/features/bible/books.ts` reuses that metadata in the personal reader.
 - `apps/mobile/src/features/room/scripture-navigation.tsx` and `scripture.tsx` provide
   native selection, stage navigation, local reading and synchronization.
 - `apps/web/src/features/room/use-scripture-stepper.ts`,

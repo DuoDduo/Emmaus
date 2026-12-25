@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Badge, Card } from "@/components/ui";
+import { Badge, Button, Card, ErrorText, LoadingText } from "@/components/ui";
 import { useMembers } from "@/features/members/api";
 import { useSessions } from "@/features/sessions/api";
 import { cn } from "@/lib/cn";
@@ -21,11 +21,28 @@ import { useChurch } from "../church-context";
  * live, next, or missing. All from the church's own records. */
 export function NeedsAttention() {
   const { href } = useChurch();
-  const waiting = useMembers("pending").data ?? [];
-  const sessions = useSessions().data;
+  const requests = useMembers("pending");
+  const planned = useSessions();
+  const waiting = requests.data ?? [];
+  const sessions = planned.data;
   const live = sessions?.filter((session) => session.status === "live") ?? [];
   const next = sessions?.find((session) => session.status === "scheduled");
-  if (!sessions && waiting.length === 0) return null;
+  const failed = [requests, planned].filter((query) => query.isError && !query.data);
+  if (failed.length > 0) {
+    return (
+      <Card className="flex flex-wrap items-center justify-between gap-3">
+        <ErrorText>{failed[0]!.error!.message}</ErrorText>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => failed.forEach((query) => void query.refetch())}
+        >
+          Try again
+        </Button>
+      </Card>
+    );
+  }
+  if (!sessions && waiting.length === 0) return <LoadingText />;
 
   return (
     <Card className="p-0">

@@ -149,7 +149,10 @@ session without also changing what happens to guests, and every session already 
   settings.
 - **Permissions.** Unchanged: the same roles see the same tools and the server still decides.
 
-## 3. Order of work
+## 3. What was built
 
-1. Bible reader and jump. 2. Follow mode. 3. Church list and home. 4. People.
-2. Administration. 6. Checks. Admission waits for review.
+Everything in part 2 is built. Part 1, admission, is a report only and waits for a decision.
+No server code, database table or permission changed.
+
+It was tried on a test page that runs the real website and app screens with pretend people and a
+pretend room. It has not been tried on a phone or in a real live room.

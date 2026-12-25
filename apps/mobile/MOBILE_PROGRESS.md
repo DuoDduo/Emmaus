@@ -171,3 +171,17 @@ Android build and the database updates `20261224000500` and `20261224000600` fir
 - On opening, the app reads the note beside the newest GitHub release and offers a newer version
   in a pop-up, never over a live room. The Account page shows the version and can check again.
 - Built, with tests for comparing versions. The pop-up has not been seen on a phone yet.
+
+## 25 December 2026: Bible, home, People and managing a church
+
+The reasons are in `docs/ux-audit.md`. Checked by types, tests and a test page with pretend data;
+not yet seen on a phone.
+
+- **Bible:** "Jump to reference" is first and always in view, then the passage and translation.
+  The chooser goes testament, book, chapter, verse. The last passage read opens again.
+- **Live Scripture:** the page follows the presenter's scrolling. "Stop following" and "Follow".
+- **Your churches and Home:** each church shows its colours and its live or next session. Home
+  leads with the one session that matters now.
+- **People:** leaders first, with roles, search and filters.
+- **Manage:** plan a session and people waiting come first. Members has search and filters, and
+  every action says what it did. Settings are in groups; owner-only actions are folded away.
