@@ -1,9 +1,11 @@
 import type { OrganizationView, Session } from "@emmaus/shared";
-import { router, type Href } from "expo-router";
+import { router, useFocusEffect, type Href } from "expo-router";
 import * as Linking from "expo-linking";
-import { BellOff } from "lucide-react-native";
-import type { ReactNode } from "react";
+import { BellOff, BookOpen, LayoutDashboard, Users } from "lucide-react-native";
+import { useCallback, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { ChurchMark } from "@/components/church-mark";
+import { LinkRow, LinkRows } from "@/components/link-row";
 import {
   Body,
   Button,
@@ -12,28 +14,37 @@ import {
   ErrorState,
   LoadingState,
   Message,
-  PageTitle,
   Screen,
   SectionTitle,
+  Title,
 } from "@/components/ui";
-import { useChurchView, useMe } from "@/features/church/api";
+import { lastPassage } from "@/features/bible/last-read";
+import { useChurchView, useMe, useMembers } from "@/features/church/api";
 import { useChurchSlug } from "@/features/church/church-slug";
+import { NextUp, SessionLine } from "@/features/church/next-up";
+import { WaitingToJoin } from "@/features/manage/waiting-to-join";
 import { useRecordings } from "@/features/recordings/api";
 import { RecordingRow } from "@/features/recordings/recording-row";
 import {
   formatWhen,
+  upcomingOf,
   useDeleteReminder,
   useMyReminders,
   useSessions,
 } from "@/features/sessions/api";
-import { SessionRow } from "@/features/sessions/session-row";
 import { errorMessage } from "@/lib/api-client";
 import { fonts, useTheme } from "@/lib/theme";
 
-/** A church's home: a welcome, what is live or next, reminders, recordings
- * and the church's details.
+const greeting = () => {
+  const hour = new Date().getHours();
+  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+};
+
+/** A church's home: who you are and where, the one session that matters now, what comes
+ * after it, then everything else this church has for you.
  * Everything comes from the API; nothing is invented to fill space. */
 export default function ChurchHome() {
+  const t = useTheme();
   const slug = useChurchSlug();
   const me = useMe();
   const church = useChurchView(slug);
@@ -62,46 +73,68 @@ export default function ChurchHome() {
   }
 
   const firstName = me.data?.displayName.split(" ")[0];
-  const open = sessions.data?.filter((s) => s.status === "live" || s.status === "scheduled") ?? [];
-  // What is live now comes first, then the soonest.
-  const upcoming = [
-    ...open.filter((s) => s.status === "live"),
-    ...open.filter((s) => s.status !== "live"),
-  ].slice(0, 3);
+  const [next, ...rest] = upcomingOf(sessions.data);
+  const later = rest.slice(0, 3);
   const latest = recordings.data?.filter((r) => r.status === "ready").slice(0, 3) ?? [];
   const leads = church.data.myRole !== "member";
+  const words = church.data.welcomeMessage ?? church.data.tagline;
+  const schedule: Href = { pathname: "/c/[slug]/schedule", params: { slug } };
 
   return (
     <Screen refreshing={church.isRefetching} onRefresh={refresh}>
-      <PageTitle
-        eyebrow={firstName ? `Welcome, ${firstName}` : undefined}
-        title={church.data.name}
-        intro={church.data.welcomeMessage ?? church.data.tagline ?? "Walk the Word together."}
-      />
+      <View style={styles.welcome}>
+        <View style={styles.identity}>
+          <ChurchMark church={church.data} size={64} />
+          <View style={styles.names}>
+            <Text style={[styles.greeting, { color: t.text2 }]}>
+              {firstName ? `${greeting()}, ${firstName}` : greeting()}
+            </Text>
+            <Title>{church.data.name}</Title>
+          </View>
+        </View>
+        {words ? <Body muted>{words}</Body> : null}
+      </View>
 
-      <Section
-        title="Coming up"
-        action={{
-          label: "Full schedule",
-          href: { pathname: "/c/[slug]/schedule", params: { slug } },
-        }}
-      >
-        {sessions.isPending ? (
-          <LoadingState label="Loading sessions…" />
-        ) : sessions.isError ? (
-          <ErrorState
-            message={errorMessage(sessions.error)}
-            onRetry={() => void sessions.refetch()}
-          />
-        ) : upcoming.length ? (
-          upcoming.map((s) => <SessionRow key={s.id} slug={slug} session={s} />)
-        ) : (
-          <EmptyState
-            title="Nothing planned yet"
-            message="When your church plans a study, prayer or service, it shows here."
-          />
-        )}
-      </Section>
+      <WaitingToJoin />
+
+      {sessions.isPending ? (
+        <LoadingState label="Loading sessions…" />
+      ) : sessions.isError ? (
+        <ErrorState
+          message={errorMessage(sessions.error)}
+          onRetry={() => void sessions.refetch()}
+        />
+      ) : next ? (
+        <NextUp slug={slug} session={next} />
+      ) : (
+        <EmptyState
+          title="Nothing planned yet"
+          message={
+            leads
+              ? "Plan the first study, voice room or service, and everyone sees it here."
+              : "When your church plans a study, prayer or service, it shows here."
+          }
+        >
+          {leads ? (
+            <Button
+              label="Plan a session"
+              onPress={() => router.push(`/c/${slug}/admin/sessions/new` as Href)}
+            />
+          ) : null}
+        </EmptyState>
+      )}
+
+      {later.length ? (
+        <Section title="After that" action={{ label: "Full schedule", href: schedule }}>
+          <Card style={styles.lines}>
+            {later.map((s, i) => (
+              <SessionLine key={s.id} slug={slug} session={s} last={i === later.length - 1} />
+            ))}
+          </Card>
+        </Section>
+      ) : null}
+
+      <Places slug={slug} leads={leads} />
 
       <Reminders slug={slug} sessions={sessions.data} />
 
@@ -117,20 +150,41 @@ export default function ChurchHome() {
       ) : null}
 
       <About church={church.data} />
-
-      {leads ? (
-        <Section title={`Manage ${church.data.name}`}>
-          <Card>
-            <Body muted>Plan sessions, approve members and change settings.</Body>
-            <Button
-              label="Open church admin"
-              variant="secondary"
-              onPress={() => router.navigate({ pathname: "/c/[slug]/manage", params: { slug } })}
-            />
-          </Card>
-        </Section>
-      ) : null}
     </Screen>
+  );
+}
+
+/** The rest of the church, with where this person left off. */
+function Places({ slug, leads }: { slug: string; leads: boolean }) {
+  const people = useMembers(slug).data?.length;
+  const [reading, setReading] = useState(lastPassage);
+  // They may have read on in the Bible tab since.
+  useFocusEffect(useCallback(() => setReading(lastPassage()), []));
+  return (
+    <LinkRows>
+      <LinkRow
+        icon={BookOpen}
+        label="Read the Bible"
+        hint={`Open at ${reading}`}
+        onPress={() => router.navigate({ pathname: "/c/[slug]/bible", params: { slug } })}
+      />
+      <LinkRow
+        icon={Users}
+        label="People"
+        hint={people ? `${people} in this church` : "Who is in this church"}
+        onPress={() => router.navigate({ pathname: "/c/[slug]/people", params: { slug } })}
+        last={!leads}
+      />
+      {leads ? (
+        <LinkRow
+          icon={LayoutDashboard}
+          label="Manage"
+          hint="Plan sessions, approve members, change settings"
+          onPress={() => router.navigate({ pathname: "/c/[slug]/manage", params: { slug } })}
+          last
+        />
+      ) : null}
+    </LinkRows>
   );
 }
 
@@ -242,6 +296,11 @@ function Section({
 }
 
 const styles = StyleSheet.create({
+  welcome: { gap: 14 },
+  identity: { flexDirection: "row", alignItems: "center", gap: 16 },
+  names: { flex: 1, minWidth: 0 },
+  greeting: { fontFamily: fonts.uiMedium, fontSize: 15, lineHeight: 21 },
+  lines: { padding: 0, gap: 0, overflow: "hidden" },
   section: { gap: 12 },
   strong: { fontFamily: fonts.uiSemibold, fontSize: 16, lineHeight: 24 },
   aboutRow: { flexDirection: "row", gap: 12 },

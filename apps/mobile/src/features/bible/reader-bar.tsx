@@ -36,7 +36,7 @@ export function JumpField({
           onSubmitEditing={() => {
             if (ready) onGo();
           }}
-          placeholder={hideLabel ? `${label}, ${placeholder}` : placeholder}
+          placeholder={hideLabel ? `${label}, John 3:16` : placeholder}
           placeholderTextColor={t.text2}
           maxLength={60}
           autoCorrect={false}

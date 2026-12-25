@@ -127,6 +127,24 @@ export function formatWhen(iso: string): string {
   });
 }
 
+/** "Today, 18:30" and "Tomorrow, 18:30", or the date when it is further away. */
+export function formatSoon(iso: string): string {
+  const day = new Date();
+  for (const name of ["Today", "Tomorrow"]) {
+    if (new Date(iso).toDateString() === day.toDateString()) return `${name}, ${formatTime(iso)}`;
+    day.setDate(day.getDate() + 1);
+  }
+  return formatWhen(iso);
+}
+
+/** What is still to come: live now first, then the soonest. */
+export function upcomingOf(sessions: Session[] = []): Session[] {
+  return [
+    ...sessions.filter((s) => s.status === "live"),
+    ...sessions.filter((s) => s.status === "scheduled"),
+  ];
+}
+
 /** "18:30" in the phone's own language and time zone. */
 export function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });

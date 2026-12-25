@@ -14,6 +14,7 @@ import { useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChurchMark } from "@/components/church-mark";
+import { initialsOf } from "@/components/initials";
 import { EmmausSymbol } from "@/components/logo";
 import { useAuth } from "@/features/auth/auth-provider";
 import { useChurchView, useMe } from "@/features/church/api";
@@ -22,14 +23,6 @@ import { fonts, radius, useTheme } from "@/lib/theme";
 import { setThemeChoice } from "@/lib/theme-choice";
 
 const BAR = 64;
-
-function initialsOf(name: string): string {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join("");
-}
 
 /** The top of every church tab: Emmaus, the church, notifications and the person's menu. */
 export function ChurchHeader({ slug }: { slug: string }) {

@@ -112,8 +112,9 @@ export function useAuditLog(action: string) {
 
 // People
 
-export const useJoinRequests = () =>
-  useRead<Member[]>(["members", "pending"], "/members?status=pending");
+/** Leaders and above only; the server refuses anyone else. */
+export const useJoinRequests = (enabled = true) =>
+  useRead<Member[]>(["members", "pending"], "/members?status=pending", { enabled });
 
 export const useSetRole = () =>
   useChange<{ memberId: string; role: OrgRole }, Member>(
