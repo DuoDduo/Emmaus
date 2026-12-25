@@ -2,10 +2,12 @@
 
 from datetime import datetime
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from app.api.deps import (
+    R2,
     AppSettings,
     CurrentUser,
     Db,
@@ -29,7 +31,7 @@ from app.schemas.organization import (
     PublicOrganization,
     SlugCheck,
 )
-from app.services import audit, church_messages, lifecycle, organizations
+from app.services import audit, church_messages, lifecycle, logos, organizations
 
 public_router = APIRouter(tags=["Public"])
 router = APIRouter(prefix="/orgs", tags=["Churches"], dependencies=[Depends(get_current_user)])
@@ -46,6 +48,20 @@ async def search_churches(db: Db, q: Annotated[str, Query(max_length=80)] = ""):
 async def get_public_church(slug: str, db: Db):
     """A church's public page. No sign-in needed. Private churches are not found."""
     return await organizations.get_public(db, slug)
+
+
+@public_router.get("/public/logos/{org_id}/{name}", response_class=Response)
+async def get_logo(org_id: UUID, name: str, r2: R2, settings: AppSettings):
+    """A church's uploaded logo. Its address changes with every upload, so it is kept for good."""
+    data, content_type = await logos.read(r2, settings, org_id, name)
+    return Response(
+        data,
+        media_type=content_type,
+        headers={
+            "Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get("/check-slug", response_model=SlugCheck)
@@ -70,6 +86,29 @@ async def get_church(ctx: OrgMember):
 async def update_church(body: OrgUpdate, ctx: OrgPastor, db: Db):
     """Change the church's profile, branding or settings (pastors and above)."""
     return await organizations.update(db, ctx.org, ctx.user.id, body)
+
+
+@router.put("/{org_slug}/logo", response_model=Organization)
+async def upload_logo(request: Request, ctx: OrgPastor, db: Db, r2: R2, settings: AppSettings):
+    """Replace the church's logo (pastors and above). The body is the picture itself: a PNG,
+    JPEG or WebP of up to 1 MB."""
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > logos.MAX_BYTES:
+            break
+    # Online the website and the API share one address; on a computer they do not.
+    prefix = settings.api_prefix.strip().strip("/")
+    base = f"{settings.web_origin.rstrip('/')}/{prefix}" if prefix else str(request.base_url)
+    return await logos.upload(
+        db, r2, settings, ctx.org, ctx.user.id, bytes(data), base.rstrip("/")
+    )
+
+
+@router.delete("/{org_slug}/logo", response_model=Organization)
+async def remove_logo(ctx: OrgPastor, db: Db, r2: R2, settings: AppSettings):
+    """Take the church's logo away; its first letter shows instead (pastors and above)."""
+    return await logos.remove(db, r2, settings, ctx.org, ctx.user.id)
 
 
 @router.get("/{org_slug}/onboarding", response_model=Onboarding)
