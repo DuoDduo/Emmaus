@@ -25,3 +25,9 @@ class BibleTranslations(ApiModel):
 
     default_id: str
     translations: list[BibleTranslation]
+
+
+class BibleVerseNumbers(ApiModel):
+    """Available numbered verses in this translation's chapter."""
+
+    verses: list[int]

@@ -7,9 +7,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Path, Query
 
 from app.api.deps import AppSettings, Bible, CurrentUser, Db, get_current_user
-from app.schemas.bible import BiblePassage, BibleTranslations
+from app.schemas.bible import BiblePassage, BibleTranslations, BibleVerseNumbers
 from app.schemas.guest import GuestJoinResult, GuestPass, GuestRequest
-from app.schemas.room import ChatCreate, ChatMessage, HandUpdate, RaisedHand
+from app.schemas.room import ChatCreate, ChatMessage, HandUpdate, RaisedHand, ScriptureState
 from app.schemas.session_link import SessionLinkAccepted, SessionLinkPreview
 from app.schemas.study_question import StudyQuestion, StudyQuestionCreate, StudyQuestionVote
 from app.services import guests, session_links
@@ -59,6 +59,11 @@ async def guest_messages(token: Token, guest_id: UUID, db: Db, key: GuestKey = N
     return await guests.list_messages(db, token, guest_id, key)
 
 
+@public_router.get("/{token}/guests/{guest_id}/scripture", response_model=ScriptureState)
+async def guest_scripture(token: Token, guest_id: UUID, db: Db, key: GuestKey = None):
+    return await guests.scripture_state(db, token, guest_id, key)
+
+
 @public_router.post(
     "/{token}/guests/{guest_id}/messages", response_model=ChatMessage, status_code=201
 )
@@ -99,6 +104,20 @@ async def guest_translations(
     token: Token, guest_id: UUID, db: Db, provider: Bible, key: GuestKey = None
 ):
     return await guests.list_translations(db, provider, token, guest_id, key)
+
+
+@public_router.get("/{token}/guests/{guest_id}/bible/verses", response_model=BibleVerseNumbers)
+async def guest_verses(
+    token: Token,
+    guest_id: UUID,
+    db: Db,
+    provider: Bible,
+    book: Annotated[str, Query(pattern=r"^[A-Z0-9]{3}$")],
+    chapter: Annotated[int, Query(ge=1, le=150)],
+    bible: Annotated[str | None, Query(max_length=40, pattern=r"^[A-Za-z0-9-]+$")] = None,
+    key: GuestKey = None,
+):
+    return await guests.verse_numbers(db, provider, token, guest_id, key, book, chapter, bible)
 
 
 @public_router.get("/{token}/guests/{guest_id}/questions", response_model=list[StudyQuestion])

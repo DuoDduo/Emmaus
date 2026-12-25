@@ -168,7 +168,7 @@ async def join_session(
         ctx.role,
         session["room_name"],
         session["kind"],
-        mics.token_sources(policy, host),
+        await mics.effective_sources(db, session, str(ctx.user.id), host),
     )
     return JoinResult(
         status="admitted",

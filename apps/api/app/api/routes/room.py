@@ -8,7 +8,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path
 
-from app.api.deps import Db, LiveKit, OrgLeader, OrgMember, get_current_user
+from app.api.deps import Bible, Db, LiveKit, OrgLeader, OrgMember, get_current_user
+from app.core.errors import AppError
 from app.schemas.room import (
     ChatCreate,
     ChatMessage,
@@ -16,10 +17,11 @@ from app.schemas.room import (
     MicPolicyUpdate,
     RaisedHand,
     ScreenUpdate,
+    ScriptureState,
     SpeakUpdate,
     WaitingPerson,
 )
-from app.services import audit, mics
+from app.services import audit, bible, mics
 from app.services import live_room as service
 from app.services.sessions import get_session_row
 
@@ -43,6 +45,24 @@ async def _audit(db, ctx, action: str, session_id: UUID, person: str | None = No
         target_id=session_id,
         metadata={"profile_id": str(person)} if person else {},
     )
+
+
+@router.get("/scripture", response_model=ScriptureState)
+async def get_scripture(session_id: UUID, ctx: OrgMember, db: Db):
+    session = await get_session_row(db, ctx.org_id, session_id)
+    await service.require_admitted(db, session, ctx.user.id, ctx.at_least("leader"))
+    return await service.scripture_state(db, ctx.org_id, session_id)
+
+
+@router.put("/scripture", status_code=204)
+async def set_scripture(
+    session_id: UUID, state: ScriptureState, ctx: OrgLeader, db: Db, provider: Bible
+) -> None:
+    session = await get_session_row(db, ctx.org_id, session_id)
+    if session["status"] in ("ended", "cancelled"):
+        raise AppError(409, "This session has ended")
+    await bible.validate_presentation(provider, state.reference, state.translation)
+    await service.set_scripture_state(db, ctx.org_id, session_id, state)
 
 
 # --- Waiting room -------------------------------------------------------------------
@@ -133,7 +153,7 @@ async def mute(
     session_id: UUID, profile_id: Identity, ctx: OrgLeader, db: Db, livekit: LiveKit
 ) -> dict[str, int]:
     session = await get_session_row(db, ctx.org_id, session_id)
-    muted = await service.mute(livekit, session["room_name"], profile_id)
+    muted = await mics.mute_person(livekit, session, profile_id)
     await _audit(db, ctx, "room.muted", session_id, profile_id)
     return {"muted": muted}
 
@@ -168,7 +188,7 @@ async def allow_speaking(
 ) -> None:
     """Let one person use their microphone while only hosts may speak, or stop them."""
     session = await get_session_row(db, ctx.org_id, session_id)
-    await mics.allow_speaking(livekit, session, profile_id, body.allowed)
+    await mics.allow_speaking(db, livekit, session, profile_id, body.allowed)
     action = "room.allowed_to_speak" if body.allowed else "room.stopped_speaking"
     await _audit(db, ctx, action, session_id, profile_id)
 

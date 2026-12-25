@@ -49,6 +49,7 @@ def test_a_guest_waits_then_a_leader_sees_their_name_and_lets_them_in(as_user, d
     assert as_user(PASTOR).post(f"{ROOM}/waiting/{identity}/admit").status_code == 204
     joined = guest_call(client, token, guest, "/join").json()
     assert joined["status"] == "admitted" and joined["token"]
+    assert joined["startMuted"] is True
     assert joined["identity"] == identity
 
     # Never a member: no church membership was made for a guest.
@@ -65,6 +66,33 @@ def test_a_wrong_key_is_refused(as_user, db, fakes) -> None:
     guest = ask(as_user(OUTSIDER), token).json()
     guest["key"] = "not-the-key"
     assert guest_call(as_user(OUTSIDER), token, guest, "/join").status_code == 401
+
+
+def test_guest_rejoin_keeps_speaking_block_and_reads_scripture(as_user, db, fakes) -> None:
+    import base64
+    import json
+
+    token = link(as_user, db)
+    grace_session(db)["waiting_room"] = False
+    client = as_user(OUTSIDER)
+    guest = ask(client, token).json()
+    identity = f"guest_{guest['guestId']}"
+    assert guest_call(client, token, guest, "/join").json()["startMuted"] is True
+    assert (
+        as_user(PASTOR)
+        .post(f"{ROOM}/participants/{identity}/speak", json={"allowed": False})
+        .status_code
+        == 204
+    )
+    joined = guest_call(client, token, guest, "/join").json()
+    payload = joined["token"].split(".")[1]
+    claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    assert "microphone" not in claims["video"]["canPublishSources"]
+    state = {"reference": "John 3:16", "translation": ""}
+    assert as_user(PASTOR).put(f"{ROOM}/scripture", json=state).status_code == 204
+    assert guest_call(client, token, guest, "/scripture", "get").json() == state
+    guest["key"] = "wrong"
+    assert guest_call(client, token, guest, "/scripture", "get").status_code == 401
 
 
 def test_without_a_waiting_room_guests_go_straight_in(as_user, db, fakes) -> None:

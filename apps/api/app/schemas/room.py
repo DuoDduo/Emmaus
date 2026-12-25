@@ -14,8 +14,8 @@ class JoinResult(ApiModel):
     status: Literal["admitted", "waiting"]
     token: str | None = None
     url: str | None = None
-    # Join with the microphone off (the session's microphone setting, for non-hosts).
-    start_muted: bool = False
+    # Joining never activates the microphone, regardless of speaking permission.
+    start_muted: bool = True
 
 
 class MicPolicyUpdate(ApiModel):
@@ -35,6 +35,14 @@ class ScreenUpdate(ApiModel):
     or stop them."""
 
     allowed: bool
+
+
+class ScriptureState(ApiModel):
+    reference: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+        | None
+    )
+    translation: Annotated[str, StringConstraints(max_length=100)] | None = None
 
 
 class WaitingPerson(ApiModel):
