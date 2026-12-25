@@ -1,4 +1,6 @@
 import { useRemoteParticipants } from "@livekit/react-native";
+import { useRoomContext } from "@livekit/react-native";
+import { RoomEvent } from "livekit-client";
 import { BookOpen, ChevronDown } from "lucide-react-native";
 import {
   createContext,
@@ -18,6 +20,14 @@ import { useChurchSlug } from "@/features/church/church-slug";
 import { errorMessage } from "@/lib/api-client";
 import { fonts, radius, useTheme } from "@/lib/theme";
 import { canLead, useIsLeader, useRoomMessages } from "./messages";
+import { useSessionCall } from "./guest";
+import { ScriptureNavigation, useScriptureStepper } from "./scripture-navigation";
+import {
+  passagePosition,
+  passageReference,
+  scriptureLines,
+  type NavigationMode,
+} from "@emmaus/shared";
 
 const NOT_SENT = "The room did not get that. Check your connection and try again.";
 
@@ -35,7 +45,7 @@ interface SharedScripture {
   chosen: string;
   choose: (id: string) => void;
   /** Leaders: put a passage on every screen, or take it off. Both throw if not sent. */
-  show: (reference: string) => Promise<void>;
+  show: (reference: string, translation?: string) => Promise<void>;
   stop: () => Promise<void>;
   /** How many others have it on screen, out of everyone else here. */
   seen: number;
@@ -56,8 +66,27 @@ function useSharedScripture(): SharedScripture {
  * screen answers `bible.seen`. Screens ignore the first two from anyone who does not lead.
  * Whoever showed it sends it again when someone joins late or they change translation.
  */
-export function SharedScriptureProvider({ children }: { children: ReactNode }) {
+export function SharedScriptureProvider({
+  children,
+  sessionId,
+}: {
+  children: ReactNode;
+  sessionId: string;
+}) {
+  const call = useSessionCall(sessionId);
+  const callRef = useRef(call);
+  callRef.current = call;
+  const request = useCallback(
+    (state?: { reference: string | null; translation?: string }) =>
+      callRef.current<{ reference: string | null; translation: string | null }>(
+        state ? "PUT" : "GET",
+        "/room/scripture",
+        state,
+      ),
+    [sessionId],
+  );
   const isLeader = useIsLeader();
+  const room = useRoomContext();
   const others = useRemoteParticipants();
   const [chosen, setChosen] = useState("");
   const [showing, setShowing] = useState<string | null>(null);
@@ -65,77 +94,130 @@ export function SharedScriptureProvider({ children }: { children: ReactNode }) {
   const [shownBy, setShownBy] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
   const [seenBy, setSeenBy] = useState<Set<string>>(new Set());
-  // The passage this person sent, so only they send it again to people who join late.
+  // Track this person's presentation for translation changes and receipts.
   const mine = useRef<string | null>(null);
+  const lastReference = useRef<string | null>(null);
+  const lastSaved = useRef<string | null>(null);
+  const revision = useRef(0);
+  const writing = useRef(false);
+  const refresh = useCallback(async () => {
+    if (writing.current) return;
+    const current = ++revision.current;
+    const state = await request();
+    if (current !== revision.current || writing.current) return;
+    // Only a change on the server counts. An older app shows a passage by message alone, and
+    // the unchanged (empty) record must not take it off the screen again.
+    const saved = JSON.stringify([state.reference, state.translation]);
+    if (saved === lastSaved.current) return;
+    lastSaved.current = saved;
+    if (lastReference.current !== state.reference) {
+      setHidden(false);
+      setShownBy(state.reference ? "A leader" : null);
+    }
+    lastReference.current = state.reference;
+    setShowing(state.reference);
+    setTranslation(state.translation ?? "");
+  }, [request]);
+  useEffect(() => {
+    const load = () => void refresh().catch(() => undefined);
+    load();
+    const timer = setInterval(load, 60_000);
+    // Messages may have been missed meanwhile, so take whatever the server says.
+    const reload = () => {
+      lastSaved.current = null;
+      load();
+    };
+    room.on(RoomEvent.Reconnected, reload);
+    return () => {
+      revision.current++;
+      clearInterval(timer);
+      room.off(RoomEvent.Reconnected, reload);
+    };
+  }, [refresh, room]);
+
+  // Shown at once from the message: a room full of people must not all ask the server.
+  const receive = (reference: string | null, bible: string | undefined, by: string) => {
+    revision.current++;
+    mine.current = null;
+    if (lastReference.current !== reference) setHidden(false);
+    lastReference.current = reference;
+    setShowing(reference);
+    if (reference) setTranslation(bible ?? "");
+    setShownBy(reference ? by : null);
+  };
 
   const { broadcast } = useRoomMessages((message, sender) => {
     if (message.type === "bible.goto" && canLead(sender)) {
-      mine.current = null;
-      setShowing(message.reference);
-      setTranslation(message.bible ?? "");
-      setShownBy(sender?.name || "A leader");
-      setHidden(false);
+      receive(message.reference, message.bible, sender?.name || "A leader");
       broadcast({ type: "bible.seen", reference: message.reference }).catch(() => undefined);
     }
-    if (message.type === "bible.clear" && canLead(sender)) {
-      mine.current = null;
-      setShowing(null);
-    }
+    if (message.type === "bible.clear" && canLead(sender)) receive(null, undefined, "");
     if (message.type === "bible.seen" && isLeader && sender) {
       if (message.reference !== mine.current) return;
       setSeenBy((all) => new Set(all).add(sender.identity));
     }
   });
 
-  const resend = useCallback(
-    (bible: string) => {
-      if (!mine.current) return;
-      broadcast({ type: "bible.goto", reference: mine.current, bible }).catch(() => undefined);
-    },
-    [broadcast],
-  );
+  const choose = useCallback((id: string) => setChosen(id), []);
 
-  // Someone joined after the passage went out: send it again so they get it too.
+  // Someone joined after the passage went out. Newer apps read it from the server; this
+  // reaches the older ones.
+  const sent = useRef<string | undefined>(undefined);
   const count = others.length;
   const lastCount = useRef(count);
   useEffect(() => {
     const joined = count > lastCount.current;
     lastCount.current = count;
-    if (joined) resend(chosen);
-  }, [count, resend, chosen]);
-
-  const choose = useCallback(
-    (id: string) => {
-      setChosen(id);
-      if (!mine.current) return;
-      // Switching while showing: every screen switches with the presenter.
-      setTranslation(id);
-      resend(id);
-    },
-    [resend],
-  );
+    if (!joined || !mine.current) return;
+    broadcast({ type: "bible.goto", reference: mine.current, bible: sent.current }).catch(
+      () => undefined,
+    );
+  }, [count, broadcast]);
 
   const show = useCallback(
-    async (reference: string) => {
-      await broadcast({ type: "bible.goto", reference, bible: chosen });
+    async (reference: string, selected = chosen) => {
+      if (writing.current) throw new Error("A Scripture update is already in progress");
+      writing.current = true;
+      revision.current++;
+      try {
+        await request({ reference, translation: selected });
+      } finally {
+        writing.current = false;
+        revision.current++;
+      }
       mine.current = reference;
+      sent.current = selected;
+      lastSaved.current = JSON.stringify([reference, selected]);
+      lastReference.current = reference;
       setShowing(reference);
-      setTranslation(chosen);
+      setTranslation(selected);
       setShownBy(null);
       setHidden(false);
       setSeenBy(new Set());
+      await broadcast({ type: "bible.goto", reference, bible: selected }).catch(() => undefined);
     },
-    [broadcast, chosen],
+    [broadcast, chosen, request],
   );
 
   const stop = useCallback(async () => {
-    await broadcast({ type: "bible.clear" });
+    if (writing.current) throw new Error("A Scripture update is already in progress");
+    writing.current = true;
+    revision.current++;
+    try {
+      await request({ reference: null });
+    } finally {
+      writing.current = false;
+      revision.current++;
+    }
     mine.current = null;
+    lastSaved.current = JSON.stringify([null, null]);
+    lastReference.current = null;
     setShowing(null);
     setSeenBy(new Set());
-  }, [broadcast]);
+    await broadcast({ type: "bible.clear" }).catch(() => undefined);
+  }, [broadcast, request]);
 
-  const total = count;
+  const total = others.length;
   const seen = others.filter((person) => seenBy.has(person.identity)).length;
   const value = useMemo(
     () => ({
@@ -192,7 +274,14 @@ function PassageText({ reference, bible }: { reference: string; bible: string })
   if (passage.isError) return <Message text={errorMessage(passage.error)} />;
   return (
     <>
-      <Text style={[styles.words, { color: t.text }]}>{passage.data.text}</Text>
+      {scriptureLines(passage.data.text).map((line, i) => (
+        <Text key={i} style={[styles.words, { color: t.text }]}>
+          {line.number ? (
+            <Text style={[styles.small, { color: t.text2 }]}>{line.number} </Text>
+          ) : null}
+          {line.text}
+        </Text>
+      ))}
       {passage.data.copyright ? (
         <Text style={[styles.small, { color: t.text2 }]}>{passage.data.copyright}</Text>
       ) : null}
@@ -209,6 +298,7 @@ export function ScriptureStage() {
   const passage = usePassage(useChurchSlug(), showing ?? "", translation || undefined);
   const name = useTranslationName(passage.data?.bibleId);
   const { sending, error, run } = useSending();
+  const stepper = useScriptureStepper(translation);
   if (!showing) return null;
   const title = passage.data?.reference || showing;
 
@@ -265,6 +355,31 @@ export function ScriptureStage() {
       {isLeader ? (
         <View style={styles.foot}>
           <Message text={error} />
+          <View style={styles.row}>
+            {([-1, 1] as const).map((direction) => (
+              <Button
+                key={direction}
+                size="sm"
+                variant="secondary"
+                disabled={sending || stepper.busy}
+                label={direction === -1 ? "Previous passage" : "Next passage"}
+                onPress={() => {
+                  const position = passagePosition(showing);
+                  if (!position) return;
+                  const mode: NavigationMode = position.end
+                    ? "range"
+                    : position.start
+                      ? "verse"
+                      : "chapter";
+                  void run(async () => {
+                    const next = await stepper.step(position, mode, direction);
+                    if (next) await scripture.show(passageReference(next), translation);
+                  });
+                }}
+              />
+            ))}
+          </View>
+          <Message text={stepper.error} />
           <Button
             label="Stop showing"
             size="sm"
@@ -278,113 +393,107 @@ export function ScriptureStage() {
   );
 }
 
-/** The Bible tab: follows what a leader shows, or reads any passage; leaders send one. */
+/** The room's presenter and personal reader share the existing Bible service. */
 export function BiblePanel({ initial }: { initial: string | null }) {
   const t = useTheme();
   const isLeader = useIsLeader();
   const scripture = useSharedScripture();
-  const { showing, shownBy, seen, total } = scripture;
-  const translations = useTranslations(useChurchSlug()).data;
+  const translations = useTranslations(useChurchSlug());
   const [reference, setReference] = useState(initial ?? "");
   const [draft, setDraft] = useState("");
-  const { sending, error, run } = useSending();
-  const following = showing !== null && reference === showing;
-  const name = useTranslationName(scripture.translation || translations?.defaultId);
-
-  // Follow whatever a leader shows the room.
+  const [personal, setPersonal] = useState(false);
+  const [translationError, setTranslationError] = useState<string>();
+  const [applying, setApplying] = useState(false);
+  const following = !personal && !!scripture.showing;
+  const reading = following ? scripture.showing! : reference;
   useEffect(() => {
-    if (showing) setReference(showing);
-  }, [showing]);
-
-  const next = draft.trim();
+    if (scripture.showing) setReference(scripture.showing);
+  }, [scripture.showing]);
   return (
     <Card style={styles.panel}>
-      {following && shownBy !== null ? (
-        <Body muted>
-          Reading in {shownBy}'s translation{name ? ` (${name})` : ""} while they show it.
-        </Body>
-      ) : translations && translations.translations.length > 1 ? (
+      {translations.data &&
+      translations.data.translations.length > 1 &&
+      (!following || isLeader) ? (
         <Select
           label="Translation"
-          value={scripture.chosen || translations.defaultId || ""}
-          onChange={scripture.choose}
-          options={translations.translations.map((x) => ({ value: x.id, label: x.name }))}
+          value={scripture.chosen || translations.data.defaultId}
+          options={translations.data.translations.map((x) => ({ value: x.id, label: x.name }))}
+          onChange={(id) => scripture.choose(id === translations.data?.defaultId ? "" : id)}
         />
       ) : null}
-
+      {isLeader && scripture.showing && scripture.chosen !== scripture.translation ? (
+        <Button
+          label="Apply translation to shared passage"
+          variant="secondary"
+          busy={applying}
+          onPress={() => {
+            if (!scripture.showing) return;
+            setApplying(true);
+            setTranslationError(undefined);
+            void scripture
+              .show(scripture.showing, scripture.chosen)
+              .catch(() => setTranslationError("Could not update the shared translation."))
+              .finally(() => setApplying(false));
+          }}
+        />
+      ) : null}
+      <Message text={translationError} />
+      {isLeader ? (
+        <ScriptureNavigation
+          reference={scripture.showing}
+          translation={scripture.chosen}
+          onPresent={scripture.show}
+          onStop={scripture.stop}
+        />
+      ) : null}
+      {following ? <Body muted>Following the shared passage</Body> : null}
+      <Text
+        accessibilityRole="header"
+        accessibilityLiveRegion="polite"
+        style={[styles.title, { color: t.text }]}
+      >
+        {reading || "Choose a passage"}
+      </Text>
+      <PassageText
+        reference={reading}
+        bible={following ? scripture.translation : scripture.chosen}
+      />
       <TextField
-        label={showing && isLeader ? "Show another passage" : "Go to passage"}
+        label="Read privately"
         input={{
           value: draft,
           onChangeText: setDraft,
+          placeholder: "Luke 24:13-35",
           maxLength: 60,
           autoCorrect: false,
-          placeholder: "Luke 24:13-35",
         }}
       />
-      <View style={styles.row}>
-        {isLeader ? (
-          <Button
-            label="Show everyone"
-            size="sm"
-            disabled={next.length < 2}
-            busy={sending}
-            onPress={() =>
-              void run(async () => {
-                await scripture.show(next);
-                setDraft("");
-              })
-            }
-          />
-        ) : null}
-        <Button
-          label={isLeader ? "Only read it here" : "Read"}
-          size="sm"
-          variant="secondary"
-          disabled={next.length < 2}
-          onPress={() => {
-            setReference(next);
-            setDraft("");
-          }}
-        />
-        {showing && !following ? (
-          <Button
-            label={`Back to ${showing}`}
-            size="sm"
-            variant="ghost"
-            onPress={() => setReference(showing)}
-          />
-        ) : null}
-      </View>
-      {isLeader && showing ? (
-        <>
-          <Body muted>
-            {shownBy !== null
-              ? `${shownBy} is showing ${showing}. Showing another passage takes over from them.`
-              : total === 0
-                ? `Showing ${showing}. People who join get it automatically.`
-                : seen >= total
-                  ? `${showing} is on everyone's screen.`
-                  : `${showing} is on ${seen} of ${total} screens so far.`}
-          </Body>
-          <Button
-            label="Stop showing"
-            size="sm"
-            variant="secondary"
-            disabled={sending}
-            onPress={() => void run(scripture.stop)}
-          />
-        </>
-      ) : null}
-      <Message text={error} />
-
-      <Text accessibilityRole="header" style={[styles.title, { color: t.text }]}>
-        {reference || "No passage yet"}
-      </Text>
-      <PassageText
-        reference={reference}
-        bible={following ? scripture.translation : scripture.chosen}
+      <Button
+        label="Open personal reading"
+        variant="secondary"
+        disabled={!draft.trim()}
+        onPress={() => {
+          setReference(draft.trim());
+          setDraft("");
+          setPersonal(true);
+          Keyboard.dismiss();
+        }}
       />
+      {scripture.showing && personal ? (
+        <Button
+          label="Return to shared passage"
+          variant="secondary"
+          onPress={() => setPersonal(false)}
+        />
+      ) : null}
+      {scripture.showing && scripture.hidden ? (
+        <Button
+          label="Show Scripture on stage"
+          variant="secondary"
+          onPress={() => scripture.setHidden(false)}
+        />
+      ) : null}
+      {translations.isError ? <Message text="Translations could not be loaded." /> : null}
     </Card>
   );
 }

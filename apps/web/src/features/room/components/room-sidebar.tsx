@@ -175,6 +175,11 @@ export function RoomSidebar({ session }: { session: Session }) {
       className="flex min-h-0 flex-col border-t border-line bg-bg text-text lg:border-l lg:border-t-0"
     >
       <div className="flex flex-col gap-3 p-3">
+        {isLeader && (
+          <Button variant="secondary" size="sm" onClick={() => open("people")}>
+            Manage people and microphones
+          </Button>
+        )}
         {/* On phones the record button sits in the room's top bar instead. */}
         <div className="hidden lg:block">
           <RecordingControl sessionId={session.id} isLeader={isLeader} />

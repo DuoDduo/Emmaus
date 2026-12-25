@@ -123,8 +123,9 @@ def test_raised_hands_form_a_queue_leaders_can_clear(as_user, db, fakes) -> None
 
 def test_mute_uses_livekit_on_microphone_tracks_only(as_user, fakes) -> None:
     fakes["livekit"].tracks = [
-        SimpleNamespace(type=0, muted=False, sid="TR_mic"),
-        SimpleNamespace(type=1, muted=False, sid="TR_cam"),
+        SimpleNamespace(type=0, source=2, muted=False, sid="TR_mic"),
+        SimpleNamespace(type=1, source=1, muted=False, sid="TR_cam"),
+        SimpleNamespace(type=0, source=4, muted=False, sid="TR_screen_audio"),
     ]
     response = as_user(PASTOR).post(f"{ROOM}/participants/{MEMBER.id}/mute")
     assert response.json() == {"muted": 1}
@@ -158,3 +159,30 @@ def test_ending_closes_the_livekit_room_and_the_session(as_user, db, fakes) -> N
     assert fakes["livekit"].calls[-1][0] == "delete_room"
     assert db.tables["sessions"][0]["status"] == "ended"
     assert as_user(MEMBER).post(JOIN).status_code == 409
+
+
+def test_livekit_failure_does_not_record_removal_or_end(as_user, db, fakes, monkeypatch) -> None:
+    from livekit import api
+
+    async def unavailable(_request):
+        raise api.TwirpError("unavailable", "service unavailable", status=503)
+
+    admit_member(as_user)
+    go_live(db)
+    monkeypatch.setattr(fakes["livekit"], "remove_participant", unavailable)
+    monkeypatch.setattr(fakes["livekit"], "delete_room", unavailable)
+    assert as_user(PASTOR).post(f"{ROOM}/participants/{MEMBER.id}/remove").status_code == 503
+    assert as_user(PASTOR).post(f"{ROOM}/end").status_code == 503
+    assert db.tables["sessions"][0]["status"] == "live"
+    assert all(row["status"] != "removed" for row in db.tables["room_admissions"])
+
+
+def test_scripture_is_persisted_and_only_leaders_can_change_it(as_user, db, fakes) -> None:
+    admit_member(as_user)
+    state = {"reference": "Luke 24:13", "translation": "fake-bible"}
+    assert as_user(PASTOR).put(f"{ROOM}/scripture", json=state).status_code == 204
+    assert as_user(MEMBER).get(f"{ROOM}/scripture").json() == state
+    assert as_user(MEMBER).put(f"{ROOM}/scripture", json={"reference": None}).status_code == 403
+    assert as_user(HOPE_MEMBER).get(f"{ROOM}/scripture").status_code == 403
+    assert as_user(PASTOR).put(f"{ROOM}/scripture", json={"reference": None}).status_code == 204
+    assert as_user(MEMBER).get(f"{ROOM}/scripture").json()["reference"] is None

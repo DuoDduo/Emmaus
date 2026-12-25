@@ -20,7 +20,7 @@ def create_room_token(
     kind: SessionKind,
     sources: list[str] | None = None,
 ) -> JoinToken:
-    """A signed token that lets one member join one room for 2 hours.
+    """A signed token that lets one member join one room.
 
     - Leaders (and above, in this church) can manage the room.
     - In a livestream, members watch and listen but cannot publish.

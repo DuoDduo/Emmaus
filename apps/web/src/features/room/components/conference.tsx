@@ -4,7 +4,6 @@ import {
   CarouselLayout,
   ConnectionQualityIndicator,
   ConnectionStateToast,
-  ControlBar,
   FocusLayout,
   FocusLayoutContainer,
   GridLayout,
@@ -83,7 +82,7 @@ function Tile() {
 /**
  * The video part of the room, in Emmaus's own tiles: everyone in a grid (it pages when
  * many people join), a shared screen takes the stage with people in a strip beside it,
- * and the control bar (microphone, camera, share, leave) always stays in view below.
+ * The room shell renders controls outside the presentation area.
  * Built from LiveKit's layout parts, like its VideoConference, without its unsaved chat.
  */
 export function Conference() {
@@ -145,7 +144,6 @@ export function Conference() {
             </GridLayout>
           )}
         </div>
-        <ControlBar controls={{ chat: false, settings: false }} />
       </div>
       <RoomAudioRenderer volume={gain} />
       <ConnectionStateToast />

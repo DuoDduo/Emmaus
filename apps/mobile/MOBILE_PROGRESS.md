@@ -152,3 +152,22 @@ has been seen on a phone.
 5. Open the store accounts, add Google Play's signing fingerprint, and prepare the listings.
 
 The steps are in `docs/mobile.md`. The app is not ready for the stores until these are done.
+
+## 25 December 2026: live room microphone and sound
+
+Built and checked by automated tests and types only. Not yet tried on a phone; it needs a new
+Android build and the database updates `20261224000500` and `20261224000600` first.
+
+- Everyone joins with the microphone and camera off. Only a press turns them on.
+- Once on, the microphone stays on through a locked phone, another app or a short network drop.
+  Android shows "Your microphone is on" in a notification.
+- Listening carries on when the phone locks. The screen stays on while the room is open.
+- The first press works after Android asks for permission.
+- The passage a leader shows is saved, so people who join late see it.
+
+## 25 December 2026: new versions announce themselves
+
+- The app is version 0.2.0. Its number and what changed live in `apps/mobile/release.json`.
+- On opening, the app reads the note beside the newest GitHub release and offers a newer version
+  in a pop-up, never over a live room. The Account page shows the version and can check again.
+- Built, with tests for comparing versions. The pop-up has not been seen on a phone yet.

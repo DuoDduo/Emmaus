@@ -61,6 +61,6 @@ export default function RoomScreen() {
 
   // Loaded only here: importing LiveKit in Expo Go would crash the whole app.
   const { RoomView } = require("@/features/room/room") as typeof import("@/features/room/room");
-  const { token, url, startMuted = false } = join.data;
+  const { token, url, startMuted = true } = join.data;
   return <RoomView session={session.data} seat={{ token, url, startMuted }} />;
 }

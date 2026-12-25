@@ -70,6 +70,12 @@ class FakeBible:
         Translation("fake-asv", "American Standard", "ASV", "English"),
     ]
 
+    async def list_verse_ids(self, bible_id: str, chapter_id: str) -> list[str]:
+        chapters = {"JHN.3": 36, "JHN.4": 54, "LUK.24": 53}
+        if chapter_id not in chapters:
+            raise BibleError("That chapter was not found in this translation", 404)
+        return [f"{chapter_id}.{n}" for n in range(1, chapters[chapter_id] + 1)]
+
     async def list_translations(self) -> list[Translation]:
         self.listed = getattr(self, "listed", 0) + 1
         return list(self.translations)

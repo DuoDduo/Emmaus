@@ -53,7 +53,7 @@ export function mayUse(
   source: keyof typeof SOURCES,
   permissions: { canPublish?: boolean; canPublishSources?: number[] } | undefined,
 ): boolean {
-  if (!permissions) return source !== "screen";
+  if (!permissions) return false;
   if (permissions.canPublish === false) return false;
   const sources = permissions.canPublishSources ?? [];
   return sources.length === 0 || sources.includes(SOURCES[source]);

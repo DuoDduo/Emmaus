@@ -43,6 +43,7 @@ def test_a_leader_lets_a_member_share_and_stops_them(as_user, db, fakes) -> None
 
 
 def test_letting_someone_speak_keeps_their_screen_permission(as_user, db, fakes) -> None:
+    join_as(as_user, db, MEMBER)
     grace(db)["mic_policy"] = "hosts_only"
     fakes["livekit"].sources = [1, SCREEN, 4]
     path = f"{ROOM}/participants/{MEMBER.id}/speak"

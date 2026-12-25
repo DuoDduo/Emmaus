@@ -7,7 +7,7 @@ leader decides. Guests (people without an account, see services/guests.py) appea
 the same waiting room, hands and chat, with the room identity "guest_<id>". Leaders'
 controls (mute, remove, end) act through LiveKit's server API.
 
-A LiveKit token works for two hours, also after a leader takes its holder out or ends the
+A LiveKit token still works for a while after a leader takes its holder out or ends the
 session. So each arrival LiveKit reports is checked again (`turn_away_if_not_allowed`).
 """
 
@@ -22,7 +22,7 @@ from supabase import AsyncClient
 
 from app.core.errors import AppError, not_found
 from app.core.identity import guest_identity, parse_identity
-from app.schemas.room import ChatMessage, RaisedHand, WaitingPerson
+from app.schemas.room import ChatMessage, RaisedHand, ScriptureState, WaitingPerson
 from app.services import attendance
 
 logger = logging.getLogger("emmaus.room")
@@ -30,7 +30,44 @@ logger = logging.getLogger("emmaus.room")
 # Chat rate limit: at most CHAT_BURST messages per person in CHAT_WINDOW.
 CHAT_BURST = 5
 CHAT_WINDOW = timedelta(seconds=10)
-AUDIO = 0  # livekit.protocol.models.TrackType.AUDIO
+
+
+async def scripture_state(
+    db: AsyncClient, org_id: UUID | str, session_id: UUID | str
+) -> ScriptureState:
+    result = await (
+        db.table("sessions")
+        .select("scripture_reference, scripture_translation")
+        .eq("org_id", str(org_id))
+        .eq("id", str(session_id))
+        .limit(1)
+        .execute()
+    )
+    if not result.data:
+        raise not_found("Session")
+    row = result.data[0]
+    return ScriptureState(
+        reference=row.get("scripture_reference"), translation=row.get("scripture_translation")
+    )
+
+
+async def set_scripture_state(
+    db: AsyncClient, org_id: UUID, session_id: UUID, state: ScriptureState
+) -> None:
+    result = await (
+        db.table("sessions")
+        .update(
+            {
+                "scripture_reference": state.reference,
+                "scripture_translation": state.translation if state.reference else None,
+            }
+        )
+        .eq("org_id", str(org_id))
+        .eq("id", str(session_id))
+        .execute()
+    )
+    if not result.data:
+        raise not_found("Session")
 
 
 def _now() -> str:
@@ -347,26 +384,6 @@ async def lower_hand(db: AsyncClient, org_id: UUID, session_id: UUID, identity: 
 # --- Leader controls through LiveKit -------------------------------------------------
 
 
-async def mute(livekit: Any, room_name: str, identity: str) -> int:
-    """Mutes every microphone track the person is publishing. Returns how many."""
-    try:
-        participant = await livekit.room.get_participant(
-            api.RoomParticipantIdentity(room=room_name, identity=identity)
-        )
-    except api.TwirpError as exc:
-        raise AppError(404, "That person is not in the room") from exc
-    muted = 0
-    for track in participant.tracks:
-        if track.type == AUDIO and not track.muted:
-            await livekit.room.mute_published_track(
-                api.MuteRoomTrackRequest(
-                    room=room_name, identity=identity, track_sid=track.sid, muted=True
-                )
-            )
-            muted += 1
-    return muted
-
-
 async def _take_out(livekit: Any, room_name: str, identity: str) -> None:
     with suppress(api.TwirpError):  # already gone is fine
         await livekit.room.remove_participant(
@@ -385,6 +402,14 @@ async def remove(
     """Takes the person (member or guest) out of the room. They are not shut out: if
     they join again they wait until a leader lets them back in."""
     kind, person = parse_identity(identity)
+    # Disconnect first. Only a missing participant counts as already removed.
+    try:
+        await livekit.room.remove_participant(
+            api.RoomParticipantIdentity(room=session["room_name"], identity=identity)
+        )
+    except api.TwirpError as exc:
+        if exc.code != "not_found":
+            raise AppError(503, "Could not disconnect the participant. Try again.") from exc
     decided = {"status": "removed", "decided_at": _now()}
     if leader_id:
         decided["decided_by"] = str(leader_id)
@@ -412,7 +437,7 @@ async def remove(
             .execute()
         )
         await set_hand(db, org_id, session["id"], person, False)
-    # The record above also sends them to the waiting room next time.
+    # Once more, for a phone that came straight back before the record above was saved.
     await _take_out(livekit, session["room_name"], identity)
 
 
@@ -493,8 +518,11 @@ async def end_room(db: AsyncClient, livekit: Any, org_id: UUID, session: dict[st
     """Ends the session for everyone: LiveKit closes the room, the session is ended."""
     if session["status"] not in ("live", "scheduled"):
         raise AppError(409, "This session is not running")
-    with suppress(api.TwirpError):  # the room may already be empty and closed
+    try:
         await livekit.room.delete_room(api.DeleteRoomRequest(room=session["room_name"]))
+    except api.TwirpError as exc:
+        if exc.code != "not_found":
+            raise AppError(503, "Could not close the room. Try again.") from exc
     await (
         db.table("sessions")
         .update({"status": "ended"})

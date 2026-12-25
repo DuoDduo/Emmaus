@@ -4,11 +4,11 @@ import type { MicPolicy } from "@emmaus/shared";
 export const MIC_LABELS: Record<MicPolicy, { label: string; help: string }> = {
   open: {
     label: "Everyone can talk",
-    help: "People join with their microphone on and can mute or unmute themselves.",
+    help: "Everyone joins muted and can turn on their own microphone.",
   },
   muted_on_join: {
     label: "Join muted, can unmute",
-    help: "People join muted and can unmute themselves when they want to speak.",
+    help: "People join muted and can turn on their own microphone.",
   },
   hosts_only: {
     label: "Only hosts can talk",

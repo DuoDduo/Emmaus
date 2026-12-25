@@ -148,10 +148,12 @@ function MicControls({ session }: { session: RoomSession }) {
   const setPolicy = useSetMicPolicy(session.id);
   const { nudge } = useRoomMessages();
   const [note, setNote] = useState<string>();
+  const [attempted, setAttempted] = useState<MicPolicy>();
   const policy = session.micPolicy ?? "open";
 
   function choose(next: MicPolicy) {
     if (next === policy) return;
+    setAttempted(next);
     setNote(undefined);
     setPolicy.mutate(next, {
       onSuccess: () => {
@@ -169,7 +171,9 @@ function MicControls({ session }: { session: RoomSession }) {
         value={policy}
         disabled={setPolicy.isPending}
         onChange={choose}
-        options={MIC_POLICIES.map((value) => ({ value, label: MIC_LABELS[value].label }))}
+        options={MIC_POLICIES.filter((value) => value !== "muted_on_join" || value === policy).map(
+          (value) => ({ value, label: MIC_LABELS[value].label }),
+        )}
       />
       <Button
         label="Mute everyone"
@@ -191,6 +195,13 @@ function MicControls({ session }: { session: RoomSession }) {
       />
       <Message tone="ok" text={note} />
       <Problem errors={[muteAll.error, setPolicy.error]} />
+      {setPolicy.isError && attempted ? (
+        <Button
+          label="Retry applying policy"
+          variant="secondary"
+          onPress={() => setPolicy.mutate(attempted)}
+        />
+      ) : null}
     </Card>
   );
 }
@@ -226,9 +237,13 @@ export function PeoplePanel({ session }: { session: RoomSession }) {
   function permits(person: Participant | undefined) {
     if (!person || isHost(session, person)) return [];
     const all: { label: string; action: "speak" | "screen"; allowed: boolean }[] = [];
-    if (session.micPolicy === "hosts_only") {
+    if (session.kind !== "livestream") {
       const can = mayUse("microphone", person.permissions);
-      all.push({ label: can ? "Stop speaking" : "Let speak", action: "speak", allowed: !can });
+      all.push({
+        label: can ? "Revoke mic access" : "Allow mic access",
+        action: "speak",
+        allowed: !can,
+      });
     }
     if (session.kind === "study") {
       const can = mayUse("screen", person.permissions);
@@ -336,7 +351,17 @@ export function PeoplePanel({ session }: { session: RoomSession }) {
               <Line
                 key={profileId}
                 title={isMe ? `${name} (you)` : name}
-                detail={person.isMicrophoneEnabled ? "Mic on" : "Muted"}
+                detail={
+                  !person.permissions
+                    ? "Microphone status unavailable"
+                    : !mayUse("microphone", person.permissions)
+                      ? "Speaking access blocked"
+                      : person.isSpeaking
+                        ? "Speaking"
+                        : person.isMicrophoneEnabled
+                          ? "Mic on"
+                          : "Mic off"
+                }
                 last={i === people.length - 1}
               >
                 {isLeader && !isMe ? (

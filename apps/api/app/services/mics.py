@@ -3,8 +3,8 @@
 Each session has a microphone setting (`sessions.mic_policy`, chosen when it is
 planned and changeable live by a leader):
 
-- open: everyone joins with the mic on and can mute or unmute.
-- muted_on_join: everyone joins muted and can unmute themselves.
+- open: everyone may turn their microphone on or off after joining muted.
+- muted_on_join: legacy setting with the same privacy-first join behavior as open.
 - hosts_only: everyone joins muted and cannot unmute until a host lets them speak.
 
 Hosts are never held back: every leader of the church (leaders, pastors, admins and
@@ -26,9 +26,9 @@ from supabase import AsyncClient
 
 from app.core.constants import MicPolicy, OrgRole, SessionKind
 from app.core.errors import AppError
+from app.core.identity import parse_identity
 from app.core.permissions import has_role
 
-AUDIO = 0  # TrackType.AUDIO
 # Token grants use these names; room permissions use the TrackSource enum.
 SCREEN = ["screen_share", "screen_share_audio"]
 _SCREEN_SOURCES = (api.TrackSource.SCREEN_SHARE, api.TrackSource.SCREEN_SHARE_AUDIO)
@@ -58,8 +58,62 @@ def token_sources(policy: MicPolicy, host: bool) -> list[str] | None:
 
 
 def starts_muted(policy: MicPolicy, host: bool) -> bool:
-    """Whether the browser should join with the microphone off."""
-    return policy != "open" and not host
+    """Joining never grants consent to publish, including for hosts."""
+    return True
+
+
+async def override(db: AsyncClient, session: dict[str, Any], identity: str, allowed: bool) -> None:
+    kind, person = parse_identity(identity)
+    table, column = (
+        ("session_guests", "id") if kind == "guest" else ("room_admissions", "profile_id")
+    )
+    result = await (
+        db.table(table)
+        .update({"mic_allowed": allowed})
+        .eq("org_id", str(session["org_id"]))
+        .eq("session_id", str(session["id"]))
+        .eq(column, str(person))
+        .execute()
+    )
+    if not result.data:
+        raise AppError(404, "Participant is not in this session")
+
+
+async def _end_allowances(db: AsyncClient, session: dict[str, Any]) -> None:
+    """Forgets who was let speak earlier, so "only hosts" means it. Blocks stay."""
+    for table in ("room_admissions", "session_guests"):
+        await (
+            db.table(table)
+            .update({"mic_allowed": None})
+            .eq("org_id", str(session["org_id"]))
+            .eq("session_id", str(session["id"]))
+            .eq("mic_allowed", True)
+            .execute()
+        )
+
+
+async def effective_sources(
+    db: AsyncClient, session: dict[str, Any], identity: str, host: bool
+) -> list[str] | None:
+    if host:
+        return None
+    kind, person = parse_identity(identity)
+    table, column = (
+        ("session_guests", "id") if kind == "guest" else ("room_admissions", "profile_id")
+    )
+    result = await (
+        db.table(table)
+        .select("mic_allowed")
+        .eq("org_id", str(session["org_id"]))
+        .eq("session_id", str(session["id"]))
+        .eq(column, str(person))
+        .limit(1)
+        .execute()
+    )
+    value = result.data[0].get("mic_allowed") if result.data else None
+    if value is None:
+        return token_sources(session.get("mic_policy") or "open", False)
+    return ["camera", *(["microphone"] if value else [])]
 
 
 def _permission(mic: bool, screen: bool) -> Any:
@@ -76,6 +130,8 @@ def _allowed(participant: Any, source: str) -> bool:
     """Whether the person may publish this source now. An empty list means anything, as
     LiveKit reads it."""
     permission = getattr(participant, "permission", None)
+    if getattr(permission, "can_publish", None) is False:
+        return False
     sources = list(getattr(permission, "can_publish_sources", None) or [])
     return not sources or _PERMISSION_SOURCES[source] in sources
 
@@ -91,8 +147,10 @@ def _role_of(participant: Any) -> OrgRole:
 async def _participants(livekit: Any, room_name: str) -> list[Any]:
     try:
         result = await livekit.room.list_participants(api.ListParticipantsRequest(room=room_name))
-    except api.TwirpError:
-        return []  # nobody is in the room yet
+    except api.TwirpError as exc:
+        if exc.code == "not_found":
+            return []  # The room has not been created yet.
+        raise AppError(503, "Could not check room participants. Try again.") from exc
     return list(result.participants)
 
 
@@ -110,7 +168,7 @@ def _guests(session: dict[str, Any], participants: list[Any]) -> list[Any]:
 async def _mute_tracks(livekit: Any, room_name: str, identity: str, participant: Any) -> int:
     muted = 0
     for track in participant.tracks:
-        if track.type == AUDIO and not track.muted:
+        if getattr(track, "source", None) == api.TrackSource.MICROPHONE and not track.muted:
             await livekit.room.mute_published_track(
                 api.MuteRoomTrackRequest(
                     room=room_name,
@@ -141,6 +199,8 @@ async def set_policy(
     the other settings give it back."""
     if session["status"] in ("ended", "cancelled"):
         raise AppError(409, "This session is no longer running")
+    room = session["room_name"]
+    participants = await _participants(livekit, room)
     await (
         db.table("sessions")
         .update({"mic_policy": policy})
@@ -148,16 +208,28 @@ async def set_policy(
         .eq("id", str(session["id"]))
         .execute()
     )
-    room = session["room_name"]
-    allow = policy != "hosts_only"
-    for participant in _guests(session, await _participants(livekit, room)):
-        if not allow:
-            await _mute_tracks(livekit, room, participant.identity, participant)
-        screen = _allowed(participant, "screen_share")
-        await livekit.room.update_participant(
-            api.UpdateParticipantRequest(
-                room=room, identity=participant.identity, permission=_permission(allow, screen)
+    if policy == "hosts_only":
+        await _end_allowances(db, session)
+    failed = 0
+    for participant in _guests(session, participants):
+        try:
+            sources = await effective_sources(
+                db, {**session, "mic_policy": policy}, participant.identity, False
             )
+            allow = sources is None or "microphone" in sources
+            if not allow:
+                await _mute_tracks(livekit, room, participant.identity, participant)
+            screen = _allowed(participant, "screen_share")
+            await livekit.room.update_participant(
+                api.UpdateParticipantRequest(
+                    room=room, identity=participant.identity, permission=_permission(allow, screen)
+                )
+            )
+        except api.TwirpError:
+            failed += 1
+    if failed:
+        raise AppError(
+            503, f"Policy saved, but {failed} participant updates failed. Retry applying it."
         )
 
 
@@ -167,18 +239,34 @@ async def _get(livekit: Any, room: str, identity: str) -> Any:
             api.RoomParticipantIdentity(room=room, identity=identity)
         )
     except api.TwirpError as exc:
-        raise AppError(404, "That person is not in the room") from exc
+        if exc.code == "not_found":
+            raise AppError(404, "That person is not in the room") from exc
+        raise AppError(503, "Could not check that participant. Try again.") from exc
+
+
+async def mute_person(livekit: Any, session: dict[str, Any], identity: str) -> int:
+    """Mutes one person's microphone, a leader's too (an open microphone nobody is at).
+    They can turn it on again themselves."""
+    participant = await _get(livekit, session["room_name"], identity)
+    return await _mute_tracks(livekit, session["room_name"], identity, participant)
 
 
 async def allow_speaking(
-    livekit: Any, session: dict[str, Any], profile_id: UUID | str, allowed: bool
+    db: AsyncClient, livekit: Any, session: dict[str, Any], profile_id: UUID | str, allowed: bool
 ) -> None:
     """Lets one guest use their microphone (for example after raising a hand), or takes
-    it away again and mutes them. Lasts until they leave the room."""
+    it away again and mutes them. It is remembered if they leave and come back; letting
+    someone speak ends when a leader next chooses "only hosts"."""
     room = session["room_name"]
     identity = str(profile_id)
     participant = await _get(livekit, room, identity)
+    if session["kind"] == "livestream":
+        raise AppError(409, "Audience microphones are unavailable in a livestream")
+    if is_host(_role_of(participant), session["kind"], session["host_id"], identity):
+        raise AppError(409, "Hosts retain microphone access")
     if not allowed:
+        # Deny fresh tokens even if the subsequent LiveKit operation fails.
+        await override(db, session, identity, False)
         await _mute_tracks(livekit, room, identity, participant)
     screen = _allowed(participant, "screen_share")
     await livekit.room.update_participant(
@@ -186,6 +274,8 @@ async def allow_speaking(
             room=room, identity=identity, permission=_permission(allowed, screen)
         )
     )
+    if allowed:
+        await override(db, session, identity, True)
 
 
 async def allow_screen(

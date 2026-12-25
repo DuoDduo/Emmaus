@@ -32,7 +32,7 @@ from app.core.errors import AppError, not_found
 from app.core.identity import guest_identity
 from app.schemas.bible import BiblePassage, BibleTranslations
 from app.schemas.guest import GuestJoinResult, GuestPass, GuestRequest
-from app.schemas.room import ChatMessage, RaisedHand
+from app.schemas.room import ChatMessage, RaisedHand, ScriptureState
 from app.schemas.study_question import StudyQuestion, StudyQuestionCreate
 from app.services import attendance, bible, live_room, mics, study_questions
 
@@ -179,7 +179,12 @@ def _require_in_room(guest: dict[str, Any]) -> None:
     raise AppError(403, "A host has taken you out of the room. You can ask to join again.")
 
 
-def _token(settings: Settings, session: dict[str, Any], guest: dict[str, Any]) -> str:
+def _token(
+    settings: Settings,
+    session: dict[str, Any],
+    guest: dict[str, Any],
+    sources: list[str] | None = None,
+) -> str:
     policy = session.get("mic_policy") or "open"
     grants = api.VideoGrants(
         room=session["room_name"],
@@ -188,7 +193,9 @@ def _token(settings: Settings, session: dict[str, Any], guest: dict[str, Any]) -
         can_publish=session["kind"] != "livestream",
         can_publish_data=True,
         can_subscribe=True,
-        can_publish_sources=mics.token_sources(policy, host=False),
+        can_publish_sources=sources
+        if sources is not None
+        else mics.token_sources(policy, host=False),
     )
     token = (
         api.AccessToken(settings.livekit_api_key, settings.livekit_api_secret)
@@ -214,7 +221,9 @@ async def join(
     policy = session.get("mic_policy") or "open"
     return GuestJoinResult(
         status="admitted",
-        token=_token(settings, session, guest),
+        token=_token(
+            settings, session, guest, await mics.effective_sources(db, session, identity, False)
+        ),
         url=settings.livekit_url,
         start_muted=mics.starts_muted(policy, host=False),
         identity=identity,
@@ -227,6 +236,14 @@ async def list_messages(
     session, guest = await _guest(db, token, guest_id, key)
     _require_in_room(guest)
     return await live_room.list_messages(db, session["org_id"], session["id"])
+
+
+async def scripture_state(
+    db: AsyncClient, token: str, guest_id: UUID, key: str | None
+) -> ScriptureState:
+    session, guest = await _guest(db, token, guest_id, key)
+    _require_in_room(guest)
+    return await live_room.scripture_state(db, session["org_id"], session["id"])
 
 
 async def post_message(
@@ -289,6 +306,21 @@ async def list_translations(
     _, guest = await _guest(db, token, guest_id, key)
     _require_in_room(guest)
     return await bible.list_translations(provider)
+
+
+async def verse_numbers(
+    db: AsyncClient,
+    provider: BibleProvider,
+    token: str,
+    guest_id: UUID,
+    key: str | None,
+    book: str,
+    chapter: int,
+    translation: str | None,
+):
+    _, guest = await _guest(db, token, guest_id, key)
+    _require_in_room(guest)
+    return await bible.verse_numbers(provider, book, chapter, translation)
 
 
 # --- The question box -------------------------------------------------------------------

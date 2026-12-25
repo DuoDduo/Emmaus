@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import Bible, Db, OrgMember, get_current_user
-from app.schemas.bible import BiblePassage, BibleTranslations
+from app.schemas.bible import BiblePassage, BibleTranslations, BibleVerseNumbers
 from app.schemas.bible_note import BibleNote, BibleNoteCreate, BibleNoteUpdate
 from app.services import bible as service
 from app.services import bible_notes as notes
@@ -33,6 +33,17 @@ async def get_passage(
 async def list_translations(ctx: OrgMember, provider: Bible):
     """The translations readers can choose from (those the API.Bible key includes)."""
     return await service.list_translations(provider)
+
+
+@router.get("/verses", response_model=BibleVerseNumbers)
+async def list_verses(
+    ctx: OrgMember,
+    provider: Bible,
+    book: Annotated[str, Query(pattern=r"^[A-Z0-9]{3}$")],
+    chapter: Annotated[int, Query(ge=1, le=150)],
+    bible: Annotated[str | None, Query(max_length=40, pattern=r"^[A-Za-z0-9-]+$")] = None,
+):
+    return await service.verse_numbers(provider, book, chapter, bible)
 
 
 @router.get("/notes", response_model=list[BibleNote])

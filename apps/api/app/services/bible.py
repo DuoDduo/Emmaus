@@ -11,9 +11,9 @@ from datetime import UTC, datetime, timedelta
 from supabase import AsyncClient
 
 from app.clients.bible import BibleError, BibleProvider, Translation
-from app.core.bible_refs import ReferenceProblem, to_passage_id
+from app.core.bible_refs import BOOKS, ReferenceProblem, to_passage_id
 from app.core.errors import AppError
-from app.schemas.bible import BiblePassage, BibleTranslation, BibleTranslations
+from app.schemas.bible import BiblePassage, BibleTranslation, BibleTranslations, BibleVerseNumbers
 
 # Kept short on purpose: confirm API.Bible's caching terms before raising it.
 BIBLE_CACHE_HOURS = 24
@@ -62,6 +62,37 @@ async def _bible_id(provider: BibleProvider, requested: str | None) -> str:
     return requested
 
 
+async def verse_numbers(
+    provider: BibleProvider, book: str, chapter: int, bible: str | None
+) -> BibleVerseNumbers:
+    if book not in {item[0] for item in BOOKS} or not 1 <= chapter <= 150:
+        raise AppError(422, "Choose a valid Bible book and chapter")
+    bible_id = await _bible_id(provider, bible)
+    prefix = f"{book}.{chapter}."
+    try:
+        ids = await provider.list_verse_ids(bible_id, f"{book}.{chapter}")
+    except BibleError as exc:
+        raise AppError(exc.status, exc.message) from exc
+    # Some editions use bridged or segmented verses. Do not invent numeric boundaries.
+    if not ids or any(
+        not value.startswith(prefix) or not value[len(prefix) :].isdigit() for value in ids
+    ):
+        raise AppError(422, "Numbered verse navigation is unavailable for this chapter")
+    return BibleVerseNumbers(verses=sorted({int(value[len(prefix) :]) for value in ids}))
+
+
+async def validate_presentation(
+    provider: BibleProvider, reference: str | None, bible: str | None
+) -> None:
+    if reference is None:
+        return
+    try:
+        to_passage_id(reference)
+    except ReferenceProblem as exc:
+        raise AppError(422, str(exc)) from exc
+    await _bible_id(provider, bible)
+
+
 async def get_passage(
     db: AsyncClient, provider: BibleProvider, reference: str, bible: str | None = None
 ) -> BiblePassage:
@@ -81,7 +112,7 @@ async def get_passage(
         .limit(1)
         .execute()
     )
-    if cached.data:
+    if cached.data and cached.data[0].get("content", "").strip():
         row = cached.data[0]
         return BiblePassage(
             reference=row["reference"],
@@ -96,6 +127,9 @@ async def get_passage(
         passage = await provider.get_passage(passage_id, bible_id)
     except BibleError as exc:
         raise AppError(exc.status, exc.message) from exc
+
+    if not passage.text.strip():
+        raise AppError(404, "That passage has no text in this translation")
 
     await (
         db.table("bible_passages")

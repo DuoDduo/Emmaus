@@ -29,7 +29,7 @@ ReminderChannel = Literal["email", "push"]
 # How early a member can ask to be reminded: 10 minutes, 1 hour or 1 day.
 ReminderOffsetMinutes = Literal[10, 60, 1440]
 
-ROOM_TOKEN_TTL_SECONDS = 2 * 60 * 60  # a LiveKit join token lasts 2 hours
+ROOM_TOKEN_TTL_SECONDS = 10 * 60  # Limit reuse of stale LiveKit permissions.
 PLAYBACK_URL_TTL_SECONDS = 60 * 60  # a recording link lasts 1 hour
 UPLOAD_URL_TTL_SECONDS = 2 * 60 * 60  # time to upload one large file
 QUIZ_ANSWER_GRACE_MS = 2_000  # extra time for network delay on quiz answers

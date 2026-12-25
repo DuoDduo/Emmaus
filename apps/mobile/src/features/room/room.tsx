@@ -1,9 +1,9 @@
 import { useIsRecording } from "@livekit/components-react";
 import {
-  AudioSession,
   LiveKitRoom,
   registerGlobals,
   useRemoteParticipants,
+  useRoomContext,
 } from "@livekit/react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -13,6 +13,7 @@ import { Volume2 } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BackHandler,
+  AppState,
   Keyboard,
   KeyboardAvoidingView,
   Pressable,
@@ -42,8 +43,10 @@ import { useGuest, useMyId } from "./guest";
 import { canLead, useIsLeader, useRoomMessages, type RoomSession } from "./messages";
 import { ChatPanel, PeoplePanel } from "./panels";
 import { QuizHost, QuizPlay } from "./quiz";
+import { isStartingDevice } from "./device-start";
 import { BiblePanel, ScriptureStage, SharedScriptureProvider } from "./scripture";
 import { ConnectionNote, Controls, HandsQueue, Tiles, useReactions } from "./stage";
+import { useRoomAudio } from "./room-audio";
 
 // LiveKit needs this once, before any room opens. This file is only loaded when someone
 // opens a room, in a build that has LiveKit's native code (see app/c/[slug]/room/[id].tsx).
@@ -54,6 +57,7 @@ registerGlobals();
 const ROOM_OPTIONS: RoomOptions = {
   adaptiveStream: { pixelDensity: "screen" },
   dynacast: true,
+  publishDefaults: { stopMicTrackOnMute: true },
 };
 
 export interface Seat {
@@ -87,20 +91,17 @@ export function RoomView({
   seat: Seat;
   onLeft?: (removed: boolean) => void;
 }) {
-  useKeepAwake();
   const [failure, setFailure] = useState<string>();
+  const [connectionLost, setConnectionLost] = useState(false);
   const [note, setNote] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   // Go back only when someone leaves a room they were in, not when it never opened.
   const connected = useRef(false);
   const left = useRef(false);
 
-  useEffect(() => {
-    void AudioSession.startAudioSession();
-    return () => {
-      void AudioSession.stopAudioSession();
-    };
-  }, []);
+  const audio = useRoomAudio(!failure);
+  // Nobody touches the phone while they listen or preach: keep the screen on.
+  useKeepAwake();
 
   // LiveKitRoom attaches again whenever one of these changes, so they must not.
   const finish = useCallback(
@@ -118,7 +119,13 @@ export function RoomView({
   }, []);
   const onDisconnected = useCallback(
     (reason?: DisconnectReason) => {
-      if (connected.current) finish(reason === DisconnectReason.PARTICIPANT_REMOVED);
+      if (!connected.current) return;
+      if (reason === DisconnectReason.PARTICIPANT_REMOVED) finish(true);
+      else if (reason === DisconnectReason.CLIENT_INITIATED || left.current) finish(false);
+      else {
+        setConnectionLost(true);
+        setFailure("The live room connection ended. Return to the session to join again.");
+      }
     },
     [finish],
   );
@@ -135,14 +142,21 @@ export function RoomView({
   if (failure) {
     return (
       <Screen edges={["top", "bottom"]}>
-        <EmptyState title="The room did not open" message={failure}>
-          <Button
-            label="Try again"
-            onPress={() => {
-              setFailure(undefined);
-              setAttempt((n) => n + 1);
-            }}
-          />
+        <EmptyState
+          title={connectionLost ? "Connection ended" : "The room did not open"}
+          message={failure}
+        >
+          {connectionLost ? (
+            <Button label="Return to session" onPress={leave} />
+          ) : (
+            <Button
+              label="Try again"
+              onPress={() => {
+                setFailure(undefined);
+                setAttempt((n) => n + 1);
+              }}
+            />
+          )}
           <Button label="Go back" variant="secondary" onPress={leave} />
         </EmptyState>
       </Screen>
@@ -156,15 +170,21 @@ export function RoomView({
       token={seat.token}
       connect
       options={ROOM_OPTIONS}
-      // Livestream viewers only watch; a leader goes live from the controls.
-      audio={session.kind !== "livestream" && !seat.startMuted}
-      video={session.kind === "study"}
+      // Microphone publication requires an explicit press in Controls.
+      audio={false}
+      video={false}
       onConnected={onConnected}
       onDisconnected={onDisconnected}
       onError={onError}
     >
-      <SharedScriptureProvider>
-        <Room session={session} note={note} onNote={setNote} onLeave={leave} />
+      <SharedScriptureProvider sessionId={session.id}>
+        <Room
+          session={session}
+          note={note ?? audio.note}
+          onNote={setNote}
+          onLeave={leave}
+          onResumeAudio={audio.resume}
+        />
       </SharedScriptureProvider>
     </LiveKitRoom>
   );
@@ -199,12 +219,33 @@ function Room({
   note,
   onNote,
   onLeave,
+  onResumeAudio,
 }: {
   session: RoomSession;
   note: string | undefined;
   onNote: (text: string | undefined) => void;
   onLeave: () => void;
+  onResumeAudio: () => Promise<void>;
 }) {
+  const room = useRoomContext();
+  useEffect(() => {
+    const stopCamera = () => {
+      void room.localParticipant
+        .setCameraEnabled(false)
+        .catch(() =>
+          onNote("Could not confirm the camera is off. Leave the room if it remains on."),
+        );
+    };
+    // No phone films from the background. Android also pauses the app while it asks for
+    // permission, which is not leaving it.
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "background" && !isStartingDevice()) stopCamera();
+    });
+    return () => {
+      subscription.remove();
+      stopCamera();
+    };
+  }, [room, onNote]);
   const t = useTheme();
   const { id } = session;
   const slug = useChurchSlug();
@@ -324,6 +365,22 @@ function Room({
         {volumeOpen ? (
           <View style={[styles.volume, { backgroundColor: t.surface }]}>
             <LoudnessControl kind="room" label="How loud others sound" />
+            <Button
+              label="Restore room sound"
+              variant="secondary"
+              onPress={() =>
+                void onResumeAudio().then(
+                  () =>
+                    onNote(
+                      "Audio session restarted. Check your device's sound output if you still cannot hear.",
+                    ),
+                  () =>
+                    onNote(
+                      "Audio could not restart. Check your device settings or rejoin the room.",
+                    ),
+                )
+              }
+            />
             <Text style={[styles.hint, { color: t.text2 }]}>
               Still quiet? Press your phone's volume up button while you are in the room.
             </Text>
@@ -338,7 +395,7 @@ function Room({
           <ScriptureStage />
           <ConnectionNote />
         </View>
-        <View style={typing && styles.gone}>
+        <View>
           {note ? (
             <Pressable
               accessibilityRole="button"
@@ -354,9 +411,18 @@ function Room({
           <Controls
             sessionId={id}
             hasVideo={session.kind !== "voice"}
+            livestream={session.kind === "livestream"}
             expanded={expanded}
             onExpand={() => setExpanded(!expanded)}
             onLeave={askToLeave}
+            onManage={
+              isLeader
+                ? () => {
+                    setExpanded(false);
+                    open("people");
+                  }
+                : undefined
+            }
             onProblem={onNote}
           />
         </View>

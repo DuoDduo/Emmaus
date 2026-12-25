@@ -1,6 +1,11 @@
 "use client";
 
 import { useRemoteParticipants } from "@livekit/components-react";
+import { RoomEvent } from "livekit-client";
+import { useRoomContext } from "@livekit/components-react";
+import type { GuestPass } from "@emmaus/shared";
+import { useOptionalChurch } from "@/features/church/church-context";
+import { api } from "@/lib/api-client";
 import {
   createContext,
   useCallback,
@@ -27,7 +32,7 @@ interface SharedScripture {
   hidden: boolean;
   setHidden: (hidden: boolean) => void;
   /** Leaders: send a passage to every screen. Throws when it did not leave this device. */
-  show: (reference: string) => Promise<void>;
+  show: (reference: string, translation?: string) => Promise<void>;
   /** Leaders: take the passage off every screen. */
   stop: () => Promise<void>;
   /** Leaders: how many others have it on screen, out of everyone else in the room. */
@@ -46,8 +51,33 @@ const Context = createContext<SharedScripture | null>(null);
  * else. Whoever showed it sends it again when someone joins late, or when they change
  * translation. Must be inside <LiveKitRoom>.
  */
-export function SharedScriptureProvider({ children }: { children: ReactNode }) {
+export function SharedScriptureProvider({
+  children,
+  sessionId,
+  guest,
+}: {
+  children: ReactNode;
+  sessionId: string;
+  guest?: { token: string; pass: GuestPass };
+}) {
+  const church = useOptionalChurch();
+  const path = guest
+    ? `/public/session-links/${encodeURIComponent(guest.token)}/guests/${guest.pass.guestId}/scripture`
+    : church?.api(`/sessions/${sessionId}/room/scripture`);
+  const key = guest?.pass.key;
+  const request = useCallback(
+    (state?: { reference: string | null; translation?: string }) => {
+      if (!path) return Promise.reject(new Error("Room is unavailable"));
+      return api<{ reference: string | null; translation: string | null }>(path, {
+        method: state ? "PUT" : "GET",
+        headers: key ? { "X-Guest-Key": key } : undefined,
+        body: state ? JSON.stringify(state) : undefined,
+      });
+    },
+    [path, key],
+  );
   const isLeader = useIsLeader();
+  const room = useRoomContext();
   const others = useRemoteParticipants();
   const [chosen] = useChosenTranslation();
   const [showing, setShowing] = useState<string | null>(null);
@@ -55,24 +85,69 @@ export function SharedScriptureProvider({ children }: { children: ReactNode }) {
   const [shownBy, setShownBy] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
   const [seenBy, setSeenBy] = useState<Set<string>>(new Set());
-  // The passage this person sent, so only they send it again to people who join late.
+  // Track this person's presentation for translation changes and receipts.
   const mine = useRef<string | null>(null);
+
+  // The server retains the passage when the presenter leaves. Polling also recovers missed data messages.
+  const lastReference = useRef<string | null>(null);
+  const lastSaved = useRef<string | null>(null);
+  const revision = useRef(0);
+  const writing = useRef(false);
+  const refresh = useCallback(async () => {
+    if (writing.current) return;
+    const current = ++revision.current;
+    const state = await request();
+    if (current !== revision.current || writing.current) return;
+    // Only a change on the server counts. An older app shows a passage by message alone, and
+    // the unchanged (empty) record must not take it off the screen again.
+    const saved = JSON.stringify([state.reference, state.translation]);
+    if (saved === lastSaved.current) return;
+    lastSaved.current = saved;
+    if (lastReference.current !== state.reference) {
+      setHidden(false);
+      setShownBy(state.reference ? "A leader" : null);
+    }
+    lastReference.current = state.reference;
+    setShowing(state.reference);
+    setTranslation(state.translation ?? undefined);
+  }, [request]);
+  useEffect(() => {
+    const load = () => void refresh().catch(() => undefined);
+    load();
+    const timer = setInterval(load, 60_000);
+    // Messages may have been missed meanwhile, so take whatever the server says.
+    const reload = () => {
+      lastSaved.current = null;
+      load();
+    };
+    room.on(RoomEvent.Reconnected, reload);
+    return () => {
+      revision.current++;
+      clearInterval(timer);
+      room.off(RoomEvent.Reconnected, reload);
+    };
+  }, [refresh, room]);
+
+  // Shown at once from the message: a room full of people must not all ask the server.
+  const receive = (reference: string | null, bible: string | undefined, by: string) => {
+    revision.current++;
+    mine.current = null;
+    if (lastReference.current !== reference) setHidden(false);
+    lastReference.current = reference;
+    setShowing(reference);
+    if (reference) setTranslation(bible);
+    setShownBy(reference ? by : null);
+  };
 
   const { broadcast } = useRoomMessages((message, from, sender) => {
     if (message.type === "bible.goto") {
       if (!canLead(sender)) return;
-      mine.current = null;
-      setShowing(message.reference);
-      setTranslation(message.bible);
-      setShownBy(sender?.name || "A leader");
-      setHidden(false);
-      // Everyone answers, other leaders too, so the count can reach "everyone".
-      void broadcast({ type: "bible.seen", reference: message.reference });
+      receive(message.reference, message.bible, sender?.name || "A leader");
+      broadcast({ type: "bible.seen", reference: message.reference }).catch(() => undefined);
     }
     if (message.type === "bible.clear") {
       if (!canLead(sender)) return;
-      mine.current = null;
-      setShowing(null);
+      receive(null, undefined, "");
     }
     if (message.type === "bible.seen" && isLeader && from) {
       if (message.reference !== mine.current) return;
@@ -80,46 +155,62 @@ export function SharedScriptureProvider({ children }: { children: ReactNode }) {
     }
   });
 
-  // Someone joined after the passage went out: send it again so they get it too.
-  const otherCount = others.length;
-  const lastCount = useRef(otherCount);
+  // Someone joined after the passage went out. Newer apps read it from the server; this
+  // reaches the older ones.
+  const sent = useRef<string | undefined>(undefined);
+  const count = others.length;
+  const lastCount = useRef(count);
   useEffect(() => {
-    const joined = otherCount > lastCount.current;
-    lastCount.current = otherCount;
-    if (joined && mine.current) {
-      void broadcast({ type: "bible.goto", reference: mine.current, bible: chosen });
-    }
-  }, [otherCount, broadcast, chosen]);
-
-  // The presenter switched translation while showing: every screen switches with them.
-  const lastChosen = useRef(chosen);
-  useEffect(() => {
-    if (chosen === lastChosen.current) return;
-    lastChosen.current = chosen;
-    if (!mine.current) return;
-    setTranslation(chosen);
-    void broadcast({ type: "bible.goto", reference: mine.current, bible: chosen });
-  }, [chosen, broadcast]);
+    const joined = count > lastCount.current;
+    lastCount.current = count;
+    if (!joined || !mine.current) return;
+    broadcast({ type: "bible.goto", reference: mine.current, bible: sent.current }).catch(
+      () => undefined,
+    );
+  }, [count, broadcast]);
 
   const show = useCallback(
-    async (reference: string) => {
-      await broadcast({ type: "bible.goto", reference, bible: chosen });
+    async (reference: string, selected = chosen) => {
+      if (writing.current) throw new Error("A Scripture update is already in progress");
+      writing.current = true;
+      revision.current++;
+      try {
+        await request({ reference, translation: selected });
+      } finally {
+        writing.current = false;
+        revision.current++;
+      }
       mine.current = reference;
+      sent.current = selected;
+      lastSaved.current = JSON.stringify([reference, selected]);
+      lastReference.current = reference;
       setShowing(reference);
-      setTranslation(chosen);
+      setTranslation(selected);
       setShownBy(null);
       setHidden(false);
       setSeenBy(new Set());
+      await broadcast({ type: "bible.goto", reference, bible: selected }).catch(() => undefined);
     },
-    [broadcast, chosen],
+    [broadcast, chosen, request],
   );
 
   const stop = useCallback(async () => {
-    await broadcast({ type: "bible.clear" });
+    if (writing.current) throw new Error("A Scripture update is already in progress");
+    writing.current = true;
+    revision.current++;
+    try {
+      await request({ reference: null });
+    } finally {
+      writing.current = false;
+      revision.current++;
+    }
     mine.current = null;
+    lastSaved.current = JSON.stringify([null, null]);
+    lastReference.current = null;
     setShowing(null);
     setSeenBy(new Set());
-  }, [broadcast]);
+    await broadcast({ type: "bible.clear" }).catch(() => undefined);
+  }, [broadcast, request]);
 
   const present = new Set(others.map((participant) => participant.identity));
   const seen = [...seenBy].filter((identity) => present.has(identity)).length;

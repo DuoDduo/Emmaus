@@ -21,11 +21,13 @@ export function MicControls({ session }: { session: Session }) {
   const setPolicy = useSetMicPolicy(session.id);
   const { broadcast } = useRoomMessages();
   const [note, setNote] = useState<string>();
+  const [attempted, setAttempted] = useState<MicPolicy>();
   const error = muteAll.error ?? setPolicy.error;
   const current = session.micPolicy ?? "open";
 
   function choose(policy: MicPolicy) {
     if (policy === current) return;
+    setAttempted(policy);
     setNote(undefined);
     setPolicy.mutate(policy, {
       onSuccess: () => {
@@ -56,26 +58,28 @@ export function MicControls({ session }: { session: Session }) {
         </Button>
       </div>
       <div role="radiogroup" aria-label="Who can talk" className="grid gap-1">
-        {MIC_POLICIES.map((policy) => {
-          const selected = policy === current;
-          return (
-            <button
-              key={policy}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              disabled={setPolicy.isPending}
-              onClick={() => choose(policy)}
-              className={cn(
-                "flex flex-col rounded-input border px-3 py-2 text-left",
-                selected ? "border-action bg-chip" : "border-line hover:border-text-2",
-              )}
-            >
-              <span className="text-small font-semibold">{MIC_LABELS[policy].label}</span>
-              <span className="text-small text-text-2">{MIC_LABELS[policy].help}</span>
-            </button>
-          );
-        })}
+        {MIC_POLICIES.filter((policy) => policy !== "muted_on_join" || current === policy).map(
+          (policy) => {
+            const selected = policy === current;
+            return (
+              <button
+                key={policy}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                disabled={setPolicy.isPending}
+                onClick={() => choose(policy)}
+                className={cn(
+                  "flex flex-col rounded-input border px-3 py-2 text-left",
+                  selected ? "border-action bg-chip" : "border-line hover:border-text-2",
+                )}
+              >
+                <span className="text-small font-semibold">{MIC_LABELS[policy].label}</span>
+                <span className="text-small text-text-2">{MIC_LABELS[policy].help}</span>
+              </button>
+            );
+          },
+        )}
       </div>
       {note && (
         <p role="status" className="text-small text-success">
@@ -83,6 +87,15 @@ export function MicControls({ session }: { session: Session }) {
         </p>
       )}
       {error && <ErrorText>{error.message}</ErrorText>}
+      {setPolicy.isError && (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => attempted && setPolicy.mutate(attempted)}
+        >
+          Retry applying policy
+        </Button>
+      )}
     </section>
   );
 }

@@ -1,0 +1,8 @@
+{
+  "version": "0.2.0",
+  "notes": [
+    "Your microphone starts only when you press it, and stays on if your phone locks.",
+    "Bible passages shown by your leader stay for people who join late.",
+    "Emmaus now tells you when there is a new version."
+  ]
+}

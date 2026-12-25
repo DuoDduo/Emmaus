@@ -34,5 +34,5 @@ class GuestJoinResult(ApiModel):
     status: Literal["admitted", "waiting"]
     token: str | None = None
     url: str | None = None
-    start_muted: bool = False
+    start_muted: bool = True
     identity: str

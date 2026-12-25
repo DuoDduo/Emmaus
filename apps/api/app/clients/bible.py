@@ -50,6 +50,8 @@ class BibleProvider(Protocol):
 
     async def list_translations(self) -> list[Translation]: ...
 
+    async def list_verse_ids(self, bible_id: str, chapter_id: str) -> list[str]: ...
+
 
 class ApiBible:
     name = "api.bible"
@@ -58,6 +60,21 @@ class ApiBible:
         self.key = settings.api_bible_key
         self.base = settings.api_bible_url.rstrip("/")
         self.bible_id = settings.api_bible_bible_id
+
+    async def list_verse_ids(self, bible_id: str, chapter_id: str) -> list[str]:
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                response = await client.get(
+                    f"{self.base}/bibles/{bible_id}/chapters/{chapter_id}/verses",
+                    headers={"api-key": self.key},
+                )
+        except httpx.HTTPError as exc:
+            raise BibleError("The Bible service could not be reached. Try again.") from exc
+        if response.status_code in (400, 404):
+            raise BibleError("That chapter was not found in this translation", 404)
+        if response.status_code != 200:
+            raise BibleError("The Bible service is not answering right now. Try again.")
+        return [str(item["id"]) for item in response.json().get("data") or [] if item.get("id")]
 
     async def list_translations(self) -> list[Translation]:
         try:
@@ -117,6 +134,9 @@ class ApiBible:
 class NoBible:
     name = "none"
     bible_id = ""
+
+    async def list_verse_ids(self, bible_id: str, chapter_id: str) -> list[str]:
+        raise BibleError("Scripture text is not set up yet (API_BIBLE_KEY is missing)", 503)
 
     async def get_passage(self, passage_id: str, bible_id: str | None = None) -> Passage:
         raise BibleError("Scripture text is not set up yet (API_BIBLE_KEY is missing)", 503)
