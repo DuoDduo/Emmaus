@@ -73,9 +73,23 @@ website. It also has the live room, which Expo Go cannot open. Expo builds it in
    link. Anyone with an Android phone can open it, download the file and install it. Android asks
    them to allow installing from their browser the first time.
 
-People do not get updates by themselves: send a new link after each new build. iPhones cannot
-install an APK; they need an Apple Developer account (TestFlight). Try the live room with a few
-people before sharing the file widely.
+iPhones cannot install an APK; they need an Apple Developer account (TestFlight). Try the live
+room with a few people before sharing the file widely.
+
+### Give out a new version
+
+From 0.2.0 the app looks for a newer version when it opens, and offers it in a pop-up. Older
+copies cannot, so their owners need the link once more. Android always asks the person to agree
+to the update; only the Play Store can install one by itself.
+
+1. In `apps/mobile/release.json`, raise `version` and write what changed, in everyday words (at
+   most five lines). The app takes its own version from this file.
+2. Build it with step 4 above and try it on a phone.
+3. Make a GitHub release with **both** files, named exactly `emmaus.apk` and `release.json`:
+   `gh release create android-v0.2.0 emmaus.apk apps/mobile/release.json`.
+
+Phones read `release.json` from the newest release, so nobody is told before the app is there.
+Never publish one file without the other.
 
 ## Accounts needed to publish
 

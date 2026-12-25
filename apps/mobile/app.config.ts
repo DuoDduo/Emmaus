@@ -1,4 +1,5 @@
 import type { ExpoConfig } from "expo/config";
+import release from "./release.json";
 
 /** The website whose invitation links the app opens by itself. */
 const website = new URL(process.env.EXPO_PUBLIC_WEB_URL ?? "https://emmaus-one.vercel.app").host;
@@ -17,7 +18,8 @@ const config: ExpoConfig = {
   name: "Emmaus",
   slug: "emmaus",
   scheme: "emmaus",
-  version: "0.1.0",
+  // Raise it in release.json for every app that is given out: phones compare it.
+  version: release.version,
   owner: "duodduo",
   // The project at expo.dev that builds the app. Not a secret.
   extra: {

@@ -23,6 +23,12 @@ import { useAuth } from "@/features/auth/auth-provider";
 import { authErrorMessage, meetsPasswordRules } from "@/features/auth/password-rules";
 import { useMe, useUpdateMe } from "@/features/church/api";
 import { formatWhen } from "@/features/sessions/api";
+import {
+  downloadUpdate,
+  installedVersion,
+  updatesHere,
+  useAppUpdate,
+} from "@/features/updates/app-update";
 import { api, errorMessage } from "@/lib/api-client";
 import { env } from "@/lib/env";
 import { supabase } from "@/lib/supabase";
@@ -59,6 +65,7 @@ export default function Account() {
       <Colours />
       <Password />
       <SignOut />
+      <Version />
       <DeleteAccount />
       <TextLink
         label="Privacy policy"
@@ -126,6 +133,39 @@ function Colours() {
         ]}
       />
       <Body muted>Phone follows your phone's own light or dark setting.</Body>
+    </Card>
+  );
+}
+
+function Version() {
+  const { check, newer } = useAppUpdate();
+  if (!updatesHere) return <Body muted>Version {installedVersion}</Body>;
+  return (
+    <Card style={styles.card}>
+      <Heading>App version</Heading>
+      <Body>You have version {installedVersion}.</Body>
+      {newer ? (
+        <>
+          <Body muted>Version {newer.version} is ready to download.</Body>
+          <Button label="Download update" onPress={downloadUpdate} />
+        </>
+      ) : (
+        <>
+          <Message
+            tone="ok"
+            text={check.isSuccess && !check.isFetching ? "This is the newest version." : undefined}
+          />
+          <Message
+            text={check.isError ? "Could not check for a new version. Try again." : undefined}
+          />
+          <Button
+            label="Check for updates"
+            variant="secondary"
+            busy={check.isFetching}
+            onPress={() => void check.refetch()}
+          />
+        </>
+      )}
     </Card>
   );
 }

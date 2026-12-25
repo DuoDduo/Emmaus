@@ -22,6 +22,7 @@ import { Dialogs } from "@/components/dialog";
 import { Body, Card, Screen, Title } from "@/components/ui";
 import { AuthProvider, useAuth } from "@/features/auth/auth-provider";
 import { listenForPush, refreshPush, takeOpeningLink } from "@/features/notifications/push";
+import { useUpdateOffer } from "@/features/updates/app-update";
 import { goAfterSignIn } from "@/lib/after-sign-in";
 import { ApiError } from "@/lib/api-client";
 import "@/lib/app-focus";
@@ -111,6 +112,7 @@ function Navigator() {
   const { session, loading } = useAuth();
   const [opening, setOpening] = useState(true);
   usePushLinks();
+  useUpdateOffer(!loading && !opening);
 
   useEffect(() => {
     if (!loading) void SplashScreen.hideAsync();

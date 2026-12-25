@@ -164,3 +164,10 @@ Android build and the database updates `20261224000500` and `20261224000600` fir
 - Listening carries on when the phone locks. The screen stays on while the room is open.
 - The first press works after Android asks for permission.
 - The passage a leader shows is saved, so people who join late see it.
+
+## 25 December 2026: new versions announce themselves
+
+- The app is version 0.2.0. Its number and what changed live in `apps/mobile/release.json`.
+- On opening, the app reads the note beside the newest GitHub release and offers a newer version
+  in a pop-up, never over a live room. The Account page shows the version and can check again.
+- Built, with tests for comparing versions. The pop-up has not been seen on a phone yet.

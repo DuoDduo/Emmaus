@@ -23,3 +23,4 @@ export * from "./schemas/console";
 export * from "./private-path";
 export * from "./bible-books";
 export * from "./scripture-navigation";
+export * from "./app-release";
