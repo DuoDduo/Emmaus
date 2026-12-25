@@ -34,11 +34,39 @@ export function BiblePanel({ initialReference }: { initialReference: string | nu
     setPersonal(true);
     setDraft("");
   }
+  const ownReading = (
+    <form onSubmit={read} role="search" className="flex items-end gap-2">
+      <div className="min-w-0 flex-1">
+        <Input
+          label={isLeader ? "Read privately" : "Jump to reference"}
+          hint="Only you see it."
+          type="search"
+          placeholder="Luke 24:13-35"
+          autoComplete="off"
+          enterKeyHint="go"
+          maxLength={60}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+      </div>
+      <Button type="submit" variant="secondary" className="h-12" disabled={!draft.trim()}>
+        Go
+      </Button>
+    </form>
+  );
   return (
     <Card className="flex min-w-0 flex-col gap-4">
       <CardEyebrow>{isLeader ? "Scripture presenter" : "Bible reader"}</CardEyebrow>
+      {!isLeader && ownReading}
       {isLeader && (
         <>
+          <ScriptureNavigation
+            reference={scripture.showing}
+            translation={chosen}
+            presenting={!!scripture.showing}
+            onPresent={scripture.show}
+            onStop={scripture.stop}
+          />
           <TranslationSelect />
           {scripture.showing && chosen !== (scripture.translation ?? "") && (
             <Button
@@ -60,13 +88,6 @@ export function BiblePanel({ initialReference }: { initialReference: string | nu
             </Button>
           )}
           {translationError && <ErrorText>{translationError}</ErrorText>}
-          <ScriptureNavigation
-            reference={scripture.showing}
-            translation={chosen}
-            presenting={!!scripture.showing}
-            onPresent={scripture.show}
-            onStop={scripture.stop}
-          />
         </>
       )}
       {following && (
@@ -89,18 +110,7 @@ export function BiblePanel({ initialReference }: { initialReference: string | nu
           )}
         </div>
       )}
-      <form onSubmit={read} className="flex flex-col gap-2">
-        <Input
-          label="Read privately"
-          placeholder="Luke 24:13-35"
-          maxLength={60}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-        />
-        <Button type="submit" variant="secondary" disabled={!draft.trim()}>
-          Open personal reading
-        </Button>
-      </form>
+      {isLeader && ownReading}
       {scripture.showing && personal && (
         <Button variant="secondary" onClick={() => setPersonal(false)}>
           Return to shared passage

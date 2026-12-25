@@ -1,7 +1,15 @@
-import type { BibleNote, BibleTranslation } from "@emmaus/shared";
-import { Bookmark, BookOpen, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react-native";
+import {
+  adjacentChapter,
+  passagePosition,
+  passageReference,
+  scriptureLines,
+  type BibleNote,
+  type BibleTranslation,
+  type NavigationMode,
+} from "@emmaus/shared";
+import { Bookmark, ChevronLeft, ChevronRight } from "lucide-react-native";
 import { useMemo, useState } from "react";
-import { Modal, Pressable, SectionList, StyleSheet, Text, View } from "react-native";
+import { Keyboard, Modal, Pressable, SectionList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { confirm } from "@/components/dialog";
 import {
@@ -12,7 +20,6 @@ import {
   ErrorState,
   LoadingState,
   Message,
-  PageTitle,
   Screen,
   TextField,
   TextLink,
@@ -25,92 +32,91 @@ import {
   useTranslations,
   useUpdateNote,
 } from "@/features/bible/api";
-import { chapterOf, stepChapter } from "@/features/bible/books";
+import {
+  lastPassage,
+  lastTranslation,
+  saveLastPassage,
+  saveLastTranslation,
+} from "@/features/bible/last-read";
 import { PassagePicker } from "@/features/bible/passage-picker";
+import { ReaderBar } from "@/features/bible/reader-bar";
 import { useChurchSlug } from "@/features/church/church-slug";
+import { useScriptureStepper } from "@/features/room/scripture-navigation";
 import { errorMessage } from "@/lib/api-client";
 import { fonts, radius, useTheme } from "@/lib/theme";
 
-/** The road to Emmaus: where the website's reader opens too. */
-const FIRST_PASSAGE = "Luke 24:13-35";
-
-/** Read any passage, bookmark it, and keep private notes on it. The words and the
- * copyright line are shown exactly as the licensed Bible provider sends them. */
+/** Read any passage, bookmark it, and keep private notes on it. Getting somewhere comes
+ * first, in a bar that never scrolls away. The words and the copyright line are shown exactly as the licensed Bible provider sends them. */
 export default function Bible() {
   const t = useTheme();
   const slug = useChurchSlug();
-  const [reference, setReference] = useState(FIRST_PASSAGE);
+  const [reference, setReference] = useState(lastPassage);
   const [draft, setDraft] = useState("");
-  const [bible, setBible] = useState<string>();
+  const [bible, setBible] = useState(lastTranslation);
   const [picking, setPicking] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const translations = useTranslations(slug);
   const passage = usePassage(slug, reference, bible);
   const shownReference = passage.data?.reference || reference;
 
-  const position = chapterOf(reference);
-  const previous = position ? stepChapter(position, -1) : null;
-  const next = position ? stepChapter(position, 1) : null;
+  const stepper = useScriptureStepper(bible ?? "");
+  const position = passagePosition(reference);
+  const mode: NavigationMode = position?.end ? "range" : position?.start ? "verse" : "chapter";
+  const unit = { chapter: "chapter", verse: "verse", range: "verses" }[mode];
 
   const list = translations.data?.translations ?? [];
   const current = list.find((x) => x.id === (bible ?? translations.data?.defaultId));
 
   function open(ref: string) {
+    Keyboard.dismiss();
     setReference(ref);
     setDraft("");
+    // Only a passage that can be found again is worth coming back to.
+    if (passagePosition(ref)) saveLastPassage(ref);
   }
 
-  function read() {
-    if (draft.trim()) open(draft.trim());
+  async function step(direction: 1 | -1) {
+    if (!position) return;
+    const next = await stepper.step(position, mode, direction);
+    if (next) open(passageReference(next));
   }
+  const canStep = (direction: 1 | -1) =>
+    position !== null &&
+    !stepper.busy &&
+    (mode !== "chapter" || adjacentChapter(position, direction) !== null);
 
   return (
-    <>
+    <View style={styles.page}>
+      <ReaderBar
+        draft={draft}
+        onDraft={setDraft}
+        onGo={() => open(draft.trim())}
+        passage={shownReference}
+        onPick={() => setPicking(true)}
+        translation={
+          list.length > 1 ? current?.abbreviation || current?.name || "Translation" : undefined
+        }
+        onTranslation={() => setChoosing(true)}
+        onStep={(direction) => void step(direction)}
+        canStep={canStep}
+        unit={unit}
+      />
       {/* A new key per passage starts each one at the top of the page. */}
       <Screen key={reference}>
-        <PageTitle title="Bible" intro="Read, bookmark and keep your own notes." />
-        <Card style={styles.find}>
-          <TextField
-            label="Passage"
-            hint="A book, chapter and verses, e.g. John 3:16 or Psalm 23"
-            input={{
-              value: draft,
-              onChangeText: setDraft,
-              placeholder: reference,
-              maxLength: 60,
-              autoCorrect: false,
-              returnKeyType: "go",
-              onSubmitEditing: read,
-            }}
-          />
-          <View style={styles.bar}>
-            <Button label="Read" disabled={!draft.trim()} onPress={read} />
-            <Button
-              label="Choose a book"
-              variant="secondary"
-              icon={BookOpen}
-              onPress={() => setPicking(true)}
+        <View style={styles.top}>
+          <Text accessibilityRole="header" style={[styles.reference, { color: t.text }]}>
+            {shownReference}
+          </Text>
+          {position?.start ? (
+            <TextLink
+              label="Read the whole chapter"
+              onPress={() =>
+                open(passageReference({ book: position.book, chapter: position.chapter }))
+              }
             />
-          </View>
-          {list.length > 1 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Translation, ${current?.name ?? "church default"}`}
-              accessibilityHint="Choose a translation"
-              onPress={() => setChoosing(true)}
-              style={[styles.select, { borderColor: t.line, backgroundColor: t.surface }]}
-            >
-              <Text numberOfLines={1} style={[styles.selectText, { color: t.text }]}>
-                {current?.name ?? "Translation"}
-              </Text>
-              <ChevronDown color={t.text2} size={18} />
-            </Pressable>
           ) : null}
-        </Card>
-
-        <Text accessibilityRole="header" style={[styles.reference, { color: t.text }]}>
-          {shownReference}
-        </Text>
+          <Message text={stepper.error} />
+        </View>
         {passage.isPending ? (
           <LoadingState label="Opening the passage…" />
         ) : passage.isError ? (
@@ -120,9 +126,16 @@ export default function Bible() {
           />
         ) : (
           <>
-            <Text selectable style={[styles.scripture, { color: t.text }]}>
-              {passage.data.text}
-            </Text>
+            <View style={styles.verses}>
+              {scriptureLines(passage.data.text).map((line, i) => (
+                <Text key={i} selectable style={[styles.scripture, { color: t.text }]}>
+                  {line.number ? (
+                    <Text style={[styles.number, { color: t.text2 }]}>{line.number} </Text>
+                  ) : null}
+                  {line.text}
+                </Text>
+              ))}
+            </View>
             {passage.data.copyright ? (
               <Text style={[styles.copyright, { color: t.text2, borderTopColor: t.line }]}>
                 {passage.data.copyright}
@@ -133,8 +146,22 @@ export default function Bible() {
 
         {position ? (
           <View style={styles.steps}>
-            <Step reference={previous} back onPress={open} />
-            <Step reference={next} onPress={open} />
+            {([-1, 1] as const).map((direction) => {
+              const chapter = adjacentChapter(position, direction);
+              return (
+                <Step
+                  key={direction}
+                  back={direction === -1}
+                  label={
+                    mode === "chapter" && chapter
+                      ? passageReference(chapter)
+                      : `${direction === -1 ? "Previous" : "Next"} ${unit}`
+                  }
+                  disabled={!canStep(direction)}
+                  onPress={() => void step(direction)}
+                />
+              );
+            })}
           </View>
         ) : null}
 
@@ -144,42 +171,52 @@ export default function Bible() {
         <Notes slug={slug} current={reference} onOpen={open} />
       </Screen>
 
-      <PassagePicker visible={picking} onClose={() => setPicking(false)} onPick={open} />
+      <PassagePicker
+        visible={picking}
+        current={position}
+        translation={bible ?? ""}
+        onClose={() => setPicking(false)}
+        onPick={open}
+      />
       <TranslationPicker
         visible={choosing}
         translations={list}
         chosen={current?.id}
         onClose={() => setChoosing(false)}
         onChoose={(id) => {
-          setBible(id === translations.data?.defaultId ? undefined : id);
+          const next = id === translations.data?.defaultId ? undefined : id;
+          setBible(next);
+          saveLastTranslation(next);
           setChoosing(false);
         }}
       />
-    </>
+    </View>
   );
 }
 
-/** The chapter before or after. Empty at either end of the Bible. */
+/** What comes before or after, under the words, where reading ends. */
 function Step({
-  reference,
+  label,
   back,
+  disabled,
   onPress,
 }: {
-  reference: string | null;
-  back?: boolean;
-  onPress: (reference: string) => void;
+  label: string;
+  back: boolean;
+  disabled: boolean;
+  onPress: () => void;
 }) {
   const t = useTheme();
-  if (!reference) return <View />;
+  if (disabled) return <View />;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${back ? "Previous" : "Next"} chapter, ${reference}`}
-      onPress={() => onPress(reference)}
+      accessibilityLabel={back ? `Back to ${label}` : `On to ${label}`}
+      onPress={onPress}
       style={styles.step}
     >
       {back ? <ChevronLeft color={t.link} size={20} /> : null}
-      <Text style={[styles.chipText, { color: t.link }]}>{reference}</Text>
+      <Text style={[styles.chipText, { color: t.link }]}>{label}</Text>
       {back ? null : <ChevronRight color={t.link} size={20} />}
     </Pressable>
   );
@@ -400,19 +437,10 @@ function TranslationPicker({
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  find: { padding: 16 },
-  select: {
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-    borderWidth: 1,
-    borderRadius: radius.input,
-    paddingHorizontal: 16,
-  },
-  selectText: { flex: 1, fontFamily: fonts.ui, fontSize: 16 },
+  page: { flex: 1 },
+  top: { gap: 4 },
+  verses: { gap: 10 },
+  number: { fontFamily: fonts.uiSemibold, fontSize: 13 },
   chipText: { fontFamily: fonts.uiSemibold, fontSize: 16 },
   reference: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34 },
   scripture: { fontFamily: fonts.scripture, fontSize: 20, lineHeight: 32 },

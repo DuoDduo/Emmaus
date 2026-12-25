@@ -91,6 +91,23 @@ export function ScriptureNavigation({
   const end = position.end ?? start;
   return (
     <div className="flex min-w-0 flex-col gap-3">
+      <form onSubmit={jump} role="search" className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Input
+            label="Jump to reference"
+            type="search"
+            placeholder="John 3:16-18"
+            autoComplete="off"
+            enterKeyHint="go"
+            value={search}
+            maxLength={60}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        <Button type="submit" variant="secondary" className="h-12" disabled={!search.trim()}>
+          Go
+        </Button>
+      </form>
       <Select
         label="Book"
         value={position.book}
@@ -222,18 +239,6 @@ export function ScriptureNavigation({
             </Button>
           ))}
       </div>
-      <form onSubmit={jump} className="flex flex-col gap-2">
-        <Input
-          label="Jump to reference"
-          placeholder="John 3:16-18"
-          value={search}
-          maxLength={60}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <Button size="sm" type="submit" variant="secondary" disabled={!search.trim()}>
-          Go to reference
-        </Button>
-      </form>
       <div className="flex flex-wrap gap-2">
         <Button
           onClick={() => void publish()}

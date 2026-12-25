@@ -21,7 +21,8 @@ import {
   type LayoutChangeEvent,
 } from "react-native";
 import { Select } from "@/components/form";
-import { Body, Button, Card, LoadingState, Message, TextField } from "@/components/ui";
+import { Body, Button, Card, LoadingState, Message } from "@/components/ui";
+import { JumpField } from "@/features/bible/reader-bar";
 import { usePassage, useTranslations } from "@/features/bible/api";
 import { useChurchSlug } from "@/features/church/church-slug";
 import { errorMessage } from "@/lib/api-client";
@@ -633,8 +634,32 @@ export function BiblePanel({ initial }: { initial: string | null }) {
   useEffect(() => {
     if (scripture.showing) setReference(scripture.showing);
   }, [scripture.showing]);
+  const ownReading = (
+    <JumpField
+      label={isLeader ? "Read privately" : "Jump to reference"}
+      hint="Only you see it."
+      value={draft}
+      onChange={setDraft}
+      onGo={() => {
+        setReference(draft.trim());
+        setDraft("");
+        setPersonal(true);
+        Keyboard.dismiss();
+      }}
+    />
+  );
   return (
     <Card style={styles.panel}>
+      {isLeader ? (
+        <ScriptureNavigation
+          reference={scripture.showing}
+          translation={scripture.chosen}
+          onPresent={scripture.show}
+          onStop={scripture.stop}
+        />
+      ) : (
+        ownReading
+      )}
       {translations.data &&
       translations.data.translations.length > 1 &&
       (!following || isLeader) ? (
@@ -662,14 +687,6 @@ export function BiblePanel({ initial }: { initial: string | null }) {
         />
       ) : null}
       <Message text={translationError} />
-      {isLeader ? (
-        <ScriptureNavigation
-          reference={scripture.showing}
-          translation={scripture.chosen}
-          onPresent={scripture.show}
-          onStop={scripture.stop}
-        />
-      ) : null}
       {following ? <Body muted>Following the shared passage</Body> : null}
       <Text
         accessibilityRole="header"
@@ -679,27 +696,7 @@ export function BiblePanel({ initial }: { initial: string | null }) {
         {reading || "Choose a passage"}
       </Text>
       <PassageText reference={reading} bible={shared ? shared.translation : scripture.chosen} />
-      <TextField
-        label="Read privately"
-        input={{
-          value: draft,
-          onChangeText: setDraft,
-          placeholder: "Luke 24:13-35",
-          maxLength: 60,
-          autoCorrect: false,
-        }}
-      />
-      <Button
-        label="Open personal reading"
-        variant="secondary"
-        disabled={!draft.trim()}
-        onPress={() => {
-          setReference(draft.trim());
-          setDraft("");
-          setPersonal(true);
-          Keyboard.dismiss();
-        }}
-      />
+      {isLeader ? ownReading : null}
       {scripture.showing && personal ? (
         <Button
           label="Return to shared passage"

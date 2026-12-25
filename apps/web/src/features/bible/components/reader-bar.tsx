@@ -53,11 +53,21 @@ export function ReaderBar({
   return (
     <div
       className={cn(
-        "z-10 flex flex-col gap-3 border-b border-line bg-bg pb-4",
-        "lg:sticky lg:top-16 lg:-mt-8 lg:flex-row lg:items-end lg:gap-4 lg:pt-4",
+        // On phones only the jump box stays in view, so the words keep the screen.
+        "contents bg-bg",
+        "lg:sticky lg:top-16 lg:z-10 lg:flex lg:items-end lg:gap-4",
+        "lg:border-b lg:border-line lg:py-4",
       )}
     >
-      <form onSubmit={jump} role="search" className="flex items-end gap-2 lg:w-80 lg:shrink-0">
+      <form
+        onSubmit={jump}
+        role="search"
+        className={cn(
+          "sticky top-16 z-10 -mx-5 flex items-end gap-2 border-b border-line bg-bg px-5 py-3",
+          "sm:-mx-8 sm:px-8",
+          "lg:static lg:mx-0 lg:w-80 lg:shrink-0 lg:border-0 lg:p-0",
+        )}
+      >
         <div className="min-w-0 flex-1">
           <Input
             label="Jump to reference"
@@ -108,9 +118,7 @@ export function ReaderBar({
           disabled={!position}
           value={position?.chapter ?? ""}
           onChange={(event) =>
-            onOpen(
-              passageReference({ book: position!.book, chapter: Number(event.target.value) }),
-            )
+            onOpen(passageReference({ book: position!.book, chapter: Number(event.target.value) }))
           }
         >
           {!position && <option value="" />}
