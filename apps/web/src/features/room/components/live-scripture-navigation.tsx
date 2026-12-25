@@ -1,57 +1,52 @@
 "use client";
 
-import {
-  adjacentChapter,
-  passagePosition,
-  passageReference,
-  type NavigationMode,
-} from "@emmaus/shared";
-import { useState } from "react";
+import { adjacentChapter, passagePosition, passageReference } from "@emmaus/shared";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui";
+import { ErrorText } from "@/components/ui/spinner-text";
 import { useSharedScripture } from "../shared-scripture";
 import { useScriptureStepper } from "../use-scripture-stepper";
 
-/** Leaders can advance the shared passage without closing the reading stage. */
-export function LiveScriptureNavigation() {
+/** Leaders move the room to the passage before or after, without leaving the page. `run`
+ * sends it and says so when it fails. */
+export function LiveScriptureNavigation({
+  busy,
+  run,
+}: {
+  busy: boolean;
+  run: (action: () => Promise<void>) => void;
+}) {
   const scripture = useSharedScripture();
-  const position = passagePosition(scripture.showing ?? "");
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string>();
   const stepper = useScriptureStepper(scripture.translation);
+  const position = passagePosition(scripture.showing ?? "");
   if (!position) return null;
-  const mode: NavigationMode = position.end ? "range" : position.start ? "verse" : "chapter";
-  async function move(direction: 1 | -1) {
-    if (!position || sending) return;
-    setSending(true);
-    setError(undefined);
-    try {
-      const next = await stepper.step(position, mode, direction);
-      if (next) await scripture.show(passageReference(next), scripture.translation ?? "");
-    } catch {
-      setError("Could not update the room. Try again.");
-    } finally {
-      setSending(false);
-    }
-  }
+  const mode = position.end ? "range" : position.start ? "verse" : "chapter";
+  const ends = {
+    [-1]: !adjacentChapter(position, -1) && (position.start ?? 1) === 1,
+    [1]: !position.start && !adjacentChapter(position, 1),
+  };
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button
-        size="sm"
-        variant="secondary"
-        disabled={sending || (!adjacentChapter(position, -1) && (position.start ?? 1) === 1)}
-        onClick={() => void move(-1)}
-      >
-        Previous passage
-      </Button>
-      <Button
-        size="sm"
-        variant="secondary"
-        disabled={sending || (!position.start && !adjacentChapter(position, 1))}
-        onClick={() => void move(1)}
-      >
-        Next passage
-      </Button>
-      {(error || stepper.error) && <p role="alert">{error || stepper.error}</p>}
-    </div>
+    <>
+      {([-1, 1] as const).map((direction) => (
+        <Button
+          key={direction}
+          size="sm"
+          variant="secondary"
+          className="px-3"
+          aria-label={direction === -1 ? "Previous passage" : "Next passage"}
+          disabled={busy || stepper.busy || ends[direction]}
+          onClick={() =>
+            run(async () => {
+              const next = await stepper.step(position, mode, direction);
+              if (next) await scripture.show(passageReference(next), scripture.translation ?? "");
+            })
+          }
+        >
+          {direction === -1 ? <ChevronLeft size={18} aria-hidden /> : "Next"}
+          {direction === 1 && <ChevronRight size={18} aria-hidden />}
+        </Button>
+      ))}
+      {stepper.error && <ErrorText>{stepper.error}</ErrorText>}
+    </>
   );
 }

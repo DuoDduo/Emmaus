@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, Card, CardEyebrow, Input } from "@/components/ui";
+import { Button, Card, Input } from "@/components/ui";
 import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
 import { useBiblePassage, useChosenTranslation, useTranslationName } from "../bible-api";
 import { useSharedScripture } from "../shared-scripture";
@@ -10,117 +10,126 @@ import { ScriptureNavigation } from "./scripture-navigation";
 import { ScriptureText } from "./scripture-text";
 import { TranslationSelect } from "./translation-select";
 
+/** The room's Bible tab. A shared passage is read on the main screen, never twice, so this
+ * is where leaders choose what to show and where anyone looks something up for themselves. */
 export function BiblePanel({ initialReference }: { initialReference: string | null }) {
   const isLeader = useIsLeader();
-  const scripture = useSharedScripture();
+  return (
+    <Card className="flex min-w-0 flex-col gap-4 p-4">
+      {isLeader ? (
+        <ScriptureNavigation initial={initialReference}>
+          {(reference) => <Preview reference={reference} />}
+        </ScriptureNavigation>
+      ) : (
+        <Reader initial={initialReference} />
+      )}
+    </Card>
+  );
+}
+
+/** What a leader has chosen, unless everyone is already looking at it. */
+function Preview({ reference }: { reference: string }) {
+  const { showing, onStage, translation } = useSharedScripture();
   const [chosen] = useChosenTranslation();
-  const [reference, setReference] = useState(initialReference ?? "");
+  if (onStage && showing === reference && (translation ?? "") === chosen) return null;
+  return <Passage reference={reference} note="Only you see this" />;
+}
+
+/** Members and guests: any passage, just for them. */
+function Reader({ initial }: { initial: string | null }) {
+  const { showing, viewing, onStage, hidden, follow, shownBy } = useSharedScripture();
   const [draft, setDraft] = useState("");
-  const [personal, setPersonal] = useState(false);
-  const [applying, setApplying] = useState(false);
-  const [translationError, setTranslationError] = useState<string>();
-  const shared = personal ? null : scripture.viewing;
-  const following = !!shared;
-  const reading = shared ? shared.reference : reference;
-  const passage = useBiblePassage(reading, shared?.translation);
-  const name = useTranslationName(passage.data?.bibleId);
+  const [own, setOwn] = useState<string | null>(null);
+  // After a leader stops showing a passage, it stays here to read on.
+  const [last, setLast] = useState(initial ?? "");
   useEffect(() => {
-    if (scripture.showing) setReference(scripture.showing);
-  }, [scripture.showing]);
+    if (showing) setLast(showing);
+  }, [showing]);
+  const tucked = hidden && !own ? viewing : null;
+
   function read(event: FormEvent) {
     event.preventDefault();
     if (!draft.trim()) return;
-    setReference(draft.trim());
-    setPersonal(true);
+    setOwn(draft.trim());
     setDraft("");
   }
-  const ownReading = (
-    <form onSubmit={read} role="search" className="flex items-end gap-2">
-      <div className="min-w-0 flex-1">
-        <Input
-          label={isLeader ? "Read privately" : "Jump to reference"}
-          hint="Only you see it."
-          type="search"
-          placeholder="Luke 24:13-35"
-          autoComplete="off"
-          enterKeyHint="go"
-          maxLength={60}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-        />
-      </div>
-      <Button type="submit" variant="secondary" className="h-12" disabled={!draft.trim()}>
-        Go
-      </Button>
-    </form>
-  );
+
   return (
-    <Card className="flex min-w-0 flex-col gap-4">
-      <CardEyebrow>{isLeader ? "Scripture presenter" : "Bible reader"}</CardEyebrow>
-      {!isLeader && ownReading}
-      {isLeader && (
-        <>
-          <ScriptureNavigation
-            reference={scripture.showing}
-            translation={chosen}
-            presenting={!!scripture.showing}
-            onPresent={scripture.show}
-            onStop={scripture.stop}
+    <>
+      {showing && (own || hidden) && (
+        <Button
+          onClick={() => {
+            setOwn(null);
+            follow();
+          }}
+        >
+          Back to {showing}
+        </Button>
+      )}
+      <form onSubmit={read} role="search" className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Input
+            label="Find a passage"
+            hint="Only you see it."
+            type="search"
+            placeholder="Luke 24:13-35"
+            autoComplete="off"
+            enterKeyHint="go"
+            maxLength={60}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
           />
-          <TranslationSelect />
-          {scripture.showing && chosen !== (scripture.translation ?? "") && (
-            <Button
-              variant="secondary"
-              disabled={applying}
-              onClick={() => {
-                if (!scripture.showing) return;
-                setApplying(true);
-                setTranslationError(undefined);
-                void scripture
-                  .show(scripture.showing, chosen)
-                  .catch(() => {
-                    setTranslationError("Could not update the shared translation.");
-                  })
-                  .finally(() => setApplying(false));
-              }}
-            >
-              Apply translation to shared passage
-            </Button>
-          )}
-          {translationError && <ErrorText>{translationError}</ErrorText>}
+        </div>
+        <Button type="submit" variant="secondary" className="h-12" disabled={!draft.trim()}>
+          Go
+        </Button>
+      </form>
+      {onStage && !own ? (
+        <p className="text-small text-text-2">
+          {shownBy ?? "A leader"} is showing {showing} on the main screen.
+        </p>
+      ) : (
+        <>
+          {!tucked && <TranslationSelect />}
+          <Passage
+            reference={own ?? tucked?.reference ?? last}
+            translation={tucked?.translation}
+          />
         </>
       )}
-      {following && (
-        <p role="status" className="text-small text-text-2">
-          Following the shared passage
-        </p>
-      )}
-      {!isLeader && !following && <TranslationSelect />}
-      <h2 className="font-display text-h2" aria-live="polite">
-        {reading || "Choose a passage"}
-      </h2>
-      {name && <p className="text-small text-text-2">{name}</p>}
+    </>
+  );
+}
+
+function Passage({
+  reference,
+  translation,
+  note,
+}: {
+  reference: string;
+  translation?: string;
+  note?: string;
+}) {
+  const passage = useBiblePassage(reference, translation);
+  const name = useTranslationName(passage.data?.bibleId);
+  return (
+    <section className="flex flex-col gap-3">
+      <div>
+        <h2 className="font-display text-title" aria-live="polite">
+          {reference || "Choose a passage"}
+        </h2>
+        <p className="text-small text-text-2">{[name, note].filter(Boolean).join(" · ")}</p>
+      </div>
       {passage.isLoading && <LoadingText />}
       {passage.isError && <ErrorText>{passage.error.message}</ErrorText>}
       {passage.data && (
-        <div className="flex flex-col gap-3">
+        <>
           <ScriptureText text={passage.data.text} />
           {passage.data.copyright && (
             <p className="text-small text-text-2">{passage.data.copyright}</p>
           )}
-        </div>
+        </>
       )}
-      {isLeader && ownReading}
-      {scripture.showing && personal && (
-        <Button variant="secondary" onClick={() => setPersonal(false)}>
-          Return to shared passage
-        </Button>
-      )}
-      {scripture.showing && scripture.hidden && (
-        <Button variant="secondary" onClick={() => scripture.setHidden(false)}>
-          Show Scripture on stage
-        </Button>
-      )}
-    </Card>
+    </section>
   );
 }

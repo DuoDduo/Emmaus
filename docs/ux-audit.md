@@ -159,3 +159,22 @@ new column with every session.
 
 It was tried on a test page that runs the real website and app screens with pretend people and a
 pretend room. It has not been tried on a phone or in a real live room.
+
+## 4. The Bible in the live room
+
+- **Before.** On a phone a shared passage was drawn twice: squeezed over the video under rows of
+  buttons, and again in the Bible tab below it. The words had a small strip to scroll in.
+- **Decision.** One passage, once. With the Bible tab open it fills the screen down to the tabs,
+  under one slim bar. "Change", or the Bible tab again, unfolds the chooser. Another tab splits the
+  screen. Leaders have one form and one button, "Show everyone". The leader who is presenting has
+  previous, next, change and stop; other leaders have "Lead from here" and stop.
+- **Speed.** Each screen gets the next chapter a little early, at its own moment.
+- **On the website on a phone**, "End session" and "Manage people" fold away while reading and come
+  back with any other tab.
+- **Backend.** None. The room's messages and the rules on who may lead are unchanged.
+
+## 5. Church logos
+
+Pastors and above upload a picture under Branding, on the website or in the app. It is made small
+on their device, kept in the private bucket and handed out by the API under a random name. There is
+no migration.

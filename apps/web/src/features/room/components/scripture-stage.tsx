@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui";
 import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
 import { cn } from "@/lib/cn";
-import { useBiblePassage, useTranslationName } from "../bible-api";
+import { useBiblePassage, usePassageAhead, useTranslationName } from "../bible-api";
 import { useSharedScripture } from "../shared-scripture";
 import { useFollowScroll } from "../use-follow-scroll";
 import { useIsLeader } from "../use-is-leader";
@@ -13,7 +13,8 @@ import { LiveScriptureNavigation } from "./live-scripture-navigation";
 import { ScriptureText } from "./scripture-text";
 
 /**
- * The passage a leader is showing, over the video, so nobody has to find the Bible tab.
+ * The passage a leader is showing, over the video, so nobody has to find the Bible tab. On a
+ * phone it also takes the Bible tab's space (see `data-reading` in globals.css).
  * Everyone reads it in the presenter's translation. Everyone can tuck it away to see faces
  * again and bring it back with one tap. Any leader can stop showing it for everyone, and
  * the one who showed it also sees how many screens have it. Their scrolling moves everyone
@@ -26,12 +27,14 @@ export function ScriptureStage() {
   const { viewing } = scripture;
   const passage = useBiblePassage(viewing?.reference ?? "", viewing?.translation);
   const scroll = useFollowScroll(!!passage.data && !scripture.hidden);
+  usePassageAhead(viewing?.reference, viewing?.translation);
   const translationName = useTranslationName(passage.data?.bibleId);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string>();
 
   if (!scripture.showing || !viewing) return null;
   const title = passage.data?.reference || viewing.reference;
+  const who = scripture.shownBy === "A leader" ? "the leader" : scripture.shownBy;
 
   if (scripture.hidden) {
     return (
@@ -63,71 +66,57 @@ export function ScriptureStage() {
     }
   }
 
-  const status =
-    scripture.total === 0
-      ? "Nobody else is here yet"
-      : `On ${scripture.seen} of ${scripture.total} screens`;
-  const heading =
-    scripture.shownBy === null
-      ? `You're showing everyone · ${status}`
-      : `${scripture.shownBy} is showing${isLeader ? " everyone" : ""}`;
+  const status = [
+    scripture.presenting
+      ? scripture.total === 0
+        ? "Nobody else is here yet"
+        : `On ${scripture.seen} of ${scripture.total} screens`
+      : scripture.following
+        ? `Following ${who}`
+        : scripture.showing === viewing.reference
+          ? "Reading on your own"
+          : `Now showing ${scripture.showing}`,
+    translationName,
+  ];
 
   return (
     <section
       aria-label={`Scripture: ${title}`}
       aria-live="polite"
-      className="absolute inset-2 z-20 flex justify-center sm:inset-4"
+      className="absolute inset-0 z-20 flex justify-center lg:inset-4"
     >
       <div
         className={cn(
-          "flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-card border",
-          "border-line bg-surface text-text shadow-lg",
+          "flex max-h-full w-full max-w-3xl flex-col overflow-hidden bg-surface text-text",
+          "lg:rounded-card lg:border lg:border-line lg:shadow-lg",
         )}
       >
-        <header className="flex items-start gap-3 border-b border-line px-4 py-3">
-          <BookOpen size={20} aria-hidden className="mt-1 shrink-0 text-text-2" />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <p className="text-label font-semibold uppercase text-text-2">{heading}</p>
-            <h2 className="font-display text-title text-text sm:text-h2">
-              {title}
-              {translationName && (
-                <span className="ml-2 align-middle text-small font-semibold text-text-2">
-                  {translationName}
-                </span>
-              )}
-            </h2>
+        {/* One slim row, so the words get the space. */}
+        <header className="flex shrink-0 items-center gap-1 border-b border-line py-1 pl-4 pr-1">
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate font-display text-title leading-tight">{title}</h2>
+            <p className="truncate text-label text-text-2">{status.filter(Boolean).join(" · ")}</p>
           </div>
-          <div className="flex shrink-0 flex-wrap justify-end gap-2">
-            {isLeader && (
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={sending}
-                onClick={() => void run(scripture.stop)}
-              >
-                Stop showing
-              </Button>
-            )}
+          {!scripture.presenting && (
             <Button
               size="sm"
-              variant="ghost"
-              onClick={() => scripture.setHidden(true)}
-              aria-label="Hide the passage to see the video"
+              variant={scripture.following ? "ghost" : "primary"}
+              className="shrink-0 px-3"
+              onClick={scripture.following ? scripture.stopFollowing : scripture.follow}
             >
-              <ChevronDown size={18} aria-hidden />
-              <span className="hidden sm:inline">Hide</span>
+              {scripture.following ? "Stop following" : "Follow"}
             </Button>
-          </div>
+          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="shrink-0 px-2"
+            onClick={() => scripture.setHidden(true)}
+            aria-label="Hide the passage to see the video"
+          >
+            <ChevronDown size={20} aria-hidden />
+          </Button>
         </header>
-        {!scripture.presenting && (
-          <FollowBar
-            canPresent={isLeader}
-            busy={sending}
-            onPresent={() =>
-              void run(() => scripture.show(viewing.reference, viewing.translation ?? ""))
-            }
-          />
-        )}
         <div {...scroll} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
           {passage.isLoading && <LoadingText />}
           {passage.isError && <ErrorText>{passage.error.message}</ErrorText>}
@@ -141,64 +130,49 @@ export function ScriptureStage() {
           )}
         </div>
         {isLeader && (
-          <footer className="border-t border-line px-4 py-3">
-            <LiveScriptureNavigation />
+          <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line p-2">
+            {/* Moving the room on is for whoever is leading it now; one tap takes over. */}
+            {scripture.presenting ? (
+              <>
+                <LiveScriptureNavigation busy={sending} run={(action) => void run(action)} />
+                {/* Wide screens have the Bible tab beside the passage. */}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="px-3 lg:hidden"
+                  aria-expanded={scripture.choosing}
+                  onClick={() => scripture.setChoosing(!scripture.choosing)}
+                >
+                  Change
+                </Button>
+              </>
+            ) : (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="px-3"
+                disabled={sending}
+                onClick={() =>
+                  void run(() => scripture.show(viewing.reference, viewing.translation ?? ""))
+                }
+              >
+                Lead from here
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              className="ml-auto px-3"
+              aria-label="Stop showing the passage to everyone"
+              disabled={sending}
+              onClick={() => void run(scripture.stop)}
+            >
+              Stop
+            </Button>
+            {error && <ErrorText>{error}</ErrorText>}
           </footer>
-        )}
-        {error && (
-          <div className="border-t border-line px-4 py-2">
-            <ErrorText>{error}</ErrorText>
-          </div>
         )}
       </div>
     </section>
-  );
-}
-
-/** Whether this screen moves with the presenter, and the way in and out of it. */
-function FollowBar({
-  canPresent,
-  busy,
-  onPresent,
-}: {
-  canPresent: boolean;
-  busy: boolean;
-  onPresent: () => void;
-}) {
-  const { following, follow, stopFollowing, shownBy, showing, viewing } = useSharedScripture();
-  const who = shownBy === "A leader" ? "the leader" : shownBy;
-  const movedOn = !following && showing !== viewing?.reference;
-  return (
-    <div
-      className={cn(
-        "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line",
-        "px-4 py-2",
-        !following && "bg-chip",
-      )}
-    >
-      <p className="min-w-0 text-small text-text-2">
-        {following
-          ? `Moving with ${who}`
-          : movedOn
-            ? `Reading on your own. Now showing ${showing}.`
-            : "Reading on your own."}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {canPresent && (
-          <Button size="sm" variant="ghost" disabled={busy} onClick={onPresent}>
-            Present from here
-          </Button>
-        )}
-        {following ? (
-          <Button size="sm" variant="secondary" onClick={stopFollowing}>
-            Stop following
-          </Button>
-        ) : (
-          <Button size="sm" onClick={follow}>
-            Follow {who}
-          </Button>
-        )}
-      </div>
-    </div>
   );
 }
