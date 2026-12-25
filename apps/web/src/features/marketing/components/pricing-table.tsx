@@ -127,7 +127,7 @@ const GROUPS: { title: string; note?: string; rows: Row[] }[] = [
 export function PricingTable() {
   const plans = usePlans();
   const me = useMe();
-  const [period, setPeriod] = useState<BillingPeriod>("yearly");
+  const [period, setPeriod] = useState<BillingPeriod>("monthly");
   const [chosenCurrency, setCurrency] = useState("");
 
   if (plans.isPending) return <LoadingText>Loading the plans…</LoadingText>;
