@@ -86,7 +86,7 @@ to the update; only the Play Store can install one by itself.
    most five lines). The app takes its own version from this file.
 2. Build it with step 4 above and try it on a phone.
 3. Make a GitHub release with **both** files, named exactly `emmaus.apk` and `release.json`:
-   `gh release create android-v0.2.0 emmaus.apk apps/mobile/release.json`.
+   `gh release create android-v0.3.0 emmaus.apk apps/mobile/release.json`.
 
 Phones read `release.json` from the newest release, so nobody is told before the app is there.
 Never publish one file without the other.

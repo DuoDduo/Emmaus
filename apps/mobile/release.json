@@ -1,8 +1,10 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "notes": [
-    "Your microphone starts only when you press it, and stays on if your phone locks.",
-    "Bible passages shown by your leader stay for people who join late.",
-    "Emmaus now tells you when there is a new version."
+    "Church members go straight into a session once a leader has started it.",
+    "Find any Bible passage faster: \"Jump to reference\" comes first.",
+    "In a session, the Bible page moves with your leader. You can stop and read on your own.",
+    "Clearer pages for your churches, church home and People.",
+    "Leaders: easier ways to manage members, sessions and settings."
   ]
 }
