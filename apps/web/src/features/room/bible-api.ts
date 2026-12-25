@@ -15,7 +15,7 @@ export interface BibleSource {
 
 export const BibleSourceContext = createContext<BibleSource | null>(null);
 
-function useBibleSource(): BibleSource {
+export function useBibleSource(): BibleSource {
   const given = useContext(BibleSourceContext);
   const church = useOptionalChurch();
   if (given) return given;

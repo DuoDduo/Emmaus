@@ -8,6 +8,8 @@ import { cn } from "@/lib/cn";
 import { useBiblePassage, useTranslationName } from "../bible-api";
 import { useSharedScripture } from "../shared-scripture";
 import { useIsLeader } from "../use-is-leader";
+import { LiveScriptureNavigation } from "./live-scripture-navigation";
+import { ScriptureText } from "./scripture-text";
 
 /**
  * The passage a leader is showing, over the video, so nobody has to find the Bible tab.
@@ -113,15 +115,18 @@ export function ScriptureStage() {
           {passage.isError && <ErrorText>{passage.error.message}</ErrorText>}
           {passage.data && (
             <>
-              <p className="whitespace-pre-line font-display text-scripture text-text">
-                {passage.data.text}
-              </p>
+              <ScriptureText text={passage.data.text} />
               {passage.data.copyright && (
                 <p className="mt-3 text-small text-text-2">{passage.data.copyright}</p>
               )}
             </>
           )}
         </div>
+        {isLeader && (
+          <footer className="border-t border-line px-4 py-3">
+            <LiveScriptureNavigation />
+          </footer>
+        )}
         {error && (
           <div className="border-t border-line px-4 py-2">
             <ErrorText>{error}</ErrorText>

@@ -2,10 +2,10 @@
 
 import "@livekit/components-styles";
 import type { Session } from "@emmaus/shared";
-import { AudioConference, LiveKitRoom } from "@livekit/components-react";
+import { LiveKitRoom } from "@livekit/components-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Badge, buttonStyles } from "@/components/ui";
 import { useChurch } from "@/features/church/church-context";
 import { RecordingControl } from "@/features/recordings/components/recording-control";
@@ -13,9 +13,9 @@ import { KIND_LABELS } from "@/features/sessions/kind-labels";
 import { cn } from "@/lib/cn";
 import { Reactions } from "./reactions";
 import { RaiseHandButton } from "./raise-hand-button";
-import { RoomStartAudio, RoomVoiceAudio, SpeakerVolumeButton } from "./speaker-volume";
+import { RoomStartAudio, SpeakerVolumeButton } from "./speaker-volume";
 import { RoomHands } from "./room-hands";
-import { Conference } from "./conference";
+import { RoomStage } from "./room-stage";
 import { DeviceNote, isDeviceError } from "./device-note";
 import { RoomSidebar } from "./room-sidebar";
 import { ScriptureStage } from "./scripture-stage";
@@ -25,7 +25,7 @@ import { ROOM_OPTIONS } from "../room-options";
 
 interface RoomViewProps {
   session: Session;
-  /** startMuted: the session's microphone setting says to join with the mic off. */
+  /** The join response is informational. Microphone activation always requires a press. */
   join: { token: string; url: string; startMuted: boolean };
 }
 
@@ -49,14 +49,22 @@ function explain(error: Error): string {
 export function RoomView({ session, join }: RoomViewProps) {
   const router = useRouter();
   const { href } = useChurch();
-  const isStudy = session.kind === "study";
-  const isLivestream = session.kind === "livestream";
   const [failure, setFailure] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [deviceNote, setDeviceNote] = useState(false);
   // Only send people back to the schedule when they leave a room they were in,
   // not when the connection never opened.
   const connected = useRef(false);
+  const onConnected = useCallback(() => {
+    connected.current = true;
+  }, []);
+  const onError = useCallback((error: Error) => {
+    if (isDeviceError(error)) setDeviceNote(true);
+    else setFailure(explain(error));
+  }, []);
+  const onDisconnected = useCallback(() => {
+    if (connected.current) router.push(href("schedule"));
+  }, [router, href]);
 
   if (failure) {
     return (
@@ -97,23 +105,16 @@ export function RoomView({ session, join }: RoomViewProps) {
       token={join.token}
       connect
       options={ROOM_OPTIONS}
-      // Livestream viewers only watch; the leader goes live from their controls.
-      audio={!isLivestream && !join.startMuted}
-      video={isStudy}
-      onConnected={() => {
-        connected.current = true;
-      }}
-      onError={(error) => {
-        if (isDeviceError(error)) setDeviceNote(true);
-        else setFailure(explain(error));
-      }}
-      onDisconnected={() => {
-        if (connected.current) router.push(href("schedule"));
-      }}
+      // Never publish audio on connection. MicrophoneControl requires a user action.
+      audio={false}
+      video={false}
+      onConnected={onConnected}
+      onError={onError}
+      onDisconnected={onDisconnected}
       data-lk-theme="default"
       className="emmaus-room h-dvh"
     >
-      <SharedScriptureProvider>
+      <SharedScriptureProvider sessionId={session.id}>
         <div className="flex h-full flex-col">
           {/* Where am I: the session's name and kind, always in view. */}
           <header
@@ -140,21 +141,15 @@ export function RoomView({ session, join }: RoomViewProps) {
           {deviceNote && <DeviceNote onClose={() => setDeviceNote(false)} />}
 
           {/* Phones: video on top, tools below, each with its share of the height. */}
-          <div
-            className={cn(
-              "grid min-h-0 flex-1 grid-rows-[minmax(0,0.9fr)_minmax(0,1.1fr)]",
-              "lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-1",
-            )}
-          >
+          <div className={cn("emmaus-room-body")}>
             {/* overflow-hidden keeps the video's controls from spilling over the tools below. */}
-            <div className="relative min-h-0 overflow-hidden">
-              {isStudy || isLivestream ? <Conference /> : <AudioConference />}
+            <RoomStage kind={session.kind}>
               <RoomHands sessionId={session.id} />
               {/* The passage a leader shows goes over the video, for everyone. */}
               <ScriptureStage />
               <Reactions />
               <RoomStartAudio />
-            </div>
+            </RoomStage>
 
             <div className="relative z-10 grid min-h-0">
               <RoomSidebar session={session} />
@@ -162,9 +157,6 @@ export function RoomView({ session, join }: RoomViewProps) {
           </div>
         </div>
       </SharedScriptureProvider>
-
-      {/* VideoConference plays audio itself; the voice layout needs the renderer. */}
-      {!isStudy && !isLivestream && <RoomVoiceAudio />}
     </LiveKitRoom>
   );
 }

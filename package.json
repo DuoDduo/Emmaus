@@ -16,7 +16,7 @@
     "typecheck": "pnpm --filter @emmaus/web --filter @emmaus/shared typecheck",
     "lint": "pnpm --filter @emmaus/api lint",
     "test": "pnpm --filter @emmaus/api test",
-    "test:web": "node --test \"apps/web/tests/*.test.mjs\"",
+    "test:web": "node --test \"apps/web/tests/*.test.mjs\" \"packages/shared/tests/*.test.*js\"",
     "format": "prettier --write . && pnpm --filter @emmaus/api format",
     "db:start": "supabase start",
     "db:stop": "supabase stop",

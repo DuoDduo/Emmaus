@@ -14,6 +14,7 @@ export const ROOM_OPTIONS: RoomOptions = {
   adaptiveStream: true,
   dynacast: true,
   webAudioMix: true,
+  publishDefaults: { stopMicTrackOnMute: true },
 };
 
 /** How often the room re-reads chat, hands and questions as a safety net. Changes

@@ -12,7 +12,7 @@ interface Permissions {
 /** Whether these LiveKit permissions let the person turn their microphone on. An empty
  * list of sources means "anything", as LiveKit reads it. */
 export function canUseMic(permissions: Permissions | undefined): boolean {
-  if (!permissions) return true;
+  if (!permissions) return false;
   if (permissions.canPublish === false) return false;
   const sources = permissions.canPublishSources ?? [];
   return sources.length === 0 || sources.includes(MICROPHONE);

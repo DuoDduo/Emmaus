@@ -58,7 +58,7 @@ export function RoomScreen({ sessionId }: { sessionId: string }) {
       join={{
         token: join.data.token,
         url: join.data.url,
-        startMuted: join.data.startMuted ?? false,
+        startMuted: join.data.startMuted ?? true,
       }}
     />
   );

@@ -2,6 +2,7 @@
 
 import { useConfirm } from "@/components/ui/dialog-provider";
 import { useLocalParticipant, useParticipants } from "@livekit/components-react";
+import { useState } from "react";
 import { Button, Card, CardEyebrow } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
 import { useSession } from "@/features/sessions/api";
@@ -43,6 +44,7 @@ export function PeoplePanel({ sessionId }: { sessionId: string }) {
   const speak = useAllowSpeaking(sessionId);
   const screen = useAllowScreen(sessionId);
   const session = useSession(sessionId).data;
+  const [notice, setNotice] = useState<string>();
   const hostsOnly = session?.micPolicy === "hosts_only";
   // Screen sharing is for video Bible studies; in a livestream only leaders publish.
   const screens = session?.kind === "study";
@@ -211,24 +213,40 @@ export function PeoplePanel({ sessionId }: { sessionId: string }) {
                       {isMe && <span className="font-normal text-text-2"> (you)</span>}
                     </span>
                     <span className="text-text-2">
-                      {person.isMicrophoneEnabled ? "Mic on" : "Muted"}
+                      {!person.permissions
+                        ? "Microphone status unavailable"
+                        : !canUseMic(person.permissions)
+                          ? "Speaking access blocked"
+                          : person.isSpeaking
+                            ? "Speaking"
+                            : person.isMicrophoneEnabled
+                              ? "Mic on"
+                              : "Mic off"}
                     </span>
                   </span>
                 </span>
                 {isLeader && !isMe && (
-                  <span className="flex gap-1">
-                    {hostsOnly && guest(person.identity) && (
+                  <span className="flex flex-wrap gap-1">
+                    {session?.kind !== "livestream" && guest(person.identity) && (
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={() =>
-                          speak.mutate({
-                            profileId: person.identity,
-                            allowed: !canUseMic(person.permissions),
-                          })
+                          speak.mutate(
+                            {
+                              profileId: person.identity,
+                              allowed: !canUseMic(person.permissions),
+                            },
+                            {
+                              onSuccess: () =>
+                                setNotice(
+                                  "Microphone access updated. The participant chooses when to turn it on.",
+                                ),
+                            },
+                          )
                         }
                       >
-                        {canUseMic(person.permissions) ? "Stop speaking" : "Let speak"}
+                        {canUseMic(person.permissions) ? "Revoke mic access" : "Allow mic access"}
                       </Button>
                     )}
                     {screens && guest(person.identity) && (
@@ -247,13 +265,20 @@ export function PeoplePanel({ sessionId }: { sessionId: string }) {
                           : "Let share screen"}
                       </Button>
                     )}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => act.mutate({ profileId: person.identity, action: "mute" })}
-                    >
-                      Mute
-                    </Button>
+                    {person.isMicrophoneEnabled && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          act.mutate(
+                            { profileId: person.identity, action: "mute" },
+                            { onSuccess: () => setNotice("Mute requested.") },
+                          )
+                        }
+                      >
+                        Mute
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="ghost"
@@ -269,6 +294,11 @@ export function PeoplePanel({ sessionId }: { sessionId: string }) {
         </ul>
       </section>
       {error && <ErrorText>{error.message}</ErrorText>}
+      {notice && (
+        <p role="status" className="text-small text-text-2">
+          {notice}
+        </p>
+      )}
     </Card>
   );
 }

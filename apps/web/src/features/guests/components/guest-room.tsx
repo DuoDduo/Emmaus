@@ -2,25 +2,29 @@
 
 import "@livekit/components-styles";
 import type { GuestPass, SessionLinkPreview } from "@emmaus/shared";
-import { AudioConference, LiveKitRoom, useRoomContext } from "@livekit/components-react";
+import { LiveKitRoom, useRoomContext } from "@livekit/components-react";
 import { decodeMessage, encodeMessage } from "@emmaus/shared";
 import { useDataChannel } from "@livekit/components-react";
 import { Hand } from "lucide-react";
 import { DisconnectReason } from "livekit-client";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import { Badge, Button, Card, CardEyebrow } from "@/components/ui";
 import { ErrorText } from "@/components/ui/spinner-text";
 import { BibleSourceContext, type BibleSource } from "@/features/room/bible-api";
 import { BiblePanel } from "@/features/room/components/bible-panel";
-import { Conference } from "@/features/room/components/conference";
+import { RoomStage } from "@/features/room/components/room-stage";
 import { DeviceNote, isDeviceError } from "@/features/room/components/device-note";
 import { ScriptureStage } from "@/features/room/components/scripture-stage";
 import { SharedScriptureProvider } from "@/features/room/shared-scripture";
-import {
-  RoomStartAudio,
-  RoomVoiceAudio,
-  SpeakerVolumeButton,
-} from "@/features/room/components/speaker-volume";
+import { RoomStartAudio, SpeakerVolumeButton } from "@/features/room/components/speaker-volume";
 import { QuestionBox } from "@/features/questions/components/question-box";
 import { HandsQueue } from "@/features/room/components/hands-queue";
 import { ScreenNotice } from "@/features/room/components/mic-controls";
@@ -315,10 +319,12 @@ function DisconnectWatcher({ onLeft }: { onLeft: (removed: boolean) => void }) {
  * and questions. No quiz or leader tools: those are for church members. */
 export function GuestRoom({ token, preview, pass, join, onLeft }: GuestRoomProps) {
   const { session, church } = preview;
-  const isStudy = session.kind === "study";
-  const isLivestream = session.kind === "livestream";
   const [failure, setFailure] = useState<string | null>(null);
   const [deviceNote, setDeviceNote] = useState(false);
+  const onError = useCallback((error: Error) => {
+    if (isDeviceError(error)) setDeviceNote(true);
+    else setFailure("We could not connect you. Check your internet connection and try again.");
+  }, []);
   const bible = useMemo<BibleSource>(
     () => ({
       key: `guest-${pass.guestId}`,
@@ -345,18 +351,15 @@ export function GuestRoom({ token, preview, pass, join, onLeft }: GuestRoomProps
       token={join.token}
       connect
       options={ROOM_OPTIONS}
-      audio={!isLivestream && !join.startMuted}
-      video={isStudy}
-      onError={(error) => {
-        if (isDeviceError(error)) setDeviceNote(true);
-        else setFailure("We could not connect you. Check your internet connection and try again.");
-      }}
+      audio={false}
+      video={false}
+      onError={onError}
       data-lk-theme="default"
       className="emmaus-room h-dvh"
     >
       <DisconnectWatcher onLeft={onLeft} />
       <BibleSourceContext value={bible}>
-        <SharedScriptureProvider>
+        <SharedScriptureProvider sessionId={session.id} guest={{ token, pass }}>
           <div className="flex h-full flex-col">
             <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4 text-text">
               <div className="flex min-w-0 flex-1 flex-col">
@@ -370,18 +373,12 @@ export function GuestRoom({ token, preview, pass, join, onLeft }: GuestRoomProps
               <Badge>Guest</Badge>
             </header>
             {deviceNote && <DeviceNote onClose={() => setDeviceNote(false)} />}
-            <div
-              className={cn(
-                "grid min-h-0 flex-1 grid-rows-[minmax(0,0.9fr)_minmax(0,1.1fr)]",
-                "lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-1",
-              )}
-            >
-              <div className="relative min-h-0 overflow-hidden">
-                {isStudy || isLivestream ? <Conference /> : <AudioConference />}
+            <div className={cn("emmaus-room-body")}>
+              <RoomStage kind={session.kind}>
                 <GuestHands token={token} pass={pass} identity={join.identity} />
                 <ScriptureStage />
                 <RoomStartAudio />
-              </div>
+              </RoomStage>
               <aside className="relative z-10 min-h-0 overflow-y-auto border-t border-line bg-bg p-3 text-text lg:border-l lg:border-t-0">
                 <div className="mb-3 empty:hidden">
                   <ScreenNotice kind={session.kind} />
@@ -397,7 +394,6 @@ export function GuestRoom({ token, preview, pass, join, onLeft }: GuestRoomProps
           </div>
         </SharedScriptureProvider>
       </BibleSourceContext>
-      {!isStudy && !isLivestream && <RoomVoiceAudio />}
     </LiveKitRoom>
   );
 }

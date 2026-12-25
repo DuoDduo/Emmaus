@@ -409,6 +409,69 @@
   padding: 0.5rem;
 }
 
+/* The presentation can shrink and scroll. Controls and tools have their own space. */
+.emmaus-room-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+
+.emmaus-room-stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--em-night);
+}
+
+.emmaus-presentation {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.emmaus-room-controls {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-top: 1px solid rgb(255 255 255 / 0.12);
+}
+
+.emmaus-room-controls .lk-control-bar {
+  height: auto;
+  padding: 0;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (max-width: 1023px) {
+  .emmaus-room-body {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .emmaus-room-body > .emmaus-room-stage {
+    flex: 0 1 auto;
+  }
+
+  .emmaus-presentation {
+    flex: none;
+    height: clamp(8rem, 30dvh, 24rem);
+  }
+
+  .emmaus-room-body > :last-child {
+    flex: 1;
+    min-height: 0;
+  }
+}
+
 /* Quiz celebration (features/quiz/components/game.tsx): confetti falls once, and the
    podium steps rise one after another. Both stay still for people who ask for less
    motion. */

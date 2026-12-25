@@ -1,6 +1,12 @@
 "use client";
 
-import { RoomAudioRenderer, StartAudio } from "@livekit/components-react";
+import {
+  RoomAudioRenderer,
+  StartAudio,
+  useAudioPlayback,
+  useRoomContext,
+} from "@livekit/components-react";
+import { ConnectionState } from "livekit-client";
 import { Volume1, Volume2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui";
@@ -130,6 +136,60 @@ export function RoomVoiceAudio() {
 
 /** A button shown only when the browser held back the room's sound until a tap. */
 export function RoomStartAudio() {
+  const room = useRoomContext();
+  const { canPlayAudio } = useAudioPlayback();
+  const [needsResume, setNeedsResume] = useState(false);
+  const previouslyAllowed = useRef(false);
+  useEffect(() => {
+    if (canPlayAudio) previouslyAllowed.current = true;
+  }, [canPlayAudio]);
+  useEffect(() => {
+    // Keep the room and its audio renderer mounted while hidden. On return, ask
+    // LiveKit to resume its output if the browser suspended it.
+    const resume = () => {
+      if (
+        document.visibilityState !== "visible" ||
+        !previouslyAllowed.current ||
+        room.state !== ConnectionState.Connected
+      )
+        return;
+      void room
+        .startAudio()
+        .then(() => setNeedsResume(false))
+        .catch(() => setNeedsResume(true));
+    };
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("pageshow", resume);
+    return () => {
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("pageshow", resume);
+    };
+  }, [room]);
+  useEffect(() => {
+    if (!canPlayAudio || !("mediaSession" in navigator) || typeof MediaMetadata === "undefined")
+      return;
+    const metadata = new MediaMetadata({ title: "Emmaus live room" });
+    navigator.mediaSession.metadata = metadata;
+    return () => {
+      if (navigator.mediaSession.metadata === metadata) navigator.mediaSession.metadata = null;
+    };
+  }, [canPlayAudio]);
+  if (needsResume) {
+    return (
+      <button
+        type="button"
+        className="absolute bottom-20 left-1/2 z-30 -translate-x-1/2 rounded-pill bg-chip px-4 py-2"
+        onClick={() =>
+          void room
+            .startAudio()
+            .then(() => setNeedsResume(false))
+            .catch(() => setNeedsResume(true))
+        }
+      >
+        Tap to resume room sound
+      </button>
+    );
+  }
   return (
     <StartAudio
       label="Tap to turn on sound"
