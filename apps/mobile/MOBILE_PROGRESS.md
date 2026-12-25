@@ -188,3 +188,11 @@ not yet seen on a phone.
 - **Joining:** members go straight in once a leader starts, and see "Starting soon" before that.
   Leaders can choose to let each person in. Needs the database update
   `20261225000100_members_wait.sql` before the server is released.
+
+## 25 December 2026: the Bible in a live session, and church logos
+
+- A shared passage fills the screen down to the tabs, with one slim bar. The Bible tab no longer
+  repeats it. See `docs/ux-audit.md`, part 4.
+- Branding uploads a logo from the phone's own photo picker (`expo-image-picker`), made 512 pixels
+  square first. No new permission: the picker shares only what is chosen.
+- Tried on a test page with the real room and pretend people. Not yet tried on a phone.

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ChurchMark } from "@/components/church-mark";
 import { Body, Button, Card, Message, TextField } from "@/components/ui";
 import { useUpdateChurch } from "@/features/manage/api";
+import { LogoButtons } from "@/features/manage/logo-buttons";
 import { ManagePage, Problem, Section } from "@/features/manage/parts";
 import { fonts, useTheme } from "@/lib/theme";
 
@@ -36,19 +37,13 @@ function Form({ church }: { church: OrganizationView }) {
   const update = useUpdateChurch();
   const [tagline, setTagline] = useState(church.tagline ?? "");
   const [welcome, setWelcome] = useState(church.welcomeMessage ?? "");
-  const [logoUrl, setLogoUrl] = useState(church.logoUrl ?? "");
   const [color, setColor] = useState(church.brandColor ?? COLORS[0]!);
 
   const goodColor = HEX.test(color);
-  const problem =
-    logoUrl.trim() && !logoUrl.trim().startsWith("https://")
-      ? "The logo link must start with https://"
-      : !goodColor
-        ? "Use a colour like #2B2A5C"
-        : undefined;
+  const problem = goodColor ? undefined : "Use a colour like #2B2A5C";
   const look = {
     name: church.name,
-    logoUrl: problem ? null : logoUrl.trim() || null,
+    logoUrl: church.logoUrl,
     brandColor: goodColor ? color : null,
   };
 
@@ -62,6 +57,7 @@ function Form({ church }: { church: OrganizationView }) {
             <Text style={[styles.name, { color: t.text }]}>{church.name}</Text>
           </View>
           <Body muted>{tagline || "Your tagline appears here."}</Body>
+          <LogoButtons church={church} />
         </Card>
       </Section>
       <Card>
@@ -78,17 +74,6 @@ function Form({ church }: { church: OrganizationView }) {
           label="Welcome message"
           hint="Shown at the top of your church's home page."
           input={{ value: welcome, onChangeText: setWelcome, multiline: true, maxLength: 500 }}
-        />
-        <TextField
-          label="Logo link"
-          input={{
-            value: logoUrl,
-            onChangeText: setLogoUrl,
-            keyboardType: "url",
-            autoCapitalize: "none",
-            autoCorrect: false,
-            placeholder: "https://…/logo.png",
-          }}
         />
         <View style={styles.colors}>
           {COLORS.map((option) => {
@@ -129,7 +114,6 @@ function Form({ church }: { church: OrganizationView }) {
             update.save({
               tagline: tagline.trim() || null,
               welcomeMessage: welcome.trim() || null,
-              logoUrl: logoUrl.trim() || null,
               brandColor: color.toUpperCase(),
             })
           }
