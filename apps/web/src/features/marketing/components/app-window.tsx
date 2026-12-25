@@ -27,7 +27,7 @@ function Tab({ children, active = false }: { children: ReactNode; active?: boole
     <span
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold",
-        active ? "bg-brand-lime text-brand-night" : "hidden text-brand-paper/75 sm:inline-flex",
+        active ? "bg-brand-lime text-brand-night" : "text-brand-paper/75 max-sm:hidden",
       )}
     >
       {children}
