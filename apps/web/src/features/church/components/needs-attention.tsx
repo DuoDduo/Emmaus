@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import { Badge, Card } from "@/components/ui";
 import { useMembers } from "@/features/members/api";
 import { useSessions } from "@/features/sessions/api";
+import { cn } from "@/lib/cn";
 import { formatSessionTime, startedLine } from "@/lib/format";
 import { useChurch } from "../church-context";
 
@@ -97,7 +98,10 @@ function Row({
     <li>
       <Link
         href={href}
-        className="flex items-center gap-4 px-4 py-3.5 text-text no-underline hover:bg-panel sm:px-5"
+        className={cn(
+          "flex items-center gap-4 px-4 py-3.5 text-text no-underline",
+          "hover:bg-panel sm:px-5",
+        )}
       >
         <Icon size={20} aria-hidden className="shrink-0 text-text-2" />
         <span className="flex min-w-0 flex-1 flex-col">

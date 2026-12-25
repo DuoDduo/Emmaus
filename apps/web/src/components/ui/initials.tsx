@@ -1,3 +1,5 @@
+import { cn } from "@/lib/cn";
+
 /** "Ada Sample" -> "AS"; first and last word only. */
 export function initialsOf(name: string | undefined): string {
   const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
@@ -12,7 +14,10 @@ export function Initials({ name }: { name: string }) {
   return (
     <span
       aria-hidden
-      className="flex size-11 shrink-0 items-center justify-center rounded-pill bg-chip text-small font-semibold text-text"
+      className={cn(
+        "flex size-11 shrink-0 items-center justify-center rounded-pill bg-chip",
+        "text-small font-semibold text-text",
+      )}
     >
       {initialsOf(name)}
     </span>

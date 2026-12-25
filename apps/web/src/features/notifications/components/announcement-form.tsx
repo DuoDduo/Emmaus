@@ -18,9 +18,10 @@ export function AnnouncementForm() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (title.trim().length < 3 || !body.trim()) return;
+    const where = sendEmail ? "goes out in the app and by email" : "shows in the app";
     const sure = await confirm({
       title: `Send this to every member of ${church.name}?`,
-      body: `“${title.trim()}” ${sendEmail ? "goes out in the app and by email" : "shows in the app"}. It cannot be taken back.`,
+      body: `“${title.trim()}” ${where}. It cannot be taken back.`,
       confirmLabel: "Send",
     });
     if (!sure) return;

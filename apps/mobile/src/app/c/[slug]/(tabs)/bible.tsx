@@ -46,7 +46,8 @@ import { errorMessage } from "@/lib/api-client";
 import { fonts, radius, useTheme } from "@/lib/theme";
 
 /** Read any passage, bookmark it, and keep private notes on it. Getting somewhere comes
- * first, in a bar that never scrolls away. The words and the copyright line are shown exactly as the licensed Bible provider sends them. */
+ * first, in a bar that never scrolls away. The words and the copyright line are shown exactly
+ * as the licensed Bible provider sends them. */
 export default function Bible() {
   const t = useTheme();
   const slug = useChurchSlug();

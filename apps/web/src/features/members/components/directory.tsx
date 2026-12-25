@@ -6,6 +6,7 @@ import { Initials } from "@/components/ui/initials";
 import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
 import { useMe } from "@/features/auth/api";
 import { ROLE_LABELS } from "@/features/auth/role-labels";
+import { cn } from "@/lib/cn";
 import { useMembers } from "../api";
 import { leadsHere, usePeopleFilter } from "../use-people-filter";
 import { PeopleFilterBar } from "./people-filter";
@@ -45,7 +46,10 @@ export function Directory() {
                   <a
                     href={`mailto:${member.email}`}
                     aria-label={`Email ${member.displayName}`}
-                    className="flex size-11 shrink-0 items-center justify-center rounded-pill hover:bg-panel"
+                    className={cn(
+                      "flex size-11 shrink-0 items-center justify-center",
+                      "rounded-pill hover:bg-panel",
+                    )}
                   >
                     <Mail size={18} aria-hidden />
                   </a>
