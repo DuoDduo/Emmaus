@@ -3,8 +3,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-/** Resting angle, so the scene has depth even before the mouse moves. */
-const REST = "perspective(1400px) rotateX(5deg) rotateY(-9deg)";
+/** The depth follows the stage's own width (cqw), so a wide screen does not swell past it. */
+const DEPTH = "scale(0.985) perspective(150cqw)";
+/** Resting angle, so the scene has depth even before the mouse moves. Turned, its near side
+ * reaches further out than its far side: the shift puts it back between the page's margins. */
+const REST = `translateX(-2.7%) ${DEPTH} rotateX(5deg) rotateY(-9deg)`;
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
@@ -42,21 +45,23 @@ export function Tilt({
     const x = (event.clientX - box.left) / box.width - 0.5;
     const y = (event.clientY - box.top) / box.height - 0.5;
     setTransform(
-      `perspective(1400px) rotateX(${(-y * maxDegrees).toFixed(2)}deg) ` +
+      `translateX(0%) ${DEPTH} rotateX(${(-y * maxDegrees).toFixed(2)}deg) ` +
         `rotateY(${(x * maxDegrees * 1.4).toFixed(2)}deg)`,
     );
   }
 
   const style: CSSProperties = { transform, transformStyle: "preserve-3d" };
   return (
-    <div
-      ref={ref}
-      onPointerMove={handleMove}
-      onPointerLeave={() => setTransform(REST)}
-      className={cn("transition-transform duration-500 ease-out", className)}
-      style={style}
-    >
-      {children}
+    <div className="@container">
+      <div
+        ref={ref}
+        onPointerMove={handleMove}
+        onPointerLeave={() => setTransform(REST)}
+        className={cn("transition-transform duration-500 ease-out", className)}
+        style={style}
+      >
+        {children}
+      </div>
     </div>
   );
 }

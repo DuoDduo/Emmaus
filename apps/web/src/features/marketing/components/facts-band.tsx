@@ -8,8 +8,8 @@ import { cn } from "@/lib/cn";
 const FACTS = [
   { value: 3, label: "Room types: video, voice and livestream" },
   { value: 5, label: "Church roles, from member to owner" },
-  { value: 0, label: "Apps to install" },
-  { value: 50, label: "Members free on the starter plan" },
+  { value: 2, label: "Ways to join: browser or Android app" },
+  { value: 200, label: "Members free on the starter plan" },
 ];
 
 const SHADE = "absolute inset-0 bg-brand-night/80";
@@ -41,7 +41,7 @@ export function FactsBand() {
             <Reveal
               key={fact.label}
               delay={index * 100}
-              className="flex flex-col-reverse items-center gap-3 text-center"
+              className="flex flex-col-reverse items-center justify-end gap-3 text-center"
             >
               <dt className="max-w-[14rem] text-small uppercase tracking-wider text-brand-paper/80">
                 {fact.label}
