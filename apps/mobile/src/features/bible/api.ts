@@ -1,5 +1,13 @@
-import type { BibleNote, BiblePassage, BibleTranslations } from "@emmaus/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  adjacentChapter,
+  passagePosition,
+  passageReference,
+  type BibleNote,
+  type BiblePassage,
+  type BibleTranslations,
+} from "@emmaus/shared";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { churchApi } from "@/features/church/api";
 import { useBibleCall } from "@/features/room/guest";
 import { api } from "@/lib/api-client";
@@ -21,15 +29,49 @@ export function useTranslations(slug: string) {
  */
 export function usePassage(slug: string, reference: string, bible?: string) {
   const read = useBibleCall(slug);
+  return useQuery(passageQuery(read, slug, reference, bible));
+}
+
+function passageQuery(
+  read: ReturnType<typeof useBibleCall>,
+  slug: string,
+  reference: string,
+  bible?: string,
+) {
   const query = new URLSearchParams({ ref: reference });
   if (bible) query.set("bible", bible);
-  return useQuery({
+  return queryOptions({
     queryKey: ["bible", slug, "passage", reference, bible ?? ""],
     queryFn: () => read<BiblePassage>(`/bible/passage?${query}`),
     enabled: reference.trim().length >= 2,
     staleTime: 24 * 60 * 60_000,
     retry: false,
   });
+}
+
+const AHEAD_MS = 2000;
+const AHEAD_SPREAD_MS = 8000;
+
+/** Gets the chapter after this one a little early, so moving on is instant. Each phone waits
+ * its own few seconds, so a full room does not ask all at once. */
+export function usePassageAhead(slug: string, reference: string | undefined, bible?: string) {
+  const read = useBibleCall(slug);
+  const client = useQueryClient();
+  const latest = useRef(read);
+  latest.current = read;
+  useEffect(() => {
+    const here = passagePosition(reference ?? "");
+    const next = here && !here.start ? adjacentChapter(here, 1) : null;
+    if (!next) return;
+    const timer = setTimeout(
+      () =>
+        void client.prefetchQuery(
+          passageQuery(latest.current, slug, passageReference(next), bible),
+        ),
+      AHEAD_MS + Math.random() * AHEAD_SPREAD_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [slug, reference, bible, client]);
 }
 
 /** The verse numbers a chapter has in this translation ("" is the church's default). */

@@ -1,6 +1,6 @@
 import { useConnectionState, useRemoteParticipants, useRoomContext } from "@livekit/react-native";
 import { ConnectionState, RoomEvent } from "livekit-client";
-import { BookOpen, ChevronDown } from "lucide-react-native";
+import { BookOpen, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react-native";
 import {
   createContext,
   useCallback,
@@ -23,7 +23,7 @@ import {
 import { Select } from "@/components/form";
 import { Body, Button, Card, LoadingState, Message } from "@/components/ui";
 import { JumpField } from "@/features/bible/reader-bar";
-import { usePassage, useTranslations } from "@/features/bible/api";
+import { usePassage, usePassageAhead, useTranslations } from "@/features/bible/api";
 import { useChurchSlug } from "@/features/church/church-slug";
 import { errorMessage } from "@/lib/api-client";
 import { fonts, radius, useTheme } from "@/lib/theme";
@@ -34,11 +34,11 @@ import { useFollowScroll } from "./use-follow-scroll";
 import {
   createLeaderPosition,
   createPositionSender,
+  adjacentChapter,
   passagePosition,
   passageReference,
   scriptureLines,
   type LeaderPosition,
-  type NavigationMode,
   type ScripturePosition,
 } from "@emmaus/shared";
 
@@ -60,6 +60,11 @@ interface SharedScripture {
   /** Tucked away to see the video; it comes back with the next passage. */
   hidden: boolean;
   setHidden: (hidden: boolean) => void;
+  /** The passage is on this screen, over the video. */
+  onStage: boolean;
+  /** The Bible tab is open under the passage, to choose another. */
+  choosing: boolean;
+  setChoosing: (choosing: boolean) => void;
   /** This reader's own translation. */
   chosen: string;
   choose: (id: string) => void;
@@ -90,7 +95,7 @@ const ANSWER_AFTER_MS = 400;
 
 const Context = createContext<SharedScripture | null>(null);
 
-function useSharedScripture(): SharedScripture {
+export function useSharedScripture(): SharedScripture {
   const value = useContext(Context);
   if (!value) throw new Error("useSharedScripture needs <SharedScriptureProvider>");
   return value;
@@ -131,6 +136,7 @@ export function SharedScriptureProvider({
   const [translation, setTranslation] = useState("");
   const [shownBy, setShownBy] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [seenBy, setSeenBy] = useState<Set<string>>(new Set());
   const [leader] = useState(createLeaderPosition);
   // Set while someone reads on their own: the passage they stayed on.
@@ -307,6 +313,7 @@ export function SharedScriptureProvider({
       setTranslation(selected);
       setShownBy(null);
       setHidden(false);
+      setChoosing(false);
       setSeenBy(new Set());
       await broadcast({ type: "bible.goto", reference, bible: selected }).catch(() => undefined);
     },
@@ -341,6 +348,7 @@ export function SharedScriptureProvider({
     [held, showing, translation],
   );
   const following = !presenting && held === null;
+  const onStage = showing !== null && !hidden;
   const moved = sender.moved;
   const value = useMemo(
     () => ({
@@ -349,6 +357,9 @@ export function SharedScriptureProvider({
       shownBy,
       hidden,
       setHidden,
+      onStage,
+      choosing,
+      setChoosing,
       chosen,
       choose,
       show,
@@ -368,6 +379,8 @@ export function SharedScriptureProvider({
       translation,
       shownBy,
       hidden,
+      onStage,
+      choosing,
       chosen,
       choose,
       show,
@@ -455,13 +468,14 @@ export function ScriptureStage() {
   const t = useTheme();
   const isLeader = useIsLeader();
   const scripture = useSharedScripture();
-  const { showing, translation, shownBy, seen, total, viewing, presenting } = scripture;
+  const { showing, translation, shownBy, seen, total, viewing, presenting, following } = scripture;
   const passage = usePassage(
     useChurchSlug(),
     viewing?.reference ?? "",
     viewing?.translation || undefined,
   );
   const scroll = useFollowScroll({ ...scripture, reference: viewing?.reference });
+  usePassageAhead(useChurchSlug(), viewing?.reference, viewing?.translation || undefined);
   const name = useTranslationName(passage.data?.bibleId);
   const { sending, error, run } = useSending();
   const stepper = useScriptureStepper(translation);
@@ -485,26 +499,60 @@ export function ScriptureStage() {
     );
   }
 
+  const status = [
+    presenting
+      ? total === 0
+        ? "Nobody else is here yet"
+        : `On ${seen} of ${total} screens`
+      : following
+        ? `Following ${shownBy === "A leader" ? "the leader" : shownBy}`
+        : showing === viewing.reference
+          ? "Reading on your own"
+          : `Now showing ${showing}`,
+    name,
+  ];
+  const position = passagePosition(showing);
+  const ends = {
+    [-1]: !position || (!adjacentChapter(position, -1) && (position.start ?? 1) === 1),
+    [1]: !position || (!position.start && !adjacentChapter(position, 1)),
+  };
+
+  async function step(direction: 1 | -1) {
+    if (!position) return;
+    const mode = position.end ? "range" : position.start ? "verse" : "chapter";
+    const next = await stepper.step(position, mode, direction);
+    if (next) await scripture.show(passageReference(next), translation);
+  }
+
   return (
-    <View style={[styles.stage, { backgroundColor: t.surface, borderColor: t.line }]}>
+    <View style={[styles.stage, { backgroundColor: t.surface }]}>
+      {/* One slim row, so the words get the space. */}
       <View style={[styles.head, { borderBottomColor: t.line }]}>
         <View style={styles.flex}>
-          <Text style={[styles.small, { color: t.text2 }]}>
-            {shownBy === null
-              ? total === 0
-                ? "You're showing everyone · Nobody else is here yet"
-                : `You're showing everyone · On ${seen} of ${total} screens`
-              : `${shownBy} is showing`}
-          </Text>
           <Text
             accessibilityRole="header"
             accessibilityLiveRegion="polite"
+            numberOfLines={1}
             style={[styles.title, { color: t.text }]}
           >
             {title}
-            {name ? ` · ${name}` : ""}
+          </Text>
+          <Text
+            accessibilityLiveRegion="polite"
+            numberOfLines={1}
+            style={[styles.small, { color: t.text2 }]}
+          >
+            {status.filter(Boolean).join(" · ")}
           </Text>
         </View>
+        {presenting ? null : (
+          <Button
+            size="sm"
+            variant={following ? "ghost" : "primary"}
+            label={following ? "Stop following" : "Follow"}
+            onPress={following ? scripture.stopFollowing : scripture.follow}
+          />
+        )}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Hide the passage to see the video"
@@ -515,13 +563,6 @@ export function ScriptureStage() {
           <ChevronDown color={t.text2} size={22} />
         </Pressable>
       </View>
-      {presenting ? null : (
-        <FollowBar
-          canPresent={isLeader}
-          busy={sending}
-          onPresent={() => void run(() => scripture.show(viewing.reference, viewing.translation))}
-        />
-      )}
       <ScrollView key={viewing.reference} contentContainerStyle={styles.text} {...scroll.props}>
         <PassageText
           reference={viewing.reference}
@@ -530,191 +571,173 @@ export function ScriptureStage() {
         />
       </ScrollView>
       {isLeader ? (
-        <View style={styles.foot}>
-          <Message text={error} />
-          <View style={styles.row}>
-            {([-1, 1] as const).map((direction) => (
+        <View style={[styles.foot, { borderTopColor: t.line }]}>
+          {/* Moving the room on is for whoever is leading it now; one tap takes over. */}
+          {presenting ? (
+            <>
+              {([-1, 1] as const).map((direction) => (
+                <Pressable
+                  key={direction}
+                  accessibilityRole="button"
+                  accessibilityLabel={direction === -1 ? "Previous passage" : "Next passage"}
+                  accessibilityState={{ disabled: sending || stepper.busy || ends[direction] }}
+                  disabled={sending || stepper.busy || ends[direction]}
+                  onPress={() => void run(() => step(direction))}
+                  style={({ pressed }) => [
+                    styles.arrow,
+                    {
+                      borderColor: t.line,
+                      opacity: sending || stepper.busy || ends[direction] || pressed ? 0.5 : 1,
+                    },
+                  ]}
+                >
+                  {direction === -1 ? (
+                    <ChevronLeft color={t.text} size={20} />
+                  ) : (
+                    <ChevronRight color={t.text} size={20} />
+                  )}
+                </Pressable>
+              ))}
               <Button
-                key={direction}
                 size="sm"
                 variant="secondary"
-                disabled={sending || stepper.busy}
-                label={direction === -1 ? "Previous passage" : "Next passage"}
-                onPress={() => {
-                  const position = passagePosition(showing);
-                  if (!position) return;
-                  const mode: NavigationMode = position.end
-                    ? "range"
-                    : position.start
-                      ? "verse"
-                      : "chapter";
-                  void run(async () => {
-                    const next = await stepper.step(position, mode, direction);
-                    if (next) await scripture.show(passageReference(next), translation);
-                  });
-                }}
+                label="Change"
+                onPress={() => scripture.setChoosing(!scripture.choosing)}
               />
-            ))}
-          </View>
-          <Message text={stepper.error} />
+            </>
+          ) : (
+            <Button
+              size="sm"
+              variant="secondary"
+              label="Lead from here"
+              disabled={sending}
+              onPress={() =>
+                void run(() => scripture.show(viewing.reference, viewing.translation))
+              }
+            />
+          )}
           <Button
-            label="Stop showing"
             size="sm"
-            variant="secondary"
-            busy={sending}
+            variant="ghost"
+            label="Stop"
+            accessibilityHint="Stops showing the passage to everyone"
+            disabled={sending}
             onPress={() => void run(scripture.stop)}
           />
+          <Message text={error || stepper.error} />
         </View>
       ) : null}
     </View>
   );
 }
 
-/** Whether this phone moves with the presenter, and the way in and out of it. */
-function FollowBar({
-  canPresent,
-  busy,
-  onPresent,
-}: {
-  canPresent: boolean;
-  busy: boolean;
-  onPresent: () => void;
-}) {
-  const t = useTheme();
-  const { following, follow, stopFollowing, shownBy, showing, viewing } = useSharedScripture();
-  const who = shownBy === "A leader" ? "the leader" : shownBy;
-  const movedOn = !following && showing !== viewing?.reference;
-  return (
-    <View
-      style={[
-        styles.follow,
-        { borderBottomColor: t.line, backgroundColor: following ? t.surface : t.chip },
-      ]}
-    >
-      <Text accessibilityLiveRegion="polite" style={[styles.small, { color: t.text2 }]}>
-        {following
-          ? `Moving with ${who}`
-          : movedOn
-            ? `Reading on your own. Now showing ${showing}.`
-            : "Reading on your own."}
-      </Text>
-      <View style={styles.row}>
-        <Button
-          size="sm"
-          variant={following ? "secondary" : "primary"}
-          label={following ? "Stop following" : `Follow ${who}`}
-          onPress={following ? stopFollowing : follow}
-        />
-        {canPresent ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            busy={busy}
-            label="Present from here"
-            onPress={onPresent}
-          />
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
-/** The room's presenter and personal reader share the existing Bible service. */
+/** The room's Bible tab. A shared passage is read over the video, never twice, so this is
+ * where leaders choose what to show and where anyone looks something up for themselves. */
 export function BiblePanel({ initial }: { initial: string | null }) {
-  const t = useTheme();
   const isLeader = useIsLeader();
   const scripture = useSharedScripture();
+  const { showing, onStage, chosen, translation } = scripture;
   const translations = useTranslations(useChurchSlug());
-  const [reference, setReference] = useState(initial ?? "");
-  const [draft, setDraft] = useState("");
-  const [personal, setPersonal] = useState(false);
-  const [translationError, setTranslationError] = useState<string>();
-  const [applying, setApplying] = useState(false);
-  const shared = personal ? null : scripture.viewing;
-  const following = !!shared;
-  const reading = shared ? shared.reference : reference;
-  useEffect(() => {
-    if (scripture.showing) setReference(scripture.showing);
-  }, [scripture.showing]);
-  const ownReading = (
-    <JumpField
-      label={isLeader ? "Read privately" : "Jump to reference"}
-      hint="Only you see it."
-      value={draft}
-      onChange={setDraft}
-      onGo={() => {
-        setReference(draft.trim());
-        setDraft("");
-        setPersonal(true);
-        Keyboard.dismiss();
-      }}
-    />
-  );
+  const list = translations.data;
+  const choice =
+    list && list.translations.length > 1 ? (
+      <Select
+        label="Translation"
+        value={chosen || list.defaultId}
+        options={list.translations.map((x) => ({ value: x.id, label: x.name }))}
+        onChange={(id) => scripture.choose(id === list.defaultId ? "" : id)}
+      />
+    ) : translations.isError ? (
+      <Message text="Translations could not be loaded." />
+    ) : null;
   return (
     <Card style={styles.panel}>
       {isLeader ? (
         <ScriptureNavigation
-          reference={scripture.showing}
-          translation={scripture.chosen}
+          initial={initial}
+          showing={showing}
+          presenting={scripture.presenting}
+          translation={chosen}
+          shared={translation}
           onPresent={scripture.show}
-          onStop={scripture.stop}
-        />
+          translations={choice}
+        >
+          {(reference) =>
+            // Everyone is already looking at it.
+            onStage && showing === reference && translation === chosen ? null : (
+              <Passage reference={reference} bible={chosen} note="Only you see this" />
+            )
+          }
+        </ScriptureNavigation>
       ) : (
-        ownReading
+        <Reader initial={initial} translations={choice} />
       )}
-      {translations.data &&
-      translations.data.translations.length > 1 &&
-      (!following || isLeader) ? (
-        <Select
-          label="Translation"
-          value={scripture.chosen || translations.data.defaultId}
-          options={translations.data.translations.map((x) => ({ value: x.id, label: x.name }))}
-          onChange={(id) => scripture.choose(id === translations.data?.defaultId ? "" : id)}
-        />
-      ) : null}
-      {isLeader && scripture.showing && scripture.chosen !== scripture.translation ? (
+    </Card>
+  );
+}
+
+/** Members and guests: any passage, just for them. */
+function Reader({ initial, translations }: { initial: string | null; translations: ReactNode }) {
+  const { showing, viewing, onStage, hidden, follow, shownBy, chosen } = useSharedScripture();
+  const [draft, setDraft] = useState("");
+  const [own, setOwn] = useState<string | null>(null);
+  // After a leader stops showing a passage, it stays here to read on.
+  const [last, setLast] = useState(initial ?? "");
+  useEffect(() => {
+    if (showing) setLast(showing);
+  }, [showing]);
+  const tucked = hidden && !own ? viewing : null;
+  return (
+    <>
+      {showing && (own || hidden) ? (
         <Button
-          label="Apply translation to shared passage"
-          variant="secondary"
-          busy={applying}
+          label={`Back to ${showing}`}
           onPress={() => {
-            if (!scripture.showing) return;
-            setApplying(true);
-            setTranslationError(undefined);
-            void scripture
-              .show(scripture.showing, scripture.chosen)
-              .catch(() => setTranslationError("Could not update the shared translation."))
-              .finally(() => setApplying(false));
+            setOwn(null);
+            follow();
           }}
         />
       ) : null}
-      <Message text={translationError} />
-      {following ? <Body muted>Following the shared passage</Body> : null}
+      <JumpField
+        label="Find a passage"
+        hint="Only you see it."
+        value={draft}
+        onChange={setDraft}
+        onGo={() => {
+          setOwn(draft.trim());
+          setDraft("");
+          Keyboard.dismiss();
+        }}
+      />
+      {onStage && !own ? (
+        <Body muted>{`${shownBy ?? "A leader"} is showing ${showing} above.`}</Body>
+      ) : (
+        <>
+          {tucked ? null : translations}
+          <Passage
+            reference={own ?? tucked?.reference ?? last}
+            bible={tucked ? tucked.translation : chosen}
+          />
+        </>
+      )}
+    </>
+  );
+}
+
+function Passage({ reference, bible, note }: { reference: string; bible: string; note?: string }) {
+  const t = useTheme();
+  return (
+    <>
       <Text
         accessibilityRole="header"
         accessibilityLiveRegion="polite"
         style={[styles.title, { color: t.text }]}
       >
-        {reading || "Choose a passage"}
+        {reference || "Choose a passage"}
       </Text>
-      <PassageText reference={reading} bible={shared ? shared.translation : scripture.chosen} />
-      {isLeader ? ownReading : null}
-      {scripture.showing && personal ? (
-        <Button
-          label="Return to shared passage"
-          variant="secondary"
-          onPress={() => setPersonal(false)}
-        />
-      ) : null}
-      {scripture.showing && scripture.hidden ? (
-        <Button
-          label="Show Scripture on stage"
-          variant="secondary"
-          onPress={() => scripture.setHidden(false)}
-        />
-      ) : null}
-      {translations.isError ? <Message text="Translations could not be loaded." /> : null}
-    </Card>
+      {note ? <Text style={[styles.small, { color: t.text2 }]}>{note}</Text> : null}
+      <PassageText reference={reference} bible={bible} />
+    </>
   );
 }
 
@@ -737,39 +760,33 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   tuckedText: { flexShrink: 1, fontFamily: fonts.uiSemibold, fontSize: 14 },
-  stage: {
-    position: "absolute",
-    top: 8,
-    right: 8,
-    bottom: 8,
-    left: 8,
-    borderWidth: 1,
-    borderRadius: radius.card,
-    overflow: "hidden",
-  },
+  stage: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, overflow: "hidden" },
   head: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 4,
     borderBottomWidth: 1,
     paddingLeft: 16,
-    paddingRight: 6,
-    paddingVertical: 8,
+    paddingRight: 4,
+    paddingVertical: 4,
   },
   hide: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  follow: {
+  text: { padding: 16, gap: 12 },
+  foot: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-    paddingLeft: 16,
-    paddingRight: 8,
-    paddingVertical: 6,
-    borderBottomWidth: 1,
+    gap: 6,
+    borderTopWidth: 1,
+    padding: 8,
   },
-  text: { padding: 16, gap: 12 },
-  foot: { padding: 8, gap: 6, alignItems: "flex-start" },
+  arrow: {
+    width: 42,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderRadius: radius.button,
+  },
   panel: { padding: 16, gap: 12 },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });
