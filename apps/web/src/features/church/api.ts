@@ -15,6 +15,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { meKey } from "@/features/auth/api";
 import { api, patch, post } from "@/lib/api-client";
 import { churchApi } from "@/lib/church-path";
+import { shrinkPicture } from "@/lib/shrink-picture";
 
 export const churchKeys = {
   view: (slug: string) => ["church", slug] as const,
@@ -89,6 +90,33 @@ export function useUpdateChurch(slug: string) {
       queryClient.invalidateQueries({ queryKey: meKey });
     },
   });
+}
+
+/** The church's logo: a picture from this device, made small first, or none. */
+export function useChurchLogo(slug: string) {
+  const queryClient = useQueryClient();
+  const onSuccess = () => {
+    queryClient.invalidateQueries({ queryKey: churchKeys.onboarding(slug) });
+    queryClient.invalidateQueries({ queryKey: meKey });
+    return queryClient.invalidateQueries({ queryKey: churchKeys.view(slug) });
+  };
+  const path = churchApi(slug, "/logo");
+  const upload = useMutation({
+    mutationFn: async (file: File) => {
+      const picture = await shrinkPicture(file);
+      return api<Organization>(path, {
+        method: "PUT",
+        headers: { "Content-Type": picture.type },
+        body: picture,
+      });
+    },
+    onSuccess,
+  });
+  const remove = useMutation({
+    mutationFn: () => api<Organization>(path, { method: "DELETE" }),
+    onSuccess,
+  });
+  return { upload, remove };
 }
 
 /** Register a church; the caller becomes its owner. */

@@ -6,6 +6,7 @@ import { ErrorText } from "@/components/ui/spinner-text";
 import { useUpdateChurch } from "../api";
 import { useChurch } from "../church-context";
 import { ChurchMark } from "./church-mark";
+import { LogoField } from "./logo-field";
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -15,22 +16,16 @@ export function BrandingForm() {
   const update = useUpdateChurch(slug);
   const [tagline, setTagline] = useState(church.tagline ?? "");
   const [welcome, setWelcome] = useState(church.welcomeMessage ?? "");
-  const [logoUrl, setLogoUrl] = useState(church.logoUrl ?? "");
   const [color, setColor] = useState(church.brandColor ?? "#1F4030");
 
-  const logoProblem =
-    logoUrl && !logoUrl.startsWith("https://")
-      ? "Use a link that starts with https://"
-      : undefined;
   const colorProblem = HEX.test(color) ? undefined : "Use a colour like #2B2A5C";
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (logoProblem || colorProblem) return;
+    if (colorProblem) return;
     update.mutate({
       tagline: tagline.trim() || null,
       welcomeMessage: welcome.trim() || null,
-      logoUrl: logoUrl.trim() || null,
       brandColor: color.toUpperCase(),
     });
   }
@@ -38,7 +33,8 @@ export function BrandingForm() {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
       <Card>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <LogoField />
+        <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
           <Input
             label="Tagline"
             maxLength={160}
@@ -52,14 +48,6 @@ export function BrandingForm() {
             maxLength={500}
             value={welcome}
             onChange={(event) => setWelcome(event.target.value)}
-          />
-          <Input
-            label="Logo link"
-            type="url"
-            placeholder="https://…/logo.png"
-            value={logoUrl}
-            error={logoProblem}
-            onChange={(event) => setLogoUrl(event.target.value)}
           />
           <div className="flex items-end gap-3">
             <input
@@ -104,7 +92,7 @@ export function BrandingForm() {
         <div className="flex items-center gap-3">
           <ChurchMark
             name={church.name}
-            logoUrl={logoProblem ? null : logoUrl || null}
+            logoUrl={church.logoUrl}
             brandColor={HEX.test(color) ? color : null}
             size={48}
           />
