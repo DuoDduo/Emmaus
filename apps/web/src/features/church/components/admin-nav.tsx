@@ -11,11 +11,11 @@ import { useChurch } from "../church-context";
 
 /**
  * The church admin's sections, shown only to roles that can use them, in their groups. On
- * wide screens a side list. On phones one button that names the page you are on and opens
+ * wide screens a side list. On phones one button opens
  * the whole list, so no section hides off the edge of the screen.
  */
 export function AdminNav() {
-  const { href, can } = useChurch();
+  const { church, href, can } = useChurch();
   const pathname = usePathname();
   const waiting = useMembers("pending", can("leader")).data?.length ?? 0;
   const [open, setOpen] = useState(false);
@@ -42,7 +42,7 @@ export function AdminNav() {
           "px-4 text-left text-body font-semibold text-text lg:hidden",
         )}
       >
-        <span className="min-w-0 flex-1 truncate">{current?.label ?? "All sections"}</span>
+        <span className="min-w-0 flex-1 truncate">Manage {church.name}</span>
         {waiting > 0 && <Count waiting={waiting} />}
         <span className="text-small font-normal text-text-2">{open ? "Close" : "Menu"}</span>
         <ChevronDown size={18} aria-hidden className={cn("shrink-0", open && "rotate-180")} />

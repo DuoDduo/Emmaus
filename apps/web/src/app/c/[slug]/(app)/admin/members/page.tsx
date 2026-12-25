@@ -23,7 +23,7 @@ export default function MembersPage() {
               <JoinRequests />
             </section>
             <section className="flex flex-col gap-3">
-              <h2 className="text-title">Members</h2>
+              <h2 className="text-title">People and roles</h2>
               <MemberList />
             </section>
           </div>
