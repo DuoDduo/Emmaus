@@ -211,7 +211,7 @@ function Step({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={back ? `Back to ${label}` : `On to ${label}`}
+      accessibilityLabel={label}
       onPress={onPress}
       style={styles.step}
     >

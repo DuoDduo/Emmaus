@@ -3,7 +3,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { confirm } from "@/components/dialog";
 import { Select } from "@/components/form";
-import { Body, Button, Card, TextField } from "@/components/ui";
+import { Body, Button, Card, Message, TextField } from "@/components/ui";
 import { useMembers } from "@/features/church/api";
 import { useChurchSlug } from "@/features/church/church-slug";
 import {
@@ -183,6 +183,14 @@ function AddGroup() {
           />
         ) : null}
         <Problem errors={[create.error]} />
+        <Message
+          tone="ok"
+          text={
+            create.data
+              ? `${create.data.name} is ready. Open People above to add its members.`
+              : undefined
+          }
+        />
         <Button
           label="Add group"
           disabled={name.trim().length < 2}

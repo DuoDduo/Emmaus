@@ -56,8 +56,7 @@ export default function ChurchSettings() {
       {(church, can) => (
         <>
           <Details key={church.id} church={church} />
-          {can("owner") ? <HandOn church={church} /> : null}
-          {can("owner") ? <CloseChurch church={church} /> : null}
+          {can("owner") ? <OwnerOnly church={church} /> : null}
         </>
       )}
     </ManagePage>
@@ -127,51 +126,64 @@ function Details({ church }: { church: OrganizationView }) {
   }
 
   return (
-    <Card>
-      {field("name", "Church name", { maxLength: 120 })}
-      {field("denomination", "Denomination or network", { maxLength: 80 })}
-      {field(
-        "description",
-        "About the church",
-        { multiline: true, maxLength: 2000 },
-        "Shown to visitors on your public page.",
-      )}
-      {field("websiteUrl", "Website", { ...plain, keyboardType: "url", placeholder: "https://" })}
-      {field("address", "Street address", { maxLength: 240 })}
-      {field("city", "Town or city", { maxLength: 120 })}
-      {field("phone", "Phone", { maxLength: 40, keyboardType: "phone-pad" })}
-      {field("contactEmail", "Contact email", { ...plain, keyboardType: "email-address" })}
-      <Select
-        label="Time zone"
-        value={timezone}
-        onChange={setTimezone}
-        options={timeZones(church.timezone).map((zone) => ({
-          value: zone,
-          label: zone.replace(/_/g, " "),
-        }))}
-      />
-      {field("country", "Country code", {
-        maxLength: 2,
-        autoCapitalize: "characters",
-        placeholder: "NG",
-      })}
-      <CheckRow
-        label="Public church page"
-        description={
-          "Visitors can see your name, logo and tagline. Members' details are never public."
-        }
-        checked={isPublic}
-        onChange={setIsPublic}
-      />
-      <CheckRow
-        label="Let people ask to join"
-        description={
-          "Signed-in people can request to join; an admin approves them. Invitations work " +
-          "either way."
-        }
-        checked={allowJoin}
-        onChange={setAllowJoin}
-      />
+    <>
+      <Card>
+        <SectionTitle title="Your church" />
+        {field("name", "Church name", { maxLength: 120 })}
+        {field("denomination", "Denomination or network", { maxLength: 80 })}
+        {field(
+          "description",
+          "About the church",
+          { multiline: true, maxLength: 2000 },
+          "Shown to visitors on your public page.",
+        )}
+      </Card>
+      <Card>
+        <SectionTitle title="Where to find you" />
+        {field("websiteUrl", "Website", {
+          ...plain,
+          keyboardType: "url",
+          placeholder: "https://",
+        })}
+        {field("address", "Street address", { maxLength: 240 })}
+        {field("city", "Town or city", { maxLength: 120 })}
+        {field("phone", "Phone", { maxLength: 40, keyboardType: "phone-pad" })}
+        {field("contactEmail", "Contact email", { ...plain, keyboardType: "email-address" })}
+        <Select
+          label="Time zone"
+          value={timezone}
+          onChange={setTimezone}
+          options={timeZones(church.timezone).map((zone) => ({
+            value: zone,
+            label: zone.replace(/_/g, " "),
+          }))}
+        />
+        {field("country", "Country code", {
+          maxLength: 2,
+          autoCapitalize: "characters",
+          placeholder: "NG",
+        })}
+      </Card>
+      <Card>
+        <SectionTitle title="Who can join" />
+        <CheckRow
+          label="Public church page"
+          description={
+            "Visitors can see your name, logo and tagline. Members' details are never public."
+          }
+          checked={isPublic}
+          onChange={setIsPublic}
+        />
+        <CheckRow
+          label="Let people ask to join"
+          description={
+            "Signed-in people can request to join; an admin approves them. Invitations work " +
+            "either way."
+          }
+          checked={allowJoin}
+          onChange={setAllowJoin}
+        />
+      </Card>
       <Message text={problem} />
       <Problem errors={[update.error]} />
       <Message tone="ok" text={update.isSuccess ? "Saved." : undefined} />
@@ -181,7 +193,27 @@ function Details({ church }: { church: OrganizationView }) {
         busy={update.isPending}
         onPress={save}
       />
-    </Card>
+    </>
+  );
+}
+
+/** Rare and serious, so they stay folded away from the everyday settings. */
+function OwnerOnly({ church }: { church: OrganizationView }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        label={open ? "Hide owner options" : "Hand on or close the church"}
+        variant="ghost"
+        onPress={() => setOpen(!open)}
+      />
+      {open ? (
+        <>
+          <HandOn church={church} />
+          <CloseChurch church={church} />
+        </>
+      ) : null}
+    </>
   );
 }
 

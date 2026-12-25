@@ -13,7 +13,7 @@ export default function MembersPage() {
     <AdminSection title="Members" intro="Invite people, approve requests and choose roles.">
       <RequireChurchRole minimum="leader">
         {/* People first (requests need a decision); inviting sits beside them on wide screens. */}
-        <div className="grid items-start gap-8 2xl:grid-cols-[minmax(0,1fr)_26rem]">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 2xl:grid-cols-[minmax(0,1fr)_26rem]">
           <div className="flex flex-col gap-8">
             <section className="flex flex-col gap-3">
               <h2 className="text-title">Waiting to join</h2>

@@ -1,13 +1,12 @@
 import { StyleSheet, Text, View } from "react-native";
 import { fonts, useTheme } from "@/lib/theme";
 
-/** "Ada Sample" -> "AS". */
-export const initialsOf = (name: string): string =>
-  name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join("");
+/** "Ada Sample" -> "AS": first and last word, as on the website. */
+export function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const letters = words.length > 1 ? [words[0]![0], words.at(-1)![0]] : [words[0]?.[0] ?? ""];
+  return letters.join("").toUpperCase();
+}
 
 /** A person's initials in a circle. The name is always written beside it, so screen readers
  * skip this. */

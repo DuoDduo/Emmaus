@@ -6,11 +6,12 @@ import {
   type Member,
   type OrgRole,
 } from "@emmaus/shared";
+import { UserPlus } from "lucide-react-native";
 import { useState } from "react";
 import { Share, StyleSheet } from "react-native";
 import { confirm } from "@/components/dialog";
 import { Select } from "@/components/form";
-import { Badge, Body, Button, Card, TextField } from "@/components/ui";
+import { Badge, Body, Button, Card, Message, Segmented, TextField } from "@/components/ui";
 import { ROLE_LABELS, useMe, useMembers } from "@/features/church/api";
 import { useChurchSlug } from "@/features/church/church-slug";
 import {
@@ -47,6 +48,8 @@ function canManage(actor: OrgRole, member: Member, isMe: boolean): boolean {
   return hasRole(actor, "pastor");
 }
 
+const leads = (member: Member) => member.role !== "member";
+
 /** Who is waiting to join, invitations, and everyone's role. */
 export default function ManageMembers() {
   const slug = useChurchSlug();
@@ -78,8 +81,24 @@ export default function ManageMembers() {
 function Requests() {
   const requests = useJoinRequests();
   const decide = useDecideRequest();
+  const [done, setDone] = useState<string>();
+  const answer = (person: Member, approve: boolean) => {
+    setDone(undefined);
+    decide.mutate(
+      { memberId: person.id, approve },
+      {
+        onSuccess: () =>
+          setDone(
+            approve
+              ? `${person.displayName} is now a member.`
+              : `You declined ${person.displayName}.`,
+          ),
+      },
+    );
+  };
   return (
     <Section title="Waiting to join">
+      <Message tone="ok" text={done} />
       <Loaded query={requests}>
         {(people) =>
           people.length ? (
@@ -87,6 +106,7 @@ function Requests() {
               {people.map((person, i) => (
                 <Line
                   key={person.id}
+                  person={person.displayName}
                   title={person.displayName}
                   detail={`${person.email ? `${person.email} · ` : ""}Asked ${formatDay(
                     person.joinedAt,
@@ -98,7 +118,7 @@ function Requests() {
                     size="sm"
                     disabled={decide.isPending}
                     accessibilityHint={person.displayName}
-                    onPress={() => decide.mutate({ memberId: person.id, approve: true })}
+                    onPress={() => answer(person, true)}
                   />
                   <Button
                     label="Decline"
@@ -109,9 +129,10 @@ function Requests() {
                     onPress={() =>
                       confirm({
                         title: `Decline ${person.displayName}?`,
+                        body: "They can ask to join again.",
                         yes: "Decline",
                         danger: true,
-                        onYes: () => decide.mutate({ memberId: person.id, approve: false }),
+                        onYes: () => answer(person, false),
                       })
                     }
                   />
@@ -132,9 +153,20 @@ function Invite({ myRole, churchName }: { myRole: OrgRole; churchName: string })
   const create = useCreateInvitation();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<InvitableRole>("member");
+  const [open, setOpen] = useState(false);
   const made = create.data;
+  if (!open) {
+    return (
+      <Button
+        label="Invite someone"
+        icon={UserPlus}
+        variant="secondary"
+        onPress={() => setOpen(true)}
+      />
+    );
+  }
   return (
-    <Section title="Invite someone">
+    <Section title="Invite someone" action={{ label: "Close", onPress: () => setOpen(false) }}>
       <Card>
         <Body muted>
           An invitation lets one person in straight away, with the role you choose. They sign in
@@ -196,6 +228,7 @@ function Invite({ myRole, churchName }: { myRole: OrgRole; churchName: string })
 function Invitations() {
   const invitations = useInvitations();
   const revoke = useRevokeInvitation();
+  if (invitations.data?.length === 0) return null;
   return (
     <Section title="Open invitations">
       <Loaded query={invitations}>
@@ -247,23 +280,51 @@ function Everyone({ slug, myRole }: { slug: string; myRole: OrgRole }) {
   const members = useMembers(slug);
   const me = useMe().data;
   const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<"all" | "leaders" | "members">("all");
   const [open, setOpen] = useState<string>();
+  const [done, setDone] = useState<string>();
   const wanted = search.trim().toLowerCase();
   return (
     <Section title="Everyone">
       <Loaded query={members}>
         {(all) => {
           const shown = all
-            .filter((member) => member.displayName.toLowerCase().includes(wanted))
-            .sort((a, b) => ORG_ROLES.indexOf(b.role) - ORG_ROLES.indexOf(a.role));
+            .filter(
+              (member) =>
+                member.displayName.toLowerCase().includes(wanted) &&
+                (filter === "all" || leads(member) === (filter === "leaders")),
+            )
+            .sort(
+              (a, b) =>
+                ORG_ROLES.indexOf(b.role) - ORG_ROLES.indexOf(a.role) ||
+                a.displayName.localeCompare(b.displayName),
+            );
+          const leaders = all.filter(leads).length;
           return (
             <>
               {all.length > 8 ? (
-                <TextField
-                  label="Find someone"
-                  input={{ value: search, onChangeText: setSearch, autoCorrect: false }}
-                />
+                <>
+                  <TextField
+                    label="Find someone"
+                    input={{
+                      value: search,
+                      onChangeText: setSearch,
+                      placeholder: "Type a name",
+                      autoCorrect: false,
+                    }}
+                  />
+                  <Segmented
+                    value={filter}
+                    onChange={setFilter}
+                    options={[
+                      { value: "all", label: `All ${all.length}` },
+                      { value: "leaders", label: `Leaders ${leaders}` },
+                      { value: "members", label: `Members ${all.length - leaders}` },
+                    ]}
+                  />
+                </>
               ) : null}
+              <Message tone="ok" text={done} />
               {shown.length ? (
                 <Card style={styles.list}>
                   {shown.map((member, i) => {
@@ -272,6 +333,7 @@ function Everyone({ slug, myRole }: { slug: string; myRole: OrgRole }) {
                     return (
                       <Line
                         key={member.id}
+                        person={member.displayName}
                         title={isMe ? `${member.displayName} (you)` : member.displayName}
                         detail={[ROLE_LABELS[member.role], member.email, joined]
                           .filter(Boolean)
@@ -283,7 +345,10 @@ function Everyone({ slug, myRole }: { slug: string; myRole: OrgRole }) {
                             <Change
                               member={member}
                               myRole={myRole}
-                              onDone={() => setOpen(undefined)}
+                              onDone={(message) => {
+                                setOpen(undefined);
+                                setDone(message);
+                              }}
                             />
                           ) : (
                             <Button
@@ -291,7 +356,10 @@ function Everyone({ slug, myRole }: { slug: string; myRole: OrgRole }) {
                               size="sm"
                               variant="secondary"
                               accessibilityHint={`Role or removal for ${member.displayName}`}
-                              onPress={() => setOpen(member.id)}
+                              onPress={() => {
+                                setDone(undefined);
+                                setOpen(member.id);
+                              }}
                             />
                           )
                         ) : null}
@@ -300,7 +368,7 @@ function Everyone({ slug, myRole }: { slug: string; myRole: OrgRole }) {
                   })}
                 </Card>
               ) : (
-                <Body muted>Nobody by that name.</Body>
+                <Body muted>No one matches. Try another name, or look in All.</Body>
               )}
             </>
           );
@@ -318,7 +386,7 @@ function Change({
 }: {
   member: Member;
   myRole: OrgRole;
-  onDone: () => void;
+  onDone: (message?: string) => void;
 }) {
   const setRole = useSetRole();
   const remove = useRemoveMember();
@@ -333,10 +401,17 @@ function Change({
         onChange={(role) => {
           if (role === member.role || role === "owner") return;
           confirm({
-            title: `Make ${member.displayName} ${ROLE_LABELS[role].toLowerCase()}?`,
+            title: `Change ${member.displayName} to ${ROLE_LABELS[role]}?`,
             body: ROLE_DESCRIPTIONS[role],
             yes: "Change role",
-            onYes: () => setRole.mutate({ memberId: member.id, role }, { onSuccess: onDone }),
+            onYes: () =>
+              setRole.mutate(
+                { memberId: member.id, role },
+                {
+                  onSuccess: () =>
+                    onDone(`${member.displayName}’s role is now ${ROLE_LABELS[role]}.`),
+                },
+              ),
           });
         }}
       />
@@ -351,11 +426,14 @@ function Change({
             title: `Remove ${member.displayName} from this church?`,
             yes: "Remove",
             danger: true,
-            onYes: () => remove.mutate(member.id, { onSuccess: onDone }),
+            onYes: () =>
+              remove.mutate(member.id, {
+                onSuccess: () => onDone(`${member.displayName} is no longer in this church.`),
+              }),
           })
         }
       />
-      <Button label="Close" size="sm" variant="ghost" onPress={onDone} />
+      <Button label="Close" size="sm" variant="ghost" onPress={() => onDone()} />
     </Card>
   );
 }
