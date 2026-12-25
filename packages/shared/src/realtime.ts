@@ -19,6 +19,17 @@ export const RealtimeMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("bible.clear") }),
   // A member's panel now shows that passage. The leader counts these to know it arrived.
   z.object({ type: z.literal("bible.seen"), reference: z.string().max(60) }),
+  // Where the presenter is in the passage: the line (verse) at the top of their screen and
+  // how much of it has gone past. Followers scroll there. Sent a few times a second at most,
+  // and only accepted from people who lead.
+  z.object({
+    type: z.literal("bible.scroll"),
+    reference: z.string().max(60),
+    line: z.number().int().min(0).max(400),
+    within: z.number().min(0).max(1),
+  }),
+  // Someone who came late or lost the connection asks the presenter where they are.
+  z.object({ type: z.literal("bible.where"), reference: z.string().max(60) }),
   // The leader highlights verses in the current passage.
   z.object({
     type: z.literal("bible.highlight"),

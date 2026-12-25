@@ -7,6 +7,7 @@ import { ErrorText, LoadingText } from "@/components/ui/spinner-text";
 import { cn } from "@/lib/cn";
 import { useBiblePassage, useTranslationName } from "../bible-api";
 import { useSharedScripture } from "../shared-scripture";
+import { useFollowScroll } from "../use-follow-scroll";
 import { useIsLeader } from "../use-is-leader";
 import { LiveScriptureNavigation } from "./live-scripture-navigation";
 import { ScriptureText } from "./scripture-text";
@@ -15,19 +16,22 @@ import { ScriptureText } from "./scripture-text";
  * The passage a leader is showing, over the video, so nobody has to find the Bible tab.
  * Everyone reads it in the presenter's translation. Everyone can tuck it away to see faces
  * again and bring it back with one tap. Any leader can stop showing it for everyone, and
- * the one who showed it also sees how many screens have it.
+ * the one who showed it also sees how many screens have it. Their scrolling moves everyone
+ * who follows; anyone can stop following and come back.
  * Must be inside <SharedScriptureProvider>.
  */
 export function ScriptureStage() {
   const isLeader = useIsLeader();
   const scripture = useSharedScripture();
-  const passage = useBiblePassage(scripture.showing ?? "", scripture.translation);
+  const { viewing } = scripture;
+  const passage = useBiblePassage(viewing?.reference ?? "", viewing?.translation);
+  const scroll = useFollowScroll(!!passage.data && !scripture.hidden);
   const translationName = useTranslationName(passage.data?.bibleId);
-  const [stopping, setStopping] = useState(false);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string>();
 
-  if (!scripture.showing) return null;
-  const title = passage.data?.reference || scripture.showing;
+  if (!scripture.showing || !viewing) return null;
+  const title = passage.data?.reference || viewing.reference;
 
   if (scripture.hidden) {
     return (
@@ -47,15 +51,15 @@ export function ScriptureStage() {
     );
   }
 
-  async function stop() {
-    setStopping(true);
+  async function run(action: () => Promise<void>) {
+    setSending(true);
     setError(undefined);
     try {
-      await scripture.stop();
+      await action();
     } catch {
       setError("The room did not get that. Check your connection and try again.");
     } finally {
-      setStopping(false);
+      setSending(false);
     }
   }
 
@@ -95,8 +99,13 @@ export function ScriptureStage() {
           </div>
           <div className="flex shrink-0 flex-wrap justify-end gap-2">
             {isLeader && (
-              <Button size="sm" variant="secondary" disabled={stopping} onClick={stop}>
-                {stopping ? "Stopping…" : "Stop showing"}
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={sending}
+                onClick={() => void run(scripture.stop)}
+              >
+                Stop showing
               </Button>
             )}
             <Button
@@ -110,7 +119,16 @@ export function ScriptureStage() {
             </Button>
           </div>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+        {!scripture.presenting && (
+          <FollowBar
+            canPresent={isLeader}
+            busy={sending}
+            onPresent={() =>
+              void run(() => scripture.show(viewing.reference, viewing.translation ?? ""))
+            }
+          />
+        )}
+        <div {...scroll} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
           {passage.isLoading && <LoadingText />}
           {passage.isError && <ErrorText>{passage.error.message}</ErrorText>}
           {passage.data && (
@@ -134,5 +152,53 @@ export function ScriptureStage() {
         )}
       </div>
     </section>
+  );
+}
+
+/** Whether this screen moves with the presenter, and the way in and out of it. */
+function FollowBar({
+  canPresent,
+  busy,
+  onPresent,
+}: {
+  canPresent: boolean;
+  busy: boolean;
+  onPresent: () => void;
+}) {
+  const { following, follow, stopFollowing, shownBy, showing, viewing } = useSharedScripture();
+  const who = shownBy === "A leader" ? "the leader" : shownBy;
+  const movedOn = !following && showing !== viewing?.reference;
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line",
+        "px-4 py-2",
+        !following && "bg-chip",
+      )}
+    >
+      <p className="min-w-0 text-small text-text-2">
+        {following
+          ? `Moving with ${who}`
+          : movedOn
+            ? `Reading on your own. Now showing ${showing}.`
+            : "Reading on your own."}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {canPresent && (
+          <Button size="sm" variant="ghost" disabled={busy} onClick={onPresent}>
+            Present from here
+          </Button>
+        )}
+        {following ? (
+          <Button size="sm" variant="secondary" onClick={stopFollowing}>
+            Stop following
+          </Button>
+        ) : (
+          <Button size="sm" onClick={follow}>
+            Follow {who}
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }

@@ -19,9 +19,10 @@ export function BiblePanel({ initialReference }: { initialReference: string | nu
   const [personal, setPersonal] = useState(false);
   const [applying, setApplying] = useState(false);
   const [translationError, setTranslationError] = useState<string>();
-  const following = !personal && !!scripture.showing;
-  const reading = following ? scripture.showing! : reference;
-  const passage = useBiblePassage(reading, following ? scripture.translation : undefined);
+  const shared = personal ? null : scripture.viewing;
+  const following = !!shared;
+  const reading = shared ? shared.reference : reference;
+  const passage = useBiblePassage(reading, shared?.translation);
   const name = useTranslationName(passage.data?.bibleId);
   useEffect(() => {
     if (scripture.showing) setReference(scripture.showing);
